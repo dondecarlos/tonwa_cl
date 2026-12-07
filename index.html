@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tonwa - Hosting en Vercel + Cloudflare</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 60px 40px;
+            text-align: center;
+            max-width: 600px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            color: #667eea;
+            font-size: 1.2em;
+            margin-bottom: 30px;
+            font-weight: 500;
+        }
+        .stack {
+            display: flex;
+            justify-content: space-around;
+            margin: 40px 0;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .stack-item {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 8px;
+            flex: 1;
+            min-width: 120px;
+        }
+        .stack-item strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .stack-item p {
+            color: #666;
+            font-size: 0.9em;
+        }
+        .status {
+            margin-top: 40px;
+            padding: 20px;
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+            border-radius: 4px;
+            text-align: left;
+        }
+        .status-item {
+            color: #2e7d32;
+            margin: 8px 0;
+            font-size: 0.95em;
+        }
+        .status-item::before {
+            content: "✓ ";
+            font-weight: bold;
+            margin-right: 8px;
+        }
+        footer {
+            margin-top: 30px;
+            color: #999;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Tonwa</h1>
+        <p class="subtitle">Hosting 24/7 en www.tonwa.cl</p>
+
+        <div class="stack">
+            <div class="stack-item">
+                <strong>GitHub</strong>
+                <p>Repositorio + CI/CD</p>
+            </div>
+            <div class="stack-item">
+                <strong>Vercel</strong>
+                <p>Despliegue automático</p>
+            </div>
+            <div class="stack-item">
+                <strong>Cloudflare</strong>
+                <p>DNS + CDN + Seguridad</p>
+            </div>
+        </div>
+
+        <div class="status">
+            <div class="status-item">GitHub conectado</div>
+            <div class="status-item">Vercel desplegando cambios automáticamente</div>
+            <div class="status-item">Cloudflare ruteando tráfico</div>
+            <div class="status-item">Dominio www.tonwa.cl activo 24/7</div>
+        </div>
+
+        <footer>
+            Cada push a main dispara despliegue automático en Vercel
+        </footer>
+    </div>
+</body>
+</html>
