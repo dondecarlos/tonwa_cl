@@ -1,0 +1,22 @@
+{
+  "name": "tonwa",
+  "version": 2,
+  "public": true,
+  "builds": [
+    {
+      "src": "index.html",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "index.html"
+    }
+  ],
+  "env": {
+    "VERCEL_ENV": {
+      "default": "production"
+    }
+  }
+}
