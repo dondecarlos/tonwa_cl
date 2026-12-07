@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+// GET /api/asistentes?fecha=YYYY-MM-DD&hora=HH:00
+// Obtener asistencias presentes en un turno específico (tabla en tiempo real)
 export async function GET(req: NextRequest) {
   try {
-    // TODO: Verificar JWT
-    // TODO: Obtener asistentes del usuario
+    const { searchParams } = new URL(req.url);
+    const fecha = searchParams.get('fecha');
+    const hora = searchParams.get('hora');
+
+    // TODO: Verificar auth
+    // TODO: Buscar en DB asistencias para fecha + hora
+    // TODO: Retornar lista de alumnos en ese turno
 
     return NextResponse.json(
       {
-        asistentes: [],
-        message: 'GET /api/asistentes (TODO: implementar DB)',
+        asistencias: [],
+        turno: { fecha, hora, presente: 0, maximo: 25 },
+        message: 'GET /api/asistentes (TODO: conectar DB)',
       },
       { status: 200 }
     );
@@ -17,25 +25,32 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// POST /api/asistentes
+// Registrar alumno nuevo + entrada a sala
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { nombre, email, telefono } = body;
+    const { rut, nombre, edad, fecha, horaInicio } = body;
 
-    if (!nombre || !email) {
+    if (!rut || !nombre || !edad || !fecha || !horaInicio) {
       return NextResponse.json(
-        { error: 'Nombre y email requeridos' },
+        { error: 'RUT, nombre, edad, fecha y hora requeridos' },
         { status: 400 }
       );
     }
 
-    // TODO: Verificar JWT
-    // TODO: Insertar asistente en DB
+    // TODO: Verificar auth
+    // TODO: Crear alumno en DB (si no existe)
+    // TODO: Crear asistencia en DB
+    // TODO: Verificar cupos (max 25)
+    // TODO: Retornar alumno + turno
 
     return NextResponse.json(
       {
-        asistente: { id: 1, nombre, email, telefono, estado: 'activo' },
-        message: 'Asistente creado (TODO: implementar DB)',
+        success: true,
+        alumno: { id: 1, rut, nombre, edad },
+        asistencia: { id: 1, estado: 'presente', entrada: new Date().toISOString() },
+        message: 'Alumno registrado (TODO: conectar DB)',
       },
       { status: 201 }
     );

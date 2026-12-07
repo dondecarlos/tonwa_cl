@@ -3,27 +3,36 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, password } = body;
+    const { usuario, password } = body;
 
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: 'Email y password requeridos' },
-        { status: 400 }
+    // Credenciales hardcoded para demo
+    if (usuario === 'admin' && password === 'admin') {
+      const token = Buffer.from('admin-token-' + Date.now()).toString('base64');
+
+      const response = NextResponse.json(
+        {
+          success: true,
+          message: 'Login exitoso',
+          token,
+          user: { usuario: 'admin', rol: 'admin' },
+        },
+        { status: 200 }
       );
+
+      // Set cookie segura
+      response.cookies.set('auth-token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 86400, // 24h
+      });
+
+      return response;
     }
 
-    // TODO: Buscar usuario en DB
-    // TODO: Comparar password con bcrypt
-    // TODO: Generar JWT token
-    // TODO: Retornar token + usuario
-
     return NextResponse.json(
-      {
-        message: 'Login exitoso (TODO: implementar DB)',
-        token: 'jwt-token-aqui',
-        user: { email, rol: 'usuario' },
-      },
-      { status: 200 }
+      { error: 'Usuario o contraseña incorrectos' },
+      { status: 401 }
     );
   } catch (error) {
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
