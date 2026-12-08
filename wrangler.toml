@@ -1,21 +1,5 @@
-name = "tonwa"
-type = "javascript"
-main = "dist/index.js"
+name = "tonwa-gym"
 compatibility_date = "2024-12-07"
-
-[env.production]
-vars = { ENVIRONMENT = "production" }
-
-[[env.production.d1_databases]]
-binding = "DB"
-database_name = "tonwa"
-id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 [build]
 command = "npm run build"
-cwd = "."
-watch_paths = ["app/**/*.ts", "app/**/*.tsx"]
-
-[build.upload]
-format = "modules"
-main = "./.next/server/app.js"
