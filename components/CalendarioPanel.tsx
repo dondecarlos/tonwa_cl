@@ -75,6 +75,13 @@ const GRID_HEIGHT = TOTAL_HOURS * HOUR_HEIGHT;
 
 const HOURS = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => START_HOUR + i);
 
+const TIME_SLOTS: string[] = Array.from({ length: TOTAL_HOURS * 2 + 1 }, (_, i) => {
+  const totalMinutes = START_HOUR * 60 + i * 30;
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+});
+
 interface SpacePalette {
   card: string;
   dot: string;
@@ -268,6 +275,13 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [blkCapacidad, setBlkCapacidad] = useState('20');
   const [savingBloque, setSavingBloque] = useState(false);
   const [deletingBloque, setDeletingBloque] = useState(false);
+  const [conflictAlert, setConflictAlert] = useState<{
+    message: string;
+    espacio?: string;
+    horaInicio?: string;
+    horaFin?: string;
+    profesor?: string;
+  } | null>(null);
 
   // Update live clock every 30s
   useEffect(() => {
@@ -661,6 +675,19 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 409) {
+          const conflicto = data?.conflicto as Record<string, unknown> | undefined;
+          setConflictAlert({
+            message:
+              data.error ||
+              'La sala ya se encuentra utilizada en ese horario. Selecciona otro horario disponible.',
+            espacio: typeof conflicto?.espacio_nombre === 'string' ? conflicto.espacio_nombre : undefined,
+            horaInicio: typeof conflicto?.hora_inicio === 'string' ? conflicto.hora_inicio : undefined,
+            horaFin: typeof conflicto?.hora_fin === 'string' ? conflicto.hora_fin : undefined,
+            profesor: typeof conflicto?.profesor_nombre === 'string' ? conflicto.profesor_nombre : undefined,
+          });
+          return;
+        }
         setFeedback({
           type: 'error',
           message: data.error || (isEdit ? 'No se pudo actualizar el horario' : 'No se pudo agregar el bloque'),
@@ -1677,25 +1704,44 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     Inicio
                   </label>
-                  <input
-                    type="time"
+                  <select
                     required
                     value={blkInicio}
-                    onChange={(e) => setBlkInicio(e.target.value)}
+                    onChange={(e) => {
+                      const nextInicio = e.target.value;
+                      setBlkInicio(nextInicio);
+                      if (nextInicio >= blkFin) {
+                        const idx = TIME_SLOTS.indexOf(nextInicio);
+                        if (idx !== -1 && idx + 1 < TIME_SLOTS.length) {
+                          setBlkFin(TIME_SLOTS[Math.min(idx + 2, TIME_SLOTS.length - 1)]);
+                        }
+                      }
+                    }}
                     className="w-full px-2.5 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-                  />
+                  >
+                    {TIME_SLOTS.map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     Fin
                   </label>
-                  <input
-                    type="time"
+                  <select
                     required
                     value={blkFin}
                     onChange={(e) => setBlkFin(e.target.value)}
                     className="w-full px-2.5 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-                  />
+                  >
+                    {TIME_SLOTS.map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
@@ -1775,6 +1821,77 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Popup de alerta por solapamiento de sala (409) */}
+      {conflictAlert && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/70 backdrop-blur-[2px] p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="conflict-alert-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConflictAlert(null);
+          }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-xl border border-amber-200 dark:border-amber-900/70 w-full max-w-md p-5 sm:p-6 relative">
+            <button
+              type="button"
+              onClick={() => setConflictAlert(null)}
+              aria-label="Cerrar alerta"
+              className="absolute right-4 top-4 p-1 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            <div className="flex items-start gap-3.5 pr-6">
+              <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                  />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3
+                  id="conflict-alert-title"
+                  className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight"
+                >
+                  Horario no disponible
+                </h3>
+                <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                  {conflictAlert.message}
+                </p>
+
+                {conflictAlert.horaInicio && conflictAlert.horaFin && (
+                  <div className="mt-3 px-3 py-2 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                    <span className="font-medium truncate">
+                      {conflictAlert.espacio ? `${conflictAlert.espacio}` : 'Bloque ocupado'}
+                      {conflictAlert.profesor ? ` · ${conflictAlert.profesor}` : ''}
+                    </span>
+                    <span className="font-semibold tabular-nums shrink-0">
+                      {conflictAlert.horaInicio} – {conflictAlert.horaFin}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConflictAlert(null)}
+                className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-semibold transition cursor-pointer"
+              >
+                Entendido
+              </button>
+            </div>
           </div>
         </div>
       )}

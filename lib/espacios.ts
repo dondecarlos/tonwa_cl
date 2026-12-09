@@ -372,6 +372,82 @@ export async function listarHorarios(
     );
 }
 
+export class HorarioSolapadoError extends Error {
+  public readonly status = 409;
+  public readonly conflicto: ProfesorHorarioRecord;
+
+  constructor(message: string, conflicto: ProfesorHorarioRecord) {
+    super(message);
+    this.name = 'HorarioSolapadoError';
+    this.conflicto = conflicto;
+  }
+}
+
+export class HorarioInvalidoError extends Error {
+  public readonly status = 400;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'HorarioInvalidoError';
+  }
+}
+
+export async function verificarSolapamientoHorario(
+  espacio_id: number,
+  dia_semana: number,
+  hora_inicio: string,
+  hora_fin: string,
+  excludeId?: number,
+  env?: Record<string, unknown>
+): Promise<void> {
+  const db = await resolveDb(env);
+
+  let existentes: ProfesorHorarioRecord[] = [];
+  if (db) {
+    const rows = await db
+      .select({
+        horario: profesoresHorarios,
+        espacioNombre: espacios.nombre,
+      })
+      .from(profesoresHorarios)
+      .leftJoin(espacios, eq(profesoresHorarios.espacio_id, espacios.id))
+      .where(
+        and(
+          eq(profesoresHorarios.espacio_id, espacio_id),
+          eq(profesoresHorarios.dia_semana, dia_semana),
+          eq(profesoresHorarios.activo, 1)
+        )
+      )
+      .orderBy(asc(profesoresHorarios.hora_inicio));
+
+    existentes = rows.map((r) => mapHorario(r.horario, r.espacioNombre ?? undefined));
+  } else {
+    const store = getMemoryStore();
+    const espacioMap = new Map(store.espacios.map((e) => [e.id, e.nombre]));
+    existentes = store.horarios
+      .filter(
+        (h) =>
+          h.espacio_id === espacio_id &&
+          h.dia_semana === dia_semana &&
+          h.activo === 1
+      )
+      .map((h) => ({ ...h, espacio_nombre: espacioMap.get(h.espacio_id) }));
+  }
+
+  for (const exist of existentes) {
+    if (excludeId !== undefined && exist.id === excludeId) continue;
+    if (hora_inicio < exist.hora_fin && hora_fin > exist.hora_inicio) {
+      let espacioNombre = exist.espacio_nombre;
+      if (!espacioNombre) {
+        const esp = await obtenerEspacioPorId(espacio_id, env);
+        espacioNombre = esp?.nombre ?? `Espacio #${espacio_id}`;
+      }
+      const message = `La sala "${espacioNombre}" ya se encuentra utilizada de ${exist.hora_inicio} a ${exist.hora_fin} (${exist.profesor_nombre}). Selecciona otro horario disponible.`;
+      throw new HorarioSolapadoError(message, exist);
+    }
+  }
+}
+
 export async function crearHorario(
   input: {
     espacio_id: number;
@@ -386,6 +462,18 @@ export async function crearHorario(
 ): Promise<ProfesorHorarioRecord> {
   const capacidad_clase = input.capacidad_clase ?? 25;
   const activo = input.activo ?? 1;
+
+  if (activo === 1) {
+    await verificarSolapamientoHorario(
+      input.espacio_id,
+      input.dia_semana,
+      input.hora_inicio,
+      input.hora_fin,
+      undefined,
+      env
+    );
+  }
+
   const db = await resolveDb(env);
   if (db) {
     const [inserted] = await db
@@ -448,6 +536,27 @@ export async function actualizarHorario(
       return mapHorario(existing[0], esp?.nombre);
     }
 
+    const nextEspacioId = updates.espacio_id ?? existing[0].espacio_id;
+    const nextDia = updates.dia_semana ?? existing[0].dia_semana;
+    const nextInicio = updates.hora_inicio ?? existing[0].hora_inicio;
+    const nextFin = updates.hora_fin ?? existing[0].hora_fin;
+    const nextActivo = updates.activo ?? existing[0].activo;
+
+    if (nextInicio >= nextFin) {
+      throw new HorarioInvalidoError('hora_inicio debe ser menor que hora_fin');
+    }
+
+    if (nextActivo === 1) {
+      await verificarSolapamientoHorario(
+        nextEspacioId,
+        nextDia,
+        nextInicio,
+        nextFin,
+        id,
+        env
+      );
+    }
+
     const [updated] = await db
       .update(profesoresHorarios)
       .set(updates)
@@ -461,7 +570,29 @@ export async function actualizarHorario(
   const store = getMemoryStore();
   const idx = store.horarios.findIndex((h) => h.id === id);
   if (idx === -1) return null;
-  store.horarios[idx] = { ...store.horarios[idx], ...updates };
+  const current = store.horarios[idx];
+  const nextEspacioId = updates.espacio_id ?? current.espacio_id;
+  const nextDia = updates.dia_semana ?? current.dia_semana;
+  const nextInicio = updates.hora_inicio ?? current.hora_inicio;
+  const nextFin = updates.hora_fin ?? current.hora_fin;
+  const nextActivo = updates.activo ?? current.activo;
+
+  if (nextInicio >= nextFin) {
+    throw new HorarioInvalidoError('hora_inicio debe ser menor que hora_fin');
+  }
+
+  if (nextActivo === 1) {
+    await verificarSolapamientoHorario(
+      nextEspacioId,
+      nextDia,
+      nextInicio,
+      nextFin,
+      id,
+      env
+    );
+  }
+
+  store.horarios[idx] = { ...current, ...updates };
   const esp = store.espacios.find((e) => e.id === store.horarios[idx].espacio_id);
   return { ...store.horarios[idx], espacio_nombre: esp?.nombre };
 }
