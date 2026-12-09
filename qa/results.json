@@ -1,0 +1,224 @@
+{
+  "config": {
+    "argv": [
+      "/Users/carlos.diaz/.nvm/versions/node/v24.19.0/bin/node",
+      "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/node_modules/.bin/playwright",
+      "test",
+      "--config=qa/playwright.config.ts",
+      "--grep",
+      "@auth or @role or @reservation"
+    ],
+    "configFile": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/playwright.config.ts",
+    "rootDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": true,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {},
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "Chromium",
+        "name": "Chromium",
+        "testDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "Firefox",
+        "name": "Firefox",
+        "testDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "WebKit",
+        "name": "WebKit",
+        "testDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "name": "Chromium",
+        "testDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "snapshotDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 60000,
+        "use": {
+          "baseURL": "http://localhost:3000",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "headless": true,
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "Chromium"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "name": "Firefox",
+        "testDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "snapshotDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 60000,
+        "use": {
+          "baseURL": "http://localhost:3000",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "headless": true,
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) Gecko/20100101 Firefox/159.0",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "firefox"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "Firefox"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "name": "WebKit",
+        "testDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "snapshotDir": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/qa/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 60000,
+        "use": {
+          "baseURL": "http://localhost:3000",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "headless": true,
+          "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1792,
+            "height": 1120
+          },
+          "deviceScaleFactor": 2,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "webkit"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "WebKit"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "../playwright-report"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 2,
+    "webServer": null
+  },
+  "suites": [],
+  "errors": [
+    {
+      "message": "Error: No tests found",
+      "stack": "Error: No tests found"
+    }
+  ],
+  "stats": {
+    "startTime": "2026-12-09T12:44:05.745Z",
+    "duration": 360.49800000000005,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
