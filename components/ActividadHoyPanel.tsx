@@ -587,64 +587,174 @@ export default function ActividadHoyPanel() {
           })}
         </div>
 
-        {/* KPIs Generales del Día (Total, Máquinas, Canchas, Otras Salas, Registrados Hoy) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              Total General Hoy
-            </p>
-            <p className="text-2xl font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-1">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalGeneralHoy}
-            </p>
-            <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
-              Personas / cupos activos hoy
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Sala de Máquinas (Hoy)
-            </p>
-            <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalMaquinasHoy}
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
-              {actividadHoy.resumen.bloquesConPublico} con público · {actividadHoy.resumen.bloquesSinPublico} en 0
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Canchas / Vóleibol (Hoy)
-            </p>
-            <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalCanchasHoy}
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
-              {actividadHoy.resumen.canchasBloquesHoy} actividades hoy
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Otras Salas / Clases
-            </p>
-            <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalOtrasSalasHoy}
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
-              {actividadHoy.resumen.otrasSalasBloquesHoy} actividades hoy
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Registrados Hoy (Nuevos)
-            </p>
-            <p className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.nuevosRegistrosHoy}
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Nuevos alumnos ingresados hoy
-            </p>
-          </div>
-        </div>
+        {/* KPIs Generales del Día — Diseño moderno bento/orgánico */}
+        {(() => {
+          const total = Math.max(actividadHoy.resumen.totalGeneralHoy, 1);
+          const pctMaq = Math.round((actividadHoy.resumen.totalMaquinasHoy / total) * 100);
+          const pctCan = Math.round((actividadHoy.resumen.totalCanchasHoy / total) * 100);
+          const pctOtr = Math.round((actividadHoy.resumen.totalOtrasSalasHoy / total) * 100);
+          const isPending = loading && !actividadHoy.disponible;
+
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3.5">
+              {/* Tarjeta Hero: Total General Hoy */}
+              <div className="xl:col-span-4 relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 dark:from-emerald-600/90 dark:via-emerald-700/90 dark:to-teal-900 text-white p-5 shadow-sm shadow-emerald-950/10 flex flex-col justify-between">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-2xl"
+                />
+                <div className="flex items-start justify-between gap-3 relative">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs text-[11px] font-medium tracking-wide">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse" />
+                      Total General Hoy
+                    </span>
+                    <div className="text-4xl font-bold tracking-tight tabular-nums mt-2.5 leading-none">
+                      {isPending ? '—' : actividadHoy.resumen.totalGeneralHoy}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0">
+                    <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                  </div>
+                </div>
+                <div className="mt-4 space-y-1.5 relative">
+                  <div className="flex items-center justify-between text-[11px] text-emerald-50/90">
+                    <span>Distribución de cupos activos hoy</span>
+                    <span className="tabular-nums font-medium">100%</span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-black/20 overflow-hidden flex gap-0.5">
+                    <div className="h-full bg-white rounded-full transition-all duration-300" style={{ width: `${pctMaq}%` }} />
+                    <div className="h-full bg-emerald-200 rounded-full transition-all duration-300" style={{ width: `${pctCan}%` }} />
+                    <div className="h-full bg-teal-200/80 rounded-full transition-all duration-300" style={{ width: `${pctOtr}%` }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4 Tarjetas Secundarias Orgánicas */}
+              <div className="xl:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* Sala de Máquinas */}
+                <div className="group rounded-2xl bg-zinc-50/80 dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/90 hover:border-emerald-300 dark:hover:border-emerald-800/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-8 h-8 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6.5 6.5h11" />
+                        <path d="M6.5 17.5h11" />
+                        <path d="M7 5v14" />
+                        <path d="M17 5v14" />
+                        <path d="M3 10v4" />
+                        <path d="M21 10v4" />
+                      </svg>
+                    </span>
+                    <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                      {pctMaq}%
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                      Sala de Máquinas
+                    </p>
+                    <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tabular-nums tracking-tight mt-0.5">
+                      {isPending ? '—' : actividadHoy.resumen.totalMaquinasHoy}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
+                      {actividadHoy.resumen.bloquesConPublico} con público · {actividadHoy.resumen.bloquesSinPublico} en 0
+                    </p>
+                  </div>
+                </div>
+
+                {/* Canchas / Vóleibol */}
+                <div className="group rounded-2xl bg-zinc-50/80 dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/90 hover:border-sky-300 dark:hover:border-sky-800/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-8 h-8 rounded-full bg-sky-500/10 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20" />
+                        <path d="M2 12h20" />
+                      </svg>
+                    </span>
+                    <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                      {pctCan}%
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                      Canchas / Vóleibol
+                    </p>
+                    <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tabular-nums tracking-tight mt-0.5">
+                      {isPending ? '—' : actividadHoy.resumen.totalCanchasHoy}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
+                      {actividadHoy.resumen.canchasBloquesHoy}{' '}
+                      {actividadHoy.resumen.canchasBloquesHoy === 1 ? 'actividad hoy' : 'actividades hoy'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Otras Salas / Clases */}
+                <div className="group rounded-2xl bg-zinc-50/80 dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/90 hover:border-violet-300 dark:hover:border-violet-800/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-8 h-8 rounded-full bg-violet-500/10 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                        <line x1="16" y1="2" x2="16" y2="6" />
+                        <line x1="8" y1="2" x2="8" y2="6" />
+                        <line x1="3" y1="10" x2="21" y2="10" />
+                      </svg>
+                    </span>
+                    <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                      {pctOtr}%
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                      Otras Salas / Clases
+                    </p>
+                    <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tabular-nums tracking-tight mt-0.5">
+                      {isPending ? '—' : actividadHoy.resumen.totalOtrasSalasHoy}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
+                      {actividadHoy.resumen.otrasSalasBloquesHoy}{' '}
+                      {actividadHoy.resumen.otrasSalasBloquesHoy === 1 ? 'actividad hoy' : 'actividades hoy'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Registrados Hoy (Nuevos) */}
+                <div className="group rounded-2xl bg-zinc-50/80 dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800/90 hover:border-amber-300 dark:hover:border-amber-800/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-8 h-8 rounded-full bg-amber-500/10 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="8.5" cy="7" r="4" />
+                        <line x1="20" y1="8" x2="20" y2="14" />
+                        <line x1="23" y1="11" x2="17" y2="11" />
+                      </svg>
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                      KPI
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                      Registrados Hoy
+                    </p>
+                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums tracking-tight mt-0.5">
+                      {isPending ? '—' : actividadHoy.resumen.nuevosRegistrosHoy}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                      Alumnos nuevos hoy
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Sala de Máquinas */}
