@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { generarPdfInstitucional } from '@/lib/pdf-report';
 
 interface ReporteRow {
   id: string;
@@ -61,6 +62,7 @@ export default function ReportesPanel() {
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditSortKey, setAuditSortKey] = useState<AuditSortKey>('fecha');
   const [auditSortDir, setAuditSortDir] = useState<'asc' | 'desc'>('desc');
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const cargarReportes = useCallback(async () => {
     setLoadingRep(true);
@@ -195,8 +197,97 @@ export default function ReportesPanel() {
     URL.revokeObjectURL(url);
   };
 
-  const handleExportPDF = () => {
-    window.print();
+  const handleExportPDF = async () => {
+    setExportingPdf(true);
+    try {
+      const today = getTodayYMD();
+
+      if (activeTab === 'reportes') {
+        const periodoLabel =
+          tipo === 'clase'
+            ? `Día / Clase (${fechaInicio})`
+            : tipo === 'semanal'
+              ? 'Semanal (últimos 7 días)'
+              : tipo === 'mensual'
+                ? 'Mensual (últimos 30 días)'
+                : `Rango (${fechaInicio} a ${fechaFin})`;
+
+        const totalRegistros = summary?.totalRegistros ?? sortedRows.length;
+        const totalAsistencias =
+          summary?.totalAsistencias ??
+          sortedRows.filter((r) => r.origen !== 'reserva_espacio').length;
+        const totalReservas =
+          summary?.totalReservas ??
+          sortedRows.filter((r) => r.origen === 'reserva_espacio').length;
+        const promedioDiario = summary?.promedioDiario ?? 0;
+
+        await generarPdfInstitucional({
+          titulo: 'Reporte de Asistencia y Reservas',
+          subtitulo: 'Registro consolidado de asistencias en sala y reservas de espacios deportivos',
+          periodo: periodoLabel,
+          filtros: `Tipo: ${tipo} · Orden: ${repSortKey} (${repSortDir})`,
+          resumen: [
+            { label: 'Total Registros', value: totalRegistros },
+            { label: 'Asistencias Sala', value: totalAsistencias },
+            { label: 'Reservas Espacios', value: totalReservas },
+            { label: 'Promedio Diario', value: promedioDiario },
+          ],
+          columnas: [
+            { header: 'Fecha', align: 'center', width: 26 },
+            { header: 'Bloque', align: 'center', width: 28 },
+            { header: 'Espacio', align: 'left' },
+            { header: 'Alumno / Solicitante', align: 'left' },
+            { header: 'RUT', align: 'center', width: 28 },
+            { header: 'Estado', align: 'center', width: 26 },
+            { header: 'Origen', align: 'center', width: 26 },
+          ],
+          filas: sortedRows.map((r) => [
+            r.fecha,
+            r.bloque,
+            r.espacio,
+            r.alumno_o_solicitante,
+            r.rut,
+            r.estado.toUpperCase(),
+            r.origen === 'reserva_espacio' ? 'Reserva' : 'Asistencia',
+          ]),
+          nombreArchivo: `reporte_asistencia_${tipo}_${today}.pdf`,
+        });
+      } else {
+        const usuariosUnicos = new Set(sortedAudit.map((a) => a.usuario)).size;
+        const entidadesUnicas = new Set(sortedAudit.map((a) => a.entidad)).size;
+
+        await generarPdfInstitucional({
+          titulo: 'Registro de Trazabilidad y Auditoría',
+          subtitulo: 'Bitácora oficial de acciones ejecutadas en la plataforma (quién hizo qué y cuándo)',
+          periodo: `Corte al ${today}`,
+          filtros: `Orden: ${auditSortKey} (${auditSortDir})`,
+          resumen: [
+            { label: 'Total Eventos', value: sortedAudit.length },
+            { label: 'Usuarios Activos', value: usuariosUnicos },
+            { label: 'Entidades Auditadas', value: entidadesUnicas },
+          ],
+          columnas: [
+            { header: 'Fecha / Hora', align: 'center', width: 38 },
+            { header: 'Usuario', align: 'left', width: 36 },
+            { header: 'Rol', align: 'center', width: 24 },
+            { header: 'Acción', align: 'left', width: 38 },
+            { header: 'Entidad', align: 'left', width: 32 },
+            { header: 'Detalle', align: 'left' },
+          ],
+          filas: sortedAudit.map((ev) => [
+            ev.fecha,
+            ev.usuario,
+            ev.rol.toUpperCase(),
+            ev.accion,
+            ev.entidad,
+            ev.detalle,
+          ]),
+          nombreArchivo: `trazabilidad_${today}.pdf`,
+        });
+      }
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   return (
@@ -228,8 +319,8 @@ export default function ReportesPanel() {
           </button>
         </div>
 
-        {activeTab === 'reportes' && (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {activeTab === 'reportes' && (
             <button
               type="button"
               onClick={handleExportExcel}
@@ -238,15 +329,16 @@ export default function ReportesPanel() {
             >
               Exportar Excel (.csv)
             </button>
-            <button
-              type="button"
-              onClick={handleExportPDF}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
-            >
-              Exportar PDF
-            </button>
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            onClick={handleExportPDF}
+            disabled={exportingPdf || (activeTab === 'reportes' ? loadingRep : loadingAudit)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+          >
+            {exportingPdf ? 'Generando PDF...' : 'Exportar PDF'}
+          </button>
+        </div>
       </div>
 
       {activeTab === 'reportes' ? (

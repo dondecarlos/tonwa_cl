@@ -1,9 +1,16 @@
 // Capa de acceso a datos compatible con Cloudflare D1 (producción) y fallback en memoria (desarrollo local)
 
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, lt, ne } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import { alumnos, turnos, asistencias } from './schema';
-import { obtenerCapacidadMaxima } from './parametros';
+import { obtenerCapacidadMaxima, obtenerConfigHorarios, type ConfigHorarios } from './parametros';
+import {
+  obtenerFechaChileHoy,
+  obtenerFechaHoraChile,
+  horaAMinutos,
+  minutosAHora,
+  restarMinutos,
+} from './chile-time';
 
 export interface Alumno {
   id: number;
@@ -59,7 +66,7 @@ async function getD1(env?: Parameters<typeof getDb>[0]): Promise<DB | null> {
 }
 
 // --- Fallback en memoria para dev/tests sin D1 ---
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => obtenerFechaChileHoy();
 
 interface MemoryStore {
   alumnos: Alumno[];
@@ -180,23 +187,137 @@ export async function crearAlumno(rut: string, nombre: string, edad: number): Pr
   return nuevo;
 }
 
-export async function obtenerOCrearTurnoActual(horaInicio = '07:00'): Promise<Turno> {
-  const fecha = todayStr();
-  const [hStr] = horaInicio.split(':');
-  const nextHour = String((parseInt(hStr || '7', 10) + 1) % 24).padStart(2, '0');
-  const horaFin = `${nextHour}:00`;
-  const capacidadMaxConfig = await obtenerCapacidadMaxima();
+export interface TurnoEvaluado {
+  turno: Turno | null;
+  sinTurnosDisponibles: boolean;
+  cierreAnticipadoMin: number;
+  horaLimiteIngreso: string | null;
+  ingresoCerrado: boolean;
+  horaActualChile: string;
+  fechaChile: string;
+}
+
+export async function cerrarTurnosVencidos(): Promise<number> {
+  const { fecha, minutosDelDia } = obtenerFechaHoraChile();
+  let cerrados = 0;
+
+  const db = await getD1();
+  if (db) {
+    // Cerrar turnos de fechas anteriores que no estén cerrados
+    const anteriores = await db
+      .select({ id: turnos.id })
+      .from(turnos)
+      .where(and(lt(turnos.fecha, fecha), ne(turnos.estado, 'cerrado')));
+
+    for (const t of anteriores) {
+      await db.update(turnos).set({ estado: 'cerrado' }).where(eq(turnos.id, t.id));
+      cerrados++;
+    }
+
+    // Cerrar turnos de hoy cuya horaFin <= hora actual en Chile
+    const deHoy = await db
+      .select()
+      .from(turnos)
+      .where(and(eq(turnos.fecha, fecha), ne(turnos.estado, 'cerrado')));
+
+    for (const t of deHoy) {
+      if (horaAMinutos(t.horaFin) <= minutosDelDia) {
+        await db.update(turnos).set({ estado: 'cerrado' }).where(eq(turnos.id, t.id));
+        cerrados++;
+      }
+    }
+    return cerrados;
+  }
+
+  const store = getMemoryStore();
+  for (const t of store.turnos) {
+    if (t.estado === 'cerrado') continue;
+    if (t.fecha < fecha || (t.fecha === fecha && horaAMinutos(t.horaFin) <= minutosDelDia)) {
+      t.estado = 'cerrado';
+      cerrados++;
+    }
+  }
+  return cerrados;
+}
+
+function resolverBloqueHorario(
+  config: ConfigHorarios,
+  minutosActuales: number,
+  horaInicioSolicitada?: string | null
+): { horaInicio: string; horaFin: string } | null {
+  const aperturaMin = horaAMinutos(config.horaApertura);
+  const cierreMin = horaAMinutos(config.horaCierre);
+  const duracion = Math.max(15, config.duracionTurnoMin);
+
+  if (horaInicioSolicitada && /^\d{2}:\d{2}$/.test(horaInicioSolicitada)) {
+    const iniMin = horaAMinutos(horaInicioSolicitada);
+    const finMin = Math.min(iniMin + duracion, 1439);
+    return {
+      horaInicio: horaInicioSolicitada,
+      horaFin: minutosAHora(finMin),
+    };
+  }
+
+  if (minutosActuales >= cierreMin) {
+    return null;
+  }
+
+  // Generar bloques dentro de hora_apertura..hora_cierre
+  let cursor = aperturaMin;
+  while (cursor < cierreMin) {
+    const fin = Math.min(cursor + duracion, cierreMin);
+    // Turno activo actual o próximo turno disponible (si aún no abre)
+    if (minutosActuales < fin) {
+      return {
+        horaInicio: minutosAHora(cursor),
+        horaFin: minutosAHora(fin),
+      };
+    }
+    cursor = fin;
+  }
+
+  return null;
+}
+
+export async function obtenerOCrearTurnoActual(horaInicio?: string): Promise<Turno> {
+  const config = await obtenerConfigHorarios();
+  const ahora = obtenerFechaHoraChile();
+  const fecha = ahora.fecha;
+
+  await cerrarTurnosVencidos();
+
+  const bloque =
+    resolverBloqueHorario(config, ahora.minutosDelDia, horaInicio) ?? {
+      horaInicio: horaInicio && /^\d{2}:\d{2}$/.test(horaInicio) ? horaInicio : config.horaApertura,
+      horaFin: minutosAHora(
+        Math.min(
+          horaAMinutos(
+            horaInicio && /^\d{2}:\d{2}$/.test(horaInicio) ? horaInicio : config.horaApertura
+          ) + config.duracionTurnoMin,
+          1439
+        )
+      ),
+    };
+
+  const { horaInicio: hIni, horaFin: hFin } = bloque;
+  const capacidadMaxConfig = config.capacidadMaxima;
+  const yaTermino = horaAMinutos(hFin) <= ahora.minutosDelDia;
 
   const db = await getD1();
   if (db) {
     const existing = await db
       .select()
       .from(turnos)
-      .where(and(eq(turnos.fecha, fecha), eq(turnos.horaInicio, horaInicio)))
+      .where(and(eq(turnos.fecha, fecha), eq(turnos.horaInicio, hIni)))
       .limit(1);
 
     if (existing[0]) {
       const t = existing[0];
+      let estado = t.estado ?? 'abierto';
+      if (yaTermino && estado !== 'cerrado') {
+        estado = 'cerrado';
+        await db.update(turnos).set({ estado: 'cerrado' }).where(eq(turnos.id, t.id));
+      }
       return {
         id: t.id,
         fecha: t.fecha,
@@ -204,23 +325,24 @@ export async function obtenerOCrearTurnoActual(horaInicio = '07:00'): Promise<Tu
         horaFin: t.horaFin,
         capacidadMax: t.capacidadMax ?? capacidadMaxConfig,
         capacidadActual: t.capacidadActual ?? 0,
-        estado: t.estado ?? 'abierto',
+        estado,
       };
     }
 
+    const estadoInicial = yaTermino ? 'cerrado' : 'abierto';
     await db.insert(turnos).values({
       fecha,
-      horaInicio,
-      horaFin,
+      horaInicio: hIni,
+      horaFin: hFin,
       capacidadMax: capacidadMaxConfig,
       capacidadActual: 0,
-      estado: 'abierto',
+      estado: estadoInicial,
     });
 
     const created = await db
       .select()
       .from(turnos)
-      .where(and(eq(turnos.fecha, fecha), eq(turnos.horaInicio, horaInicio)))
+      .where(and(eq(turnos.fecha, fecha), eq(turnos.horaInicio, hIni)))
       .limit(1);
     const t = created[0];
     return {
@@ -230,25 +352,66 @@ export async function obtenerOCrearTurnoActual(horaInicio = '07:00'): Promise<Tu
       horaFin: t.horaFin,
       capacidadMax: t.capacidadMax ?? capacidadMaxConfig,
       capacidadActual: t.capacidadActual ?? 0,
-      estado: t.estado ?? 'abierto',
+      estado: t.estado ?? estadoInicial,
     };
   }
 
   const store = getMemoryStore();
-  let turno = store.turnos.find((t) => t.fecha === fecha && t.horaInicio === horaInicio);
+  let turno = store.turnos.find((t) => t.fecha === fecha && t.horaInicio === hIni);
   if (!turno) {
     turno = {
       id: store.nextTurnoId++,
       fecha,
-      horaInicio,
-      horaFin,
+      horaInicio: hIni,
+      horaFin: hFin,
       capacidadMax: capacidadMaxConfig,
       capacidadActual: 0,
-      estado: 'abierto',
+      estado: yaTermino ? 'cerrado' : 'abierto',
     };
     store.turnos.push(turno);
+  } else if (yaTermino && turno.estado !== 'cerrado') {
+    turno.estado = 'cerrado';
   }
   return turno;
+}
+
+export async function resolverTurnoActualChile(
+  horaInicioSolicitada?: string | null
+): Promise<TurnoEvaluado> {
+  const config = await obtenerConfigHorarios();
+  const ahora = obtenerFechaHoraChile();
+
+  await cerrarTurnosVencidos();
+
+  const bloque = resolverBloqueHorario(config, ahora.minutosDelDia, horaInicioSolicitada);
+  if (!bloque) {
+    return {
+      turno: null,
+      sinTurnosDisponibles: true,
+      cierreAnticipadoMin: config.cierreAnticipadoMin,
+      horaLimiteIngreso: null,
+      ingresoCerrado: true,
+      horaActualChile: ahora.hora,
+      fechaChile: ahora.fecha,
+    };
+  }
+
+  const turno = await obtenerOCrearTurnoActual(bloque.horaInicio);
+  const finMin = horaAMinutos(turno.horaFin);
+  const limiteMin = finMin - config.cierreAnticipadoMin;
+  const horaLimiteIngreso = restarMinutos(turno.horaFin, config.cierreAnticipadoMin);
+  const ingresoCerrado =
+    turno.estado === 'cerrado' || ahora.minutosDelDia >= limiteMin;
+
+  return {
+    turno,
+    sinTurnosDisponibles: false,
+    cierreAnticipadoMin: config.cierreAnticipadoMin,
+    horaLimiteIngreso,
+    ingresoCerrado,
+    horaActualChile: ahora.hora,
+    fechaChile: ahora.fecha,
+  };
 }
 
 export async function obtenerAsistenciasPorTurno(turnoId: number): Promise<AsistenciaConAlumno[]> {

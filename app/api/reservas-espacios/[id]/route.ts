@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   actualizarReservaEspacio,
-  eliminarReservaEspacio,
+  cancelarReservaEspacio,
   ESTADOS_RESERVA_ESPACIO,
   registrarAuditoria,
+  ReservaSolapadaError,
   type EstadoReservaEspacio,
 } from '@/lib/espacios';
 
@@ -120,6 +121,12 @@ export async function PUT(
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof ReservaSolapadaError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
@@ -147,21 +154,21 @@ export async function DELETE(
       return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
     }
 
-    const deleted = await eliminarReservaEspacio(id);
-    if (!deleted) {
+    const cancelled = await cancelarReservaEspacio(id);
+    if (!cancelled) {
       return NextResponse.json({ error: 'Reserva no encontrada' }, { status: 404 });
     }
 
     await registrarAuditoria({
       usuario: sessionUser.usuario,
       rol: sessionUser.rol,
-      accion: 'ELIMINAR',
+      accion: 'CANCELAR',
       entidad: 'reservas_espacios',
-      detalle: `Reserva #${id} eliminada`,
+      detalle: `Reserva #${cancelled.id} en ${cancelled.espacio_nombre ?? `espacio #${cancelled.espacio_id}`} (${cancelled.fecha} ${cancelled.hora_inicio}-${cancelled.hora_fin}, solicitante: "${cancelled.solicitante}") cancelada`,
     });
 
     return NextResponse.json(
-      { success: true, message: 'Reserva eliminada correctamente' },
+      { success: true, reserva: cancelled, message: 'Reserva cancelada correctamente' },
       { status: 200 }
     );
   } catch (error) {
