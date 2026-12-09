@@ -24,6 +24,8 @@ interface SidebarProps {
   onLogout: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  desktopHidden?: boolean;
+  onToggleDesktop?: () => void;
 }
 
 const ROLE_META: Record<UserRole, { label: string; badgeClass: string }> = {
@@ -143,6 +145,8 @@ export default function Sidebar({
   onLogout,
   mobileOpen,
   onCloseMobile,
+  desktopHidden = false,
+  onToggleDesktop,
 }: SidebarProps) {
   const roleMeta = ROLE_META[user.rol] ?? ROLE_META.usuario;
 
@@ -232,6 +236,19 @@ export default function Sidebar({
         </div>
         <button
           type="button"
+          onClick={() => onToggleDesktop?.()}
+          aria-label="Ocultar menú lateral"
+          title="Ocultar menú lateral"
+          className="hidden lg:inline-flex p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+            <path d="M16 15l-3-3 3-3" />
+          </svg>
+        </button>
+        <button
+          type="button"
           onClick={onCloseMobile}
           aria-label="Cerrar menú"
           className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
@@ -308,7 +325,13 @@ export default function Sidebar({
   return (
     <>
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:z-30">
+      <aside
+        className={
+          desktopHidden
+            ? 'hidden'
+            : 'hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:z-30'
+        }
+      >
         {sidebarContent}
       </aside>
 
