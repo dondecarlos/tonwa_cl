@@ -510,7 +510,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       />
 
       {/* Content wrapper shifted right on desktop */}
-      <div className={`${sidebarHidden ? '' : 'lg:pl-60 '}flex flex-col min-h-screen min-w-0`}>
+      <div className={`${sidebarHidden ? 'lg:pl-16 ' : 'lg:pl-60 '}transition-[padding] duration-200 ease-out flex flex-col min-h-screen min-w-0`}>
         {/* Top Bar */}
         <header className="bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 backdrop-blur-xs sticky top-0 z-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex items-center justify-between gap-3">
