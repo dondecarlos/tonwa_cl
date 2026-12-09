@@ -34,3 +34,75 @@ export const asistencias = sqliteTable('asistencias', {
   createdAt: text('createdAt').default('CURRENT_TIMESTAMP'),
   updatedAt: text('updatedAt'),
 });
+
+export const usuarios = sqliteTable('usuarios', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  usuario: text('usuario').notNull().unique(),
+  nombre: text('nombre').notNull(),
+  password_hash: text('password_hash').notNull(),
+  rol: text('rol').notNull(), // 'usuario' | 'digitador' | 'administrador'
+  activo: integer('activo').default(1),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const parametros = sqliteTable('parametros', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clave: text('clave').notNull().unique(),
+  valor: text('valor').notNull(),
+  descripcion: text('descripcion'),
+  updated_at: text('updated_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const diasEspeciales = sqliteTable('dias_especiales', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  fecha: text('fecha').notNull(), // YYYY-MM-DD
+  tipo: text('tipo').notNull(), // 'mantenimiento' | 'cerrado' | 'feriado' | 'actividad'
+  jornada: text('jornada').notNull().default('dia_completo'), // 'dia_completo' | 'manana' | 'tarde'
+  motivo: text('motivo').notNull(),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const espacios = sqliteTable('espacios', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull().unique(),
+  tipo: text('tipo').notNull(), // 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro'
+  capacidad_default: integer('capacidad_default').notNull().default(25),
+  activo: integer('activo').notNull().default(1),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const profesoresHorarios = sqliteTable('profesores_horarios', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  espacio_id: integer('espacio_id').references(() => espacios.id).notNull(),
+  profesor_nombre: text('profesor_nombre').notNull(),
+  dia_semana: integer('dia_semana').notNull(), // 1..7 (Lunes..Domingo)
+  hora_inicio: text('hora_inicio').notNull(), // HH:mm
+  hora_fin: text('hora_fin').notNull(), // HH:mm
+  capacidad_clase: integer('capacidad_clase').notNull().default(25),
+  activo: integer('activo').notNull().default(1),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const reservasEspacios = sqliteTable('reservas_espacios', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  espacio_id: integer('espacio_id').references(() => espacios.id).notNull(),
+  fecha: text('fecha').notNull(), // YYYY-MM-DD
+  hora_inicio: text('hora_inicio').notNull(), // HH:mm
+  hora_fin: text('hora_fin').notNull(), // HH:mm
+  solicitante: text('solicitante').notNull(),
+  rut: text('rut'),
+  tipo_uso: text('tipo_uso').notNull().default('entrenamiento'),
+  estado: text('estado').notNull().default('confirmada'), // 'confirmada' | 'pendiente' | 'cancelada'
+  notas: text('notas'),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const auditoria = sqliteTable('auditoria', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  usuario: text('usuario').notNull(),
+  rol: text('rol').notNull(),
+  accion: text('accion').notNull(),
+  entidad: text('entidad').notNull(),
+  detalle: text('detalle'),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});

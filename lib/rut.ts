@@ -1,18 +1,20 @@
-// Validador RUT chileno con dígito verificador
+// Validador y formateador de RUT chileno (módulo 11, secuencia 2-7)
+
+export function limpiarRut(rut: string): string {
+  return rut.replace(/\./g, '').replace(/\s/g, '').toUpperCase().trim();
+}
 
 export function validarRut(rut: string): { valido: boolean; mensaje: string; rutLimpio?: string } {
-  // Limpiar RUT (remover puntos y espacios)
-  const rutLimpio = rut.replace(/\./g, '').replace(/\s/g, '').toUpperCase();
+  const rutLimpio = limpiarRut(rut);
 
-  // Validar formato XX.XXX.XXX-X o XXXXXXXX-X
+  // Validar formato XXXXXXX-X o XXXXXXXX-X
   if (!/^\d{7,8}-[\dK]$/.test(rutLimpio)) {
     return { valido: false, mensaje: 'Formato RUT inválido. Usar: 12345678-9 o 1234567-K' };
   }
 
   const [numerosStr, dv] = rutLimpio.split('-');
-  const numeros = parseInt(numerosStr, 10);
 
-  // Calcular dígito verificador
+  // Calcular dígito verificador con módulo 11 (secuencia 2-7)
   let suma = 0;
   let multiplicador = 2;
 
@@ -35,12 +37,11 @@ export function validarRut(rut: string): { valido: boolean; mensaje: string; rut
 }
 
 export function formatearRut(rut: string): string {
-  const rutLimpio = rut.replace(/\./g, '').replace(/\s/g, '').toUpperCase();
+  const rutLimpio = limpiarRut(rut);
   const [numeros, dv] = rutLimpio.split('-');
 
   if (!numeros || !dv) return rutLimpio;
 
-  // Formato: XX.XXX.XXX-X
-  const partes = numeros.padStart(8, '0');
-  return `${partes.slice(0, 2)}.${partes.slice(2, 5)}.${partes.slice(5)}-${dv}`;
+  const conPuntos = numeros.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${conPuntos}-${dv}`;
 }

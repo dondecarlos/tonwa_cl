@@ -1,0 +1,184 @@
+import { asc, eq } from 'drizzle-orm';
+import { getDb, type DB } from './db';
+import { parametros, turnos } from './schema';
+
+export interface ParametroRecord {
+  id: number;
+  clave: string;
+  valor: string;
+  descripcion: string | null;
+  updated_at: string | null;
+}
+
+const DEFAULT_PARAMETROS: Omit<ParametroRecord, 'id' | 'updated_at'>[] = [
+  { clave: 'capacidad_maxima', valor: '25', descripcion: 'Cantidad máxima de público por turno' },
+  { clave: 'hora_apertura', valor: '07:00', descripcion: 'Horario de apertura de la sala' },
+  { clave: 'hora_cierre', valor: '22:00', descripcion: 'Horario de cierre de la sala' },
+  { clave: 'duracion_turno_min', valor: '60', descripcion: 'Duración de cada turno en minutos' },
+];
+
+async function getD1(): Promise<DB | null> {
+  try {
+    const cfModuleName = 'cloudflare:workers';
+    const cf = (await import(/* @vite-ignore */ cfModuleName)) as {
+      env?: Record<string, unknown>;
+    };
+    if (cf?.env?.DB) {
+      return getDb(cf.env as Parameters<typeof getDb>[0]);
+    }
+  } catch {
+    // Fallback a memoria en entornos sin runtime Cloudflare Workers
+  }
+  return null;
+}
+
+interface ParametrosMemoryStore {
+  parametros: ParametroRecord[];
+}
+
+const globalForParametros = globalThis as unknown as {
+  __tonwaParametrosMemoryStore?: ParametrosMemoryStore;
+};
+
+function getMemoryParametros(): ParametrosMemoryStore {
+  if (!globalForParametros.__tonwaParametrosMemoryStore) {
+    const now = new Date().toISOString();
+    globalForParametros.__tonwaParametrosMemoryStore = {
+      parametros: DEFAULT_PARAMETROS.map((p, idx) => ({
+        id: idx + 1,
+        clave: p.clave,
+        valor: p.valor,
+        descripcion: p.descripcion,
+        updated_at: now,
+      })),
+    };
+  }
+  return globalForParametros.__tonwaParametrosMemoryStore;
+}
+
+export async function listarParametros(): Promise<ParametroRecord[]> {
+  const db = await getD1();
+  if (db) {
+    const rows = await db
+      .select()
+      .from(parametros)
+      .orderBy(asc(parametros.id));
+
+    return rows.map((r) => ({
+      id: r.id,
+      clave: r.clave,
+      valor: r.valor,
+      descripcion: r.descripcion ?? null,
+      updated_at: r.updated_at ?? null,
+    }));
+  }
+
+  return [...getMemoryParametros().parametros];
+}
+
+export async function obtenerParametro(clave: string): Promise<string | null> {
+  const db = await getD1();
+  if (db) {
+    const rows = await db
+      .select({ valor: parametros.valor })
+      .from(parametros)
+      .where(eq(parametros.clave, clave))
+      .limit(1);
+    return rows[0]?.valor ?? null;
+  }
+
+  const found = getMemoryParametros().parametros.find((p) => p.clave === clave);
+  return found?.valor ?? null;
+}
+
+export async function obtenerCapacidadMaxima(): Promise<number> {
+  try {
+    const raw = await obtenerParametro('capacidad_maxima');
+    const parsed = raw ? parseInt(raw, 10) : NaN;
+    if (Number.isInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  } catch {
+    // Si la tabla aún no existe o hay error transitorio, usar default
+  }
+  return 25;
+}
+
+export async function actualizarParametros(
+  updates: Record<string, string>
+): Promise<ParametroRecord[]> {
+  const now = new Date().toISOString();
+  const entries = Object.entries(updates);
+
+  const db = await getD1();
+  if (db) {
+    for (const [clave, valor] of entries) {
+      const existing = await db
+        .select({ id: parametros.id })
+        .from(parametros)
+        .where(eq(parametros.clave, clave))
+        .limit(1);
+
+      if (existing[0]) {
+        await db
+          .update(parametros)
+          .set({ valor, updated_at: now })
+          .where(eq(parametros.clave, clave));
+      } else {
+        const def = DEFAULT_PARAMETROS.find((d) => d.clave === clave);
+        await db.insert(parametros).values({
+          clave,
+          valor,
+          descripcion: def?.descripcion ?? null,
+          updated_at: now,
+        });
+      }
+    }
+
+    // Sincronizar capacidadMax en los turnos del día actual si cambió capacidad_maxima
+    if (updates.capacidad_maxima !== undefined) {
+      const nuevaCapacidad = parseInt(updates.capacidad_maxima, 10);
+      if (Number.isInteger(nuevaCapacidad) && nuevaCapacidad > 0) {
+        const today = new Date().toISOString().slice(0, 10);
+        const turnosHoy = await db
+          .select()
+          .from(turnos)
+          .where(eq(turnos.fecha, today));
+
+        for (const t of turnosHoy) {
+          const actual = t.capacidadActual ?? 0;
+          await db
+            .update(turnos)
+            .set({
+              capacidadMax: nuevaCapacidad,
+              estado: actual >= nuevaCapacidad ? 'lleno' : 'abierto',
+            })
+            .where(eq(turnos.id, t.id));
+        }
+      }
+    }
+
+    return listarParametros();
+  }
+
+  // Fallback en memoria
+  const store = getMemoryParametros();
+  for (const [clave, valor] of entries) {
+    const existing = store.parametros.find((p) => p.clave === clave);
+    if (existing) {
+      existing.valor = valor;
+      existing.updated_at = now;
+    } else {
+      const def = DEFAULT_PARAMETROS.find((d) => d.clave === clave);
+      store.parametros.push({
+        id: store.parametros.length + 1,
+        clave,
+        valor,
+        descripcion: def?.descripcion ?? null,
+        updated_at: now,
+      });
+    }
+  }
+
+  return [...store.parametros];
+}

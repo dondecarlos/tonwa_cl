@@ -1,38 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validarRut, formatearRut } from '@/lib/rut';
+import { buscarAlumnoPorRut } from '@/lib/db-local';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { rut } = body;
+    const { rut } = body ?? {};
 
-    if (!rut) {
-      return NextResponse.json({ error: 'RUT requerido' }, { status: 400 });
-    }
-
-    const validacion = validarRut(rut);
-
-    if (!validacion.valido) {
+    if (!rut || typeof rut !== 'string') {
       return NextResponse.json(
-        { valido: false, mensaje: validacion.mensaje },
+        { valid: false, valido: false, message: 'RUT requerido', mensaje: 'RUT requerido' },
         { status: 400 }
       );
     }
 
-    // TODO: Buscar en DB si alumno existe
-    // Por ahora retornar mock
-    const rutFormateado = formatearRut(validacion.rutLimpio!);
+    const validacion = validarRut(rut);
+
+    if (!validacion.valido || !validacion.rutLimpio) {
+      return NextResponse.json(
+        {
+          valid: false,
+          valido: false,
+          message: validacion.mensaje,
+          mensaje: validacion.mensaje,
+        },
+        { status: 400 }
+      );
+    }
+
+    const rutFormateado = formatearRut(validacion.rutLimpio);
+    const alumno = await buscarAlumnoPorRut(validacion.rutLimpio);
 
     return NextResponse.json(
       {
+        valid: true,
         valido: true,
+        message: 'RUT válido',
+        mensaje: 'RUT válido',
+        rutLimpio: validacion.rutLimpio,
         rutFormateado,
-        existente: false, // Cambiar cuando conectar DB
-        alumno: null,
+        existente: Boolean(alumno),
+        alumno,
       },
       { status: 200 }
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
 }

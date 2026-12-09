@@ -1,10 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Sidebar, { type NavSection } from './Sidebar';
 import UsuariosPanel from './UsuariosPanel';
 import ParametrosPanel from './ParametrosPanel';
 import QuickEntryModal from './QuickEntryModal';
+import DashboardStatsPanel from './DashboardStatsPanel';
+import CalendarioPanel from './CalendarioPanel';
+import ReservasPanel from './ReservasPanel';
+import ReportesPanel from './ReportesPanel';
 import type { AuthUser } from '@/lib/auth';
 
 interface DashboardPageProps {
@@ -152,10 +156,43 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const canManageAttendance = user.rol === 'digitador' || user.rol === 'administrador';
   const canManageUsers = user.rol === 'administrador';
 
-  const [activeSection, setActiveSection] = useState<NavSection>(
-    canManageAttendance ? 'asistencia' : 'cupos'
-  );
+  const [activeSection, setActiveSection] = useState<NavSection>('resumen');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Sorting for Attendance table
+  type AttendanceSortKey = 'rut' | 'nombre' | 'edad' | 'entrada' | 'salida' | 'estado';
+  const [attSortKey, setAttSortKey] = useState<AttendanceSortKey>('entrada');
+  const [attSortDir, setAttSortDir] = useState<'asc' | 'desc'>('desc');
+
+  // Live 60-min shift countdown
+  const [shiftCountdown, setShiftCountdown] = useState(() => {
+    const now = new Date();
+    const secs = (59 - now.getMinutes()) * 60 + (60 - now.getSeconds());
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    const nextH = String((now.getHours() + 1) % 24).padStart(2, '0');
+    return {
+      mins: m,
+      label: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
+      nextShift: `${nextH}:00`,
+    };
+  });
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = new Date();
+      const secs = (59 - now.getMinutes()) * 60 + (60 - now.getSeconds());
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      const nextH = String((now.getHours() + 1) % 24).padStart(2, '0');
+      setShiftCountdown({
+        mins: m,
+        label: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
+        nextShift: `${nextH}:00`,
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const [asistencias, setAsistencias] = useState<AsistenciaRow[]>([]);
   const [turno, setTurno] = useState<TurnoInfo>({
@@ -178,10 +215,13 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   // Modal de edición (RF-4 + RF-5)
   const [editing, setEditing] = useState<AsistenciaRow | null>(null);
+  const [editNombre, setEditNombre] = useState('');
+  const [editEdad, setEditEdad] = useState('');
   const [editEntrada, setEditEntrada] = useState('');
   const [editSalida, setEditSalida] = useState('');
   const [editEstado, setEditEstado] = useState<AsistenciaRow['estado']>('presente');
   const [editNotas, setEditNotas] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const cargarAsistentes = useCallback(async (horaTurno = turnoSeleccionado) => {
@@ -256,16 +296,33 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const abrirModalEditar = (row: AsistenciaRow) => {
     if (!canManageAttendance) return;
     setEditing(row);
+    setEditNombre(row.alumno.nombre);
+    setEditEdad(String(row.alumno.edad));
     setEditEntrada(toDatetimeLocal(row.entrada));
     setEditSalida(toDatetimeLocal(row.salida));
     setEditEstado(row.estado);
     setEditNotas(row.notas ?? '');
+    setEditError(null);
   };
 
   const handleGuardarEdicion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !canManageAttendance) return;
+
+    const nombreTrimmed = editNombre.trim();
+    if (!nombreTrimmed) {
+      setEditError('El nombre completo no puede estar vacío');
+      return;
+    }
+
+    const edadNum = Number(editEdad);
+    if (!editEdad.trim() || !Number.isInteger(edadNum) || edadNum <= 15 || edadNum > 120) {
+      setEditError('La edad debe ser un entero mayor a 15 años');
+      return;
+    }
+
     setSavingEdit(true);
+    setEditError(null);
     setFeedback(null);
 
     try {
@@ -273,6 +330,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          nombre: nombreTrimmed,
+          edad: edadNum,
           entrada: editEntrada ? new Date(editEntrada).toISOString() : null,
           salida: editSalida ? new Date(editSalida).toISOString() : null,
           estado: editEstado,
@@ -282,7 +341,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       const data = await res.json();
 
       if (!res.ok) {
-        setFeedback({ type: 'error', message: data.error || 'Error al actualizar asistencia' });
+        const msg = data.error || 'Error al actualizar asistencia';
+        setEditError(msg);
+        setFeedback({ type: 'error', message: msg });
         setSavingEdit(false);
         return;
       }
@@ -291,33 +352,77 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       setFeedback({ type: 'success', message: 'Asistencia actualizada correctamente' });
       await cargarAsistentes(turnoSeleccionado);
     } catch {
-      setFeedback({ type: 'error', message: 'Error de conexión al actualizar asistencia' });
+      const msg = 'Error de conexión al actualizar asistencia';
+      setEditError(msg);
+      setFeedback({ type: 'error', message: msg });
     } finally {
       setSavingEdit(false);
     }
   };
 
-  const handleEliminar = async (row: AsistenciaRow) => {
-    if (!canManageAttendance) return;
-    const confirmed = window.confirm(
-      `¿Eliminar a ${row.alumno.nombre} (${row.alumno.rut}) de la sala?`
-    );
-    if (!confirmed) return;
+  const [deleteTarget, setDeleteTarget] = useState<AsistenciaRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
+  const handleEliminar = (row: AsistenciaRow) => {
+    if (!canManageAttendance) return;
+    setDeleteTarget(row);
+  };
+
+  const confirmarEliminar = async () => {
+    if (!deleteTarget || !canManageAttendance) return;
+    setDeleting(true);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/asistentes/${row.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/asistentes/${deleteTarget.id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) {
         setFeedback({ type: 'error', message: data.error || 'No se pudo eliminar' });
         return;
       }
+      setDeleteTarget(null);
       setFeedback({ type: 'success', message: 'Alumno eliminado de la sala' });
       await cargarAsistentes(turnoSeleccionado);
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al eliminar' });
+    } finally {
+      setDeleting(false);
     }
   };
+
+  const toggleAttSort = (key: AttendanceSortKey) => {
+    if (attSortKey === key) setAttSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setAttSortKey(key);
+      setAttSortDir('asc');
+    }
+  };
+
+  const sortedAsistencias = useMemo(() => {
+    return [...asistencias].sort((a, b) => {
+      let cmp = 0;
+      switch (attSortKey) {
+        case 'rut':
+          cmp = a.alumno.rut.localeCompare(b.alumno.rut);
+          break;
+        case 'nombre':
+          cmp = a.alumno.nombre.localeCompare(b.alumno.nombre);
+          break;
+        case 'edad':
+          cmp = a.alumno.edad - b.alumno.edad;
+          break;
+        case 'entrada':
+          cmp = (a.entrada ?? '').localeCompare(b.entrada ?? '');
+          break;
+        case 'salida':
+          cmp = (a.salida ?? '').localeCompare(b.salida ?? '');
+          break;
+        case 'estado':
+          cmp = a.estado.localeCompare(b.estado);
+          break;
+      }
+      return attSortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [asistencias, attSortKey, attSortDir]);
 
   const cuposUsados = turno.presente;
   const cuposMax = turno.maximo;
@@ -327,7 +432,15 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const showManagementControls = activeSection === 'asistencia' && canManageAttendance;
 
   const sectionTitle =
-    activeSection === 'usuarios'
+    activeSection === 'resumen'
+      ? 'Resumen General (KPIs)'
+      : activeSection === 'calendario'
+      ? 'Calendario y Salas'
+      : activeSection === 'reservas'
+      ? 'Reservas (Vóleibol / Salas)'
+      : activeSection === 'reportes'
+      ? 'Reportes y Trazabilidad'
+      : activeSection === 'usuarios'
       ? 'Usuarios y Perfiles'
       : activeSection === 'parametros'
       ? 'Parámetros'
@@ -428,7 +541,18 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             </div>
           )}
 
-          {activeSection === 'usuarios' && canManageUsers ? (
+          {activeSection === 'resumen' ? (
+            <DashboardStatsPanel
+              currentOccupancy={{ presentes: cuposUsados, maximo: cuposMax }}
+              onNavigate={(sec) => setActiveSection(sec)}
+            />
+          ) : activeSection === 'calendario' ? (
+            <CalendarioPanel canManage={canManageAttendance} />
+          ) : activeSection === 'reservas' ? (
+            <ReservasPanel user={user} />
+          ) : activeSection === 'reportes' && canManageAttendance ? (
+            <ReportesPanel />
+          ) : activeSection === 'usuarios' && canManageUsers ? (
             <UsuariosPanel />
           ) : activeSection === 'parametros' && canManageUsers ? (
             <ParametrosPanel />
@@ -581,6 +705,32 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
               )}
 
+              {/* Alerta de cambio de turno (60 min) */}
+              <div
+                role="status"
+                className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  shiftCountdown.mins < 10
+                    ? 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200'
+                    : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      shiftCountdown.mins < 10 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span className="font-medium">
+                    {shiftCountdown.mins < 10
+                      ? `Aviso: quedan menos de 10 min para el próximo turno (${shiftCountdown.nextShift}).`
+                      : `Turno de 60 min activo · Próximo cambio automático a las ${shiftCountdown.nextShift}.`}
+                  </span>
+                </div>
+                <span className="font-mono font-semibold tabular-nums">
+                  Restante: {shiftCountdown.label}
+                </span>
+              </div>
+
               {/* Tabla de asistencias */}
               <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
                 <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between flex-wrap gap-2">
@@ -598,24 +748,32 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   <table className="w-full min-w-[640px]">
                     <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                       <tr>
-                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          RUT
-                        </th>
-                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          Nombre
-                        </th>
-                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          Edad
-                        </th>
-                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          Entrada
-                        </th>
-                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          Salida
-                        </th>
-                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          Estado
-                        </th>
+                        {(
+                          [
+                            ['rut', 'RUT'],
+                            ['nombre', 'Nombre'],
+                            ['edad', 'Edad'],
+                            ['entrada', 'Entrada'],
+                            ['salida', 'Salida'],
+                            ['estado', 'Estado'],
+                          ] as [AttendanceSortKey, string][]
+                        ).map(([key, label]) => (
+                          <th
+                            key={key}
+                            className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleAttSort(key)}
+                              className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                            >
+                              <span>{label}</span>
+                              <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                                {attSortKey === key ? (attSortDir === 'asc' ? '↑' : '↓') : ''}
+                              </span>
+                            </button>
+                          </th>
+                        ))}
                         {showManagementControls && (
                           <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                             Acciones
@@ -643,7 +801,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                           </td>
                         </tr>
                       ) : (
-                        asistencias.map((row) => (
+                        sortedAsistencias.map((row) => (
                           <tr
                             key={row.id}
                             className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
@@ -733,6 +891,57 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         />
       )}
 
+      {/* Modal de Confirmación de Eliminación */}
+      {deleteTarget && canManageAttendance && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-delete-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deleting) setDeleteTarget(null);
+          }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-sm p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 flex items-center justify-center shrink-0 text-red-600 dark:text-red-400">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3 id="modal-delete-title" className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                  ¿Eliminar de la sala?
+                </h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                  Se eliminará a <strong className="text-zinc-900 dark:text-zinc-100">{deleteTarget.alumno.nombre}</strong>{' '}
+                  <span className="font-mono tabular-nums">({deleteTarget.alumno.rut})</span> del turno actual.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmarEliminar}
+                className="px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-red-600 hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? 'Eliminando...' : 'Eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal de Edición */}
       {editing && canManageAttendance && (
         <div
@@ -750,6 +959,54 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             </p>
 
             <form onSubmit={handleGuardarEdicion} className="mt-5 space-y-4">
+              {editError && (
+                <div
+                  role="alert"
+                  className="px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 text-xs font-medium"
+                >
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="edit-nombre-input"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                  >
+                    Nombre completo
+                  </label>
+                  <input
+                    id="edit-nombre-input"
+                    type="text"
+                    required
+                    value={editNombre}
+                    onChange={(e) => setEditNombre(e.target.value)}
+                    placeholder="Nombre completo"
+                    className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="edit-edad-input"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                  >
+                    Edad
+                  </label>
+                  <input
+                    id="edit-edad-input"
+                    type="number"
+                    required
+                    min={16}
+                    max={120}
+                    value={editEdad}
+                    onChange={(e) => setEditEdad(e.target.value)}
+                    placeholder="22"
+                    className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
                   Hora de Entrada

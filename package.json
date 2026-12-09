@@ -10,14 +10,11 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy --warm-cache",
-    "deploy:response-store": "cf deploy --prebuilt --mode production --worker tonwa-cl-response-store"
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
-    "@cloudflare/workers-response-store": "^1.2.1",
     "@libsql/client": "^0.18.0",
     "@vinext/cloudflare": "^1.5.1",
-    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.1",
     "react": "19.3.1",
@@ -31,7 +28,6 @@
     "@cloudflare/workers-types": "^5.20261205.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
