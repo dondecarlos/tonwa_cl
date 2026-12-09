@@ -84,6 +84,7 @@ const TIME_SLOTS: string[] = Array.from({ length: TOTAL_HOURS * 2 + 1 }, (_, i) 
 
 interface SpacePalette {
   card: string;
+  cardBg: string;
   dot: string;
   title: string;
   sub: string;
@@ -93,6 +94,7 @@ interface SpacePalette {
 const PALETTES: SpacePalette[] = [
   {
     card: 'bg-sky-50/95 dark:bg-sky-950/55 border-sky-200/90 dark:border-sky-800/70 hover:border-sky-300 dark:hover:border-sky-700',
+    cardBg: 'bg-sky-50/95 dark:bg-sky-950/55',
     dot: 'bg-sky-500',
     title: 'text-sky-950 dark:text-sky-100',
     sub: 'text-sky-700/85 dark:text-sky-300/85',
@@ -100,6 +102,7 @@ const PALETTES: SpacePalette[] = [
   },
   {
     card: 'bg-emerald-50/95 dark:bg-emerald-950/55 border-emerald-200/90 dark:border-emerald-800/70 hover:border-emerald-300 dark:hover:border-emerald-700',
+    cardBg: 'bg-emerald-50/95 dark:bg-emerald-950/55',
     dot: 'bg-emerald-500',
     title: 'text-emerald-950 dark:text-emerald-100',
     sub: 'text-emerald-700/85 dark:text-emerald-300/85',
@@ -107,6 +110,7 @@ const PALETTES: SpacePalette[] = [
   },
   {
     card: 'bg-rose-50/95 dark:bg-rose-950/55 border-rose-200/90 dark:border-rose-800/70 hover:border-rose-300 dark:hover:border-rose-700',
+    cardBg: 'bg-rose-50/95 dark:bg-rose-950/55',
     dot: 'bg-rose-500',
     title: 'text-rose-950 dark:text-rose-100',
     sub: 'text-rose-700/85 dark:text-rose-300/85',
@@ -114,6 +118,7 @@ const PALETTES: SpacePalette[] = [
   },
   {
     card: 'bg-amber-50/95 dark:bg-amber-950/55 border-amber-200/90 dark:border-amber-800/70 hover:border-amber-300 dark:hover:border-amber-700',
+    cardBg: 'bg-amber-50/95 dark:bg-amber-950/55',
     dot: 'bg-amber-500',
     title: 'text-amber-950 dark:text-amber-100',
     sub: 'text-amber-800/85 dark:text-amber-300/85',
@@ -121,6 +126,7 @@ const PALETTES: SpacePalette[] = [
   },
   {
     card: 'bg-violet-50/95 dark:bg-violet-950/55 border-violet-200/90 dark:border-violet-800/70 hover:border-violet-300 dark:hover:border-violet-700',
+    cardBg: 'bg-violet-50/95 dark:bg-violet-950/55',
     dot: 'bg-violet-500',
     title: 'text-violet-950 dark:text-violet-100',
     sub: 'text-violet-700/85 dark:text-violet-300/85',
@@ -128,6 +134,7 @@ const PALETTES: SpacePalette[] = [
   },
   {
     card: 'bg-indigo-50/95 dark:bg-indigo-950/55 border-indigo-200/90 dark:border-indigo-800/70 hover:border-indigo-300 dark:hover:border-indigo-700',
+    cardBg: 'bg-indigo-50/95 dark:bg-indigo-950/55',
     dot: 'bg-indigo-500',
     title: 'text-indigo-950 dark:text-indigo-100',
     sub: 'text-indigo-700/85 dark:text-indigo-300/85',
@@ -288,6 +295,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     horaFin?: string;
     profesor?: string;
   } | null>(null);
+  const [highlightedConflictId, setHighlightedConflictId] = useState<number | null>(null);
 
   // Drag & Drop state (Día & Semana)
   const [draggedBloque, setDraggedBloque] = useState<BloqueCalendario | null>(null);
@@ -403,6 +411,36 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     }
     return map;
   }, [filteredBloques]);
+
+  const conflictIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (let i = 0; i < bloques.length; i++) {
+      const a = bloques[i];
+      const startA = parseTimeToMinutes(a.horaInicio);
+      const endA = parseTimeToMinutes(a.horaFin);
+      for (let j = i + 1; j < bloques.length; j++) {
+        const b = bloques[j];
+        if (
+          Number(a.espacioId) === Number(b.espacioId) &&
+          Number(a.diaSemana) === Number(b.diaSemana)
+        ) {
+          const startB = parseTimeToMinutes(b.horaInicio);
+          const endB = parseTimeToMinutes(b.horaFin);
+          if (startA < endB && endA > startB) {
+            ids.add(a.id);
+            ids.add(b.id);
+          }
+        }
+      }
+    }
+    if (
+      highlightedConflictId !== null &&
+      bloques.some((b) => b.id === highlightedConflictId)
+    ) {
+      ids.add(highlightedConflictId);
+    }
+    return ids;
+  }, [bloques, highlightedConflictId]);
 
   // Day view info
   const selectedDiaNum = useMemo(() => getDiaSemanaNum(anchorDate), [anchorDate]);
@@ -660,6 +698,14 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
 
   const openConflictFromResponse = useCallback((data: Record<string, unknown>) => {
     const conflicto = data?.conflicto as Record<string, unknown> | undefined;
+    const rawConflictId = conflicto?.id;
+    const parsedConflictId =
+      typeof rawConflictId === 'number' || typeof rawConflictId === 'string'
+        ? Number(rawConflictId)
+        : NaN;
+    setHighlightedConflictId(
+      Number.isFinite(parsedConflictId) && parsedConflictId > 0 ? parsedConflictId : null
+    );
     setConflictAlert({
       message:
         typeof data?.error === 'string' && data.error
@@ -712,6 +758,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       }
       setBloqueModalOpen(false);
       setEditingBloqueId(null);
+      setHighlightedConflictId(null);
       setBlkProfesor('');
       setBlkActividad('');
       setFeedback({
@@ -777,6 +824,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         });
         return;
       }
+      setHighlightedConflictId(null);
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al mover el horario' });
@@ -837,6 +885,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         setBloqueModalOpen(false);
         setEditingBloqueId(null);
       }
+      setHighlightedConflictId(null);
       setFeedback({ type: 'success', message: 'Horario eliminado del calendario' });
       await cargarDatos();
     } catch {
@@ -1071,6 +1120,30 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         </div>
 
         {/* 3. Calendar Body: Día | Semana | Mes */}
+        {!loading && conflictIds.size > 0 && (
+          <div className="px-4 sm:px-5 py-2 border-b border-zinc-200/80 dark:border-zinc-800 bg-rose-50/40 dark:bg-rose-950/15 flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100/80 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/90 dark:border-rose-800/70"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+              <span>
+                {conflictIds.size} {conflictIds.size === 1 ? 'bloque' : 'bloques'} con conflicto de sala — haz clic o arrastra para corregir
+              </span>
+            </div>
+            {highlightedConflictId !== null && (
+              <button
+                type="button"
+                onClick={() => setHighlightedConflictId(null)}
+                aria-label="Cerrar aviso de conflicto"
+                className="text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200 px-2 py-0.5 rounded-md hover:bg-rose-100/70 dark:hover:bg-rose-900/40 transition cursor-pointer"
+              >
+                Cerrar aviso
+              </button>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <div className="p-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
             Cargando calendario...
@@ -1203,6 +1276,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   const isCompact = height < 56;
                   const isDraggingThis = draggedBloque?.id === bloque.id;
                   const isMovingThis = movingBloqueId === bloque.id;
+                  const hasConflict = conflictIds.has(bloque.id) || bloque.id === highlightedConflictId;
 
                   return (
                     <div
@@ -1214,14 +1288,24 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         e.stopPropagation();
                         if (canManage) openEditBloqueModal(bloque);
                       }}
-                      title={canManage ? 'Arrastra para mover o clic para editar' : undefined}
+                      title={
+                        hasConflict
+                          ? 'Conflicto de sala — clic o arrastra para corregir'
+                          : canManage
+                          ? 'Arrastra para mover o clic para editar'
+                          : undefined
+                      }
                       style={{
                         top: `${top + 1}px`,
                         height: `${height}px`,
                         left: `calc(${leftPct}% + 6px)`,
                         width: `calc(${widthPct}% - 12px)`,
                       }}
-                      className={`absolute z-10 rounded-xl border px-3 py-2 overflow-hidden transition group shadow-2xs ${palette.card} ${
+                      className={`absolute rounded-xl border px-3 py-2 overflow-hidden transition group ${
+                        hasConflict
+                          ? `${palette.cardBg} z-[15] ring-2 ring-rose-400/80 dark:ring-rose-500/80 border-rose-400 dark:border-rose-500 shadow-[0_0_0_3px_rgba(244,63,94,0.14)]`
+                          : `${palette.card} z-10 shadow-2xs`
+                      } ${
                         canManage ? 'cursor-grab active:cursor-grabbing' : ''
                       } ${isDraggingThis ? 'opacity-45 scale-[0.99]' : ''} ${
                         isMovingThis ? 'opacity-60' : ''
@@ -1229,10 +1313,15 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${palette.dot}`} />
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${hasConflict ? 'bg-rose-500' : palette.dot}`} />
                           <span className={`text-xs sm:text-sm font-semibold truncate leading-tight ${palette.title}`}>
                             {bloque.profesor}
                           </span>
+                          {hasConflict && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/80 shrink-0">
+                              Conflicto
+                            </span>
+                          )}
                           <span
                             className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/70 dark:bg-zinc-900/50 border border-current/10 truncate ${palette.sub}`}
                           >
@@ -1362,6 +1451,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                     >
                       {visibleBloques.map((bloque) => {
                         const palette = getPalette(bloque.espacioId);
+                        const hasConflict = conflictIds.has(bloque.id) || bloque.id === highlightedConflictId;
                         return (
                           <div
                             key={bloque.id}
@@ -1371,27 +1461,50 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                                 openEditBloqueModal(bloque);
                               }
                             }}
-                            title={canManage ? 'Clic para editar o eliminar este horario' : undefined}
-                            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] leading-tight truncate ${palette.card} ${
-                              canManage ? 'cursor-pointer' : ''
-                            }`}
+                            title={
+                              hasConflict
+                                ? 'Conflicto de sala — clic para editar o resolver'
+                                : canManage
+                                ? 'Clic para editar o eliminar este horario'
+                                : undefined
+                            }
+                            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] leading-tight ${
+                              hasConflict
+                                ? `${palette.cardBg} ring-2 ring-rose-400/80 dark:ring-rose-500/80 border-rose-400 dark:border-rose-500 shadow-[0_0_0_3px_rgba(244,63,94,0.14)]`
+                                : palette.card
+                            } ${canManage ? 'cursor-pointer' : ''}`}
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hasConflict ? 'bg-rose-500' : palette.dot}`} />
                             <span className={`font-medium tabular-nums shrink-0 ${palette.sub}`}>
                               {bloque.horaInicio}
                             </span>
-                            <span className={`truncate font-medium ${palette.title}`}>
+                            <span className={`truncate font-medium min-w-0 flex-1 ${palette.title}`}>
                               {bloque.profesor}
                             </span>
+                            {hasConflict && (
+                              <span className="shrink-0 px-1 py-px rounded text-[8px] font-semibold bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/80">
+                                Conflicto
+                              </span>
+                            )}
                           </div>
                         );
                       })}
 
-                      {extraCount > 0 && (
-                        <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 pl-1">
-                          +{extraCount} más
-                        </span>
-                      )}
+                      {extraCount > 0 && (() => {
+                        const hiddenConflictCount = dayBloques
+                          .slice(3)
+                          .filter((b) => conflictIds.has(b.id) || b.id === highlightedConflictId).length;
+                        return (
+                          <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 pl-1">
+                            +{extraCount} más
+                            {hiddenConflictCount > 0 && (
+                              <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                                {' '}· {hiddenConflictCount} conflicto
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -1526,6 +1639,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         const isCompact = height < 54;
                         const isDraggingThis = draggedBloque?.id === bloque.id;
                         const isMovingThis = movingBloqueId === bloque.id;
+                        const hasConflict = conflictIds.has(bloque.id) || bloque.id === highlightedConflictId;
 
                         return (
                           <div
@@ -1537,14 +1651,24 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                               e.stopPropagation();
                               if (canManage) openEditBloqueModal(bloque);
                             }}
-                            title={canManage ? 'Arrastra para mover o clic para editar' : undefined}
+                            title={
+                              hasConflict
+                                ? 'Conflicto de sala — clic o arrastra para corregir'
+                                : canManage
+                                ? 'Arrastra para mover o clic para editar'
+                                : undefined
+                            }
                             style={{
                               top: `${top + 1}px`,
                               height: `${height}px`,
                               left: `calc(${leftPct}% + 3px)`,
                               width: `calc(${widthPct}% - 6px)`,
                             }}
-                            className={`absolute z-10 rounded-lg border p-1.5 sm:p-2 overflow-hidden transition group shadow-2xs ${palette.card} ${
+                            className={`absolute rounded-lg border p-1.5 sm:p-2 overflow-hidden transition group ${
+                              hasConflict
+                                ? `${palette.cardBg} z-[15] ring-2 ring-rose-400/80 dark:ring-rose-500/80 border-rose-400 dark:border-rose-500 shadow-[0_0_0_3px_rgba(244,63,94,0.14)]`
+                                : `${palette.card} z-10 shadow-2xs`
+                            } ${
                               canManage ? 'cursor-grab active:cursor-grabbing' : ''
                             } ${isDraggingThis ? 'opacity-45 scale-[0.99]' : ''} ${
                               isMovingThis ? 'opacity-60' : ''
@@ -1552,27 +1676,34 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                           >
                             <div className="flex items-start justify-between gap-1">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hasConflict ? 'bg-rose-500' : palette.dot}`} />
                                 <span className={`text-[11px] sm:text-xs font-semibold truncate leading-tight ${palette.title}`}>
                                   {bloque.profesor}
                                 </span>
                               </div>
-                              {canManage && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleEliminarBloque(bloque.id);
-                                  }}
-                                  title="Eliminar horario"
-                                  aria-label={`Eliminar horario de ${bloque.profesor}`}
-                                  className={`opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 p-0.5 rounded cursor-pointer ${palette.deleteBtn}`}
-                                >
-                                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                  </svg>
-                                </button>
-                              )}
+                              <div className="flex items-center gap-1 shrink-0">
+                                {hasConflict && (
+                                  <span className="inline-flex items-center px-1 py-0.5 rounded text-[9px] font-semibold leading-none bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/80 shrink-0">
+                                    Conflicto
+                                  </span>
+                                )}
+                                {canManage && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEliminarBloque(bloque.id);
+                                    }}
+                                    title="Eliminar horario"
+                                    aria-label={`Eliminar horario de ${bloque.profesor}`}
+                                    className={`opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 p-0.5 rounded cursor-pointer ${palette.deleteBtn}`}
+                                  >
+                                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  </button>
+                                )}
+                              </div>
                             </div>
 
                             <div className={`text-[10px] tabular-nums truncate mt-0.5 leading-tight ${palette.sub}`}>
