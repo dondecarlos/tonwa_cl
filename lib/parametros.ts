@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, like } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import { parametros, turnos } from './schema';
 import { obtenerFechaChileHoy } from './chile-time';
@@ -28,6 +28,31 @@ const DEFAULT_PARAMETROS: Omit<ParametroRecord, 'id' | 'updated_at'>[] = [
     clave: 'cierre_anticipado_min',
     valor: '10',
     descripcion: 'Minutos de cierre anticipado antes del fin de turno',
+  },
+  {
+    clave: 'correo_sistema',
+    valor: 'carlos@tonwa.cl',
+    descripcion: 'Correo oficial de notificaciones Cloudflare Email Routing',
+  },
+  {
+    clave: 'correo_destino',
+    valor: 'cdiaz.sentra@gmail.com',
+    descripcion: 'Buzón de destino verificado en Cloudflare',
+  },
+  {
+    clave: 'correo_alerta_aforo',
+    valor: '1',
+    descripcion: 'Notificar cuando una clase alcanza el 100% de aforo',
+  },
+  {
+    clave: 'correo_alerta_incidentes',
+    valor: '1',
+    descripcion: 'Notificar nuevos incidentes críticos en bitácora',
+  },
+  {
+    clave: 'correo_resumen_diario',
+    valor: '1',
+    descripcion: 'Enviar resumen diario de asistencias y reservas',
   },
 ];
 
@@ -88,6 +113,27 @@ export async function listarParametros(): Promise<ParametroRecord[]> {
   }
 
   return [...getMemoryParametros().parametros];
+}
+
+export async function listarParametrosPorPrefijo(prefix: string): Promise<ParametroRecord[]> {
+  const db = await getD1();
+  if (db) {
+    const rows = await db
+      .select()
+      .from(parametros)
+      .where(like(parametros.clave, `${prefix}%`))
+      .orderBy(asc(parametros.id));
+
+    return rows.map((r) => ({
+      id: r.id,
+      clave: r.clave,
+      valor: r.valor,
+      descripcion: r.descripcion ?? null,
+      updated_at: r.updated_at ?? null,
+    }));
+  }
+
+  return getMemoryParametros().parametros.filter((p) => p.clave.startsWith(prefix));
 }
 
 export async function obtenerParametro(clave: string): Promise<string | null> {

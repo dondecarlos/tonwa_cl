@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 // Sala de Máquinas — Gestión de alumnos y turnos
 
@@ -169,3 +169,16 @@ export const bitacoraIncidentes = sqliteTable('bitacora_incidentes', {
   created_at: text('created_at').default('CURRENT_TIMESTAMP'),
   resuelto_at: text('resuelto_at'),
 });
+
+export const rolesPermisos = sqliteTable(
+  'roles_permisos',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    rol: text('rol').notNull(), // 'usuario' | 'digitador' | 'administrador'
+    modulo: text('modulo').notNull(),
+    puede_ver: integer('puede_ver').notNull().default(0),
+    puede_editar: integer('puede_editar').notNull().default(0),
+    updated_at: text('updated_at').default('CURRENT_TIMESTAMP'),
+  },
+  (table) => [uniqueIndex('idx_roles_permisos_rol_modulo').on(table.rol, table.modulo)]
+);
