@@ -107,7 +107,8 @@ export const GET = withApi(async (req: NextRequest) => {
       })
       .from(turnos)
       .leftJoin(asistencias, eq(asistencias.turnoId, turnos.id))
-      .where(eq(turnos.fecha, fechaHoy)),
+      .where(eq(turnos.fecha, fechaHoy))
+      .catch(() => []),
     db
       .select({
         id: reservasEspacios.id,
@@ -129,7 +130,8 @@ export const GET = withApi(async (req: NextRequest) => {
           lte(reservasEspacios.hora_inicio, horaActual)
         )
       )
-      .orderBy(asc(reservasEspacios.hora_inicio)),
+      .orderBy(asc(reservasEspacios.hora_inicio))
+      .catch(() => []),
     db
       .select({
         id: profesoresHorarios.id,
@@ -149,7 +151,8 @@ export const GET = withApi(async (req: NextRequest) => {
           lte(profesoresHorarios.hora_inicio, horaActual)
         )
       )
-      .orderBy(asc(profesoresHorarios.hora_inicio)),
+      .orderBy(asc(profesoresHorarios.hora_inicio))
+      .catch(() => []),
   ]);
 
   // Agregar participantes y capacidad_max por horaInicio
