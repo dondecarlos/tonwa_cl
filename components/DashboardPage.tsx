@@ -9,6 +9,9 @@ import DashboardStatsPanel from './DashboardStatsPanel';
 import CalendarioPanel from './CalendarioPanel';
 import ReservasPanel from './ReservasPanel';
 import ReportesPanel from './ReportesPanel';
+import MonitoreoPanel from './MonitoreoPanel';
+import TurnosLaboralesPanel from './TurnosLaboralesPanel';
+import BitacoraPanel from './BitacoraPanel';
 import type { AuthUser } from '@/lib/auth';
 
 interface DashboardPageProps {
@@ -439,6 +442,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const sectionTitle =
     activeSection === 'resumen'
       ? 'Resumen General (KPIs)'
+      : activeSection === 'monitoreo'
+      ? 'Monitoreo Diario'
+      : activeSection === 'turnos_laborales'
+      ? 'Turnos Laborales'
+      : activeSection === 'bitacora'
+      ? 'Bitácora e Incidentes'
       : activeSection === 'calendario'
       ? 'Calendario y Salas'
       : activeSection === 'reservas'
@@ -554,6 +563,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               currentOccupancy={{ presentes: cuposUsados, maximo: cuposMax }}
               onNavigate={(sec) => setActiveSection(sec)}
             />
+          ) : activeSection === 'monitoreo' ? (
+            <MonitoreoPanel />
+          ) : activeSection === 'turnos_laborales' && canManageAttendance ? (
+            <TurnosLaboralesPanel user={user} />
+          ) : activeSection === 'bitacora' && canManageAttendance ? (
+            <BitacoraPanel user={user} />
           ) : activeSection === 'calendario' ? (
             <CalendarioPanel canManage={canManageAttendance} />
           ) : activeSection === 'reservas' ? (

@@ -106,3 +106,66 @@ export const auditoria = sqliteTable('auditoria', {
   detalle: text('detalle'),
   created_at: text('created_at').default('CURRENT_TIMESTAMP'),
 });
+
+// Plan Maestro Gestión Deportiva — Catálogos, Turnos Laborales y Bitácora
+
+export const centrosCosto = sqliteTable('centros_costo', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  codigo: text('codigo').notNull().unique(),
+  nombre: text('nombre').notNull(),
+  activo: integer('activo').notNull().default(1),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const disciplinas = sqliteTable('disciplinas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull().unique(),
+  activo: integer('activo').notNull().default(1),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const turnosLaborales = sqliteTable('turnos_laborales', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  fecha: text('fecha').notNull(), // YYYY-MM-DD
+  trabajador_saliente: text('trabajador_saliente').notNull(),
+  trabajador_entrante: text('trabajador_entrante'),
+  hora_apertura: text('hora_apertura').notNull(), // HH:mm
+  hora_entrega: text('hora_entrega'), // HH:mm
+  hora_recepcion: text('hora_recepcion'), // HH:mm
+  estado: text('estado').notNull().default('abierto'), // 'abierto' | 'entregado' | 'recibido' | 'cerrado'
+  observaciones: text('observaciones'),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const pendientesTurno = sqliteTable('pendientes_turno', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  turno_laboral_id: integer('turno_laboral_id')
+    .references(() => turnosLaborales.id)
+    .notNull(),
+  espacio_id: integer('espacio_id').references(() => espacios.id),
+  descripcion: text('descripcion').notNull(),
+  prioridad: text('prioridad').notNull().default('media'), // 'baja' | 'media' | 'alta' | 'critica'
+  estado: text('estado').notNull().default('pendiente'), // 'pendiente' | 'en_proceso' | 'resuelto'
+  creado_por: text('creado_por').notNull(),
+  resuelto_por: text('resuelto_por'),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+  resuelto_at: text('resuelto_at'),
+});
+
+export const bitacoraIncidentes = sqliteTable('bitacora_incidentes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  fecha: text('fecha').notNull(), // YYYY-MM-DD
+  hora: text('hora').notNull(), // HH:mm
+  espacio_id: integer('espacio_id').references(() => espacios.id),
+  responsable_actividad: text('responsable_actividad'),
+  registrado_por: text('registrado_por').notNull(),
+  categoria: text('categoria').notNull().default('operacional'), // 'operacional' | 'seguridad' | 'infraestructura' | 'equipamiento' | 'convivencia' | 'cierre' | 'otro'
+  descripcion: text('descripcion').notNull(),
+  prioridad: text('prioridad').notNull().default('media'), // 'baja' | 'media' | 'alta' | 'critica'
+  acciones: text('acciones'),
+  responsable_solucion: text('responsable_solucion'),
+  estado: text('estado').notNull().default('abierto'), // 'abierto' | 'en_proceso' | 'resuelto' | 'cerrado'
+  tipo_registro: text('tipo_registro').notNull().default('incidente'), // 'incidente' | 'cierre_sin_novedades'
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+  resuelto_at: text('resuelto_at'),
+});

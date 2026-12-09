@@ -8,6 +8,9 @@ export type NavSection =
   | 'resumen'
   | 'cupos'
   | 'asistencia'
+  | 'monitoreo'
+  | 'turnos_laborales'
+  | 'bitacora'
   | 'calendario'
   | 'reservas'
   | 'reportes'
@@ -64,6 +67,28 @@ function NavIcon({ id }: { id: NavSection }): ReactNode {
           <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
           <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
           <path d="M9 14l2 2 4-4" />
+        </svg>
+      );
+    case 'monitoreo':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+      );
+    case 'turnos_laborales':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      );
+    case 'bitacora':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          <line x1="8" y1="7" x2="16" y2="7" />
+          <line x1="8" y1="11" x2="14" y2="11" />
         </svg>
       );
     case 'calendario':
@@ -128,6 +153,11 @@ export default function Sidebar({
       roles: ['digitador', 'administrador'],
     },
     {
+      id: 'monitoreo',
+      label: 'Monitoreo Diario',
+      roles: ['usuario', 'digitador', 'administrador'],
+    },
+    {
       id: 'cupos',
       label: 'Cupos en curso',
       roles: ['usuario', 'digitador', 'administrador'],
@@ -141,6 +171,16 @@ export default function Sidebar({
       id: 'calendario',
       label: 'Calendario y Salas',
       roles: ['usuario', 'digitador', 'administrador'],
+    },
+    {
+      id: 'turnos_laborales',
+      label: 'Turnos Laborales',
+      roles: ['digitador', 'administrador'],
+    },
+    {
+      id: 'bitacora',
+      label: 'Bitácora e Incidentes',
+      roles: ['digitador', 'administrador'],
     },
     {
       id: 'resumen',
