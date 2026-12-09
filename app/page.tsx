@@ -11,7 +11,7 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/status')
+    fetch('/api/auth/status', { cache: 'no-store' })
       .then(async (res) => {
         if (!active || !res.ok) return;
         const data = await res.json();
@@ -39,19 +39,20 @@ export default function Home() {
 
   if (checking) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-white dark:bg-slate-900 transition-colors">
-        <div className="text-gray-500 dark:text-gray-400 text-sm">Verificando sesión...</div>
-      </main>
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+        <div className="text-center space-y-2">
+          <div className="text-sm font-semibold tracking-tight">Tonwa Gym</div>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Verificando sesión...
+          </p>
+        </div>
+      </div>
     );
   }
 
-  return (
-    <main className="min-h-screen bg-white dark:bg-slate-900 transition-colors">
-      {!user ? (
-        <LoginPage onLogin={(loggedUser) => setUser(loggedUser)} />
-      ) : (
-        <DashboardPage user={user} onLogout={handleLogout} />
-      )}
-    </main>
-  );
+  if (!user) {
+    return <LoginPage onLogin={(u) => setUser(u)} />;
+  }
+
+  return <DashboardPage user={user} onLogout={handleLogout} />;
 }
