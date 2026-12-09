@@ -240,11 +240,20 @@ export default function Sidebar({
     administracion: false,
   });
 
+  const [hoveredRailGroup, setHoveredRailGroup] = useState<NavGroupId | null>(null);
+
   const toggleGroup = (groupId: NavGroupId) => {
-    setOpenGroups((prev) => ({
-      ...prev,
-      [groupId]: !prev[groupId],
-    }));
+    setOpenGroups((prev) => {
+      const nextOpen = !prev[groupId];
+      return {
+        inicio: false,
+        control_asistencia: false,
+        reservas_salas: false,
+        monitoreo_reportes: false,
+        administracion: false,
+        [groupId]: nextOpen,
+      };
+    });
   };
 
   const sidebarContent = (
@@ -443,17 +452,128 @@ export default function Sidebar({
     </div>
   );
 
+  const railContent = (
+    <div className="flex flex-col items-center h-full bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 py-3">
+      {/* Brand Icon + Expand */}
+      <button
+        type="button"
+        onClick={() => onToggleDesktop?.()}
+        title="Expandir menú lateral"
+        aria-label="Expandir menú lateral"
+        className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/10 border border-emerald-600/20 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600/20 transition cursor-pointer shrink-0"
+      >
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6.5 6.5h11" />
+          <path d="M6.5 17.5h11" />
+          <path d="M7 5v14" />
+          <path d="M17 5v14" />
+          <path d="M3 10v4" />
+          <path d="M21 10v4" />
+        </svg>
+      </button>
+
+      <div className="w-8 h-px bg-zinc-200 dark:bg-zinc-800 my-3" />
+
+      {/* Rail Icons with Floating Popover */}
+      <nav className="flex-1 flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navegación compacta">
+        {visibleGroups.map((group) => {
+          const hasActiveItem = group.items.some((i) => i.id === activeSection);
+          const isSingle = group.id === 'inicio' && group.items.length === 1;
+          const isHovered = hoveredRailGroup === group.id;
+
+          return (
+            <div
+              key={group.id}
+              className="relative w-full flex justify-center"
+              onMouseEnter={() => setHoveredRailGroup(group.id)}
+              onMouseLeave={() => setHoveredRailGroup((cur) => (cur === group.id ? null : cur))}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSingle) {
+                    onSelectSection(group.items[0].id);
+                  } else {
+                    setHoveredRailGroup((cur) => (cur === group.id ? null : group.id));
+                  }
+                }}
+                aria-label={group.label}
+                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                  hasActiveItem
+                    ? 'bg-emerald-600/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/30'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+                }`}
+              >
+                <GroupIcon id={group.id} />
+              </button>
+
+              {/* Floating Popover */}
+              {isHovered && (
+                <div className="absolute left-full top-0 pl-2 z-50">
+                  <div className="w-56 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-lg shadow-zinc-950/10 dark:shadow-black/40 p-1.5 animate-in fade-in slide-in-from-left-1 duration-150">
+                    <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                      {group.label}
+                    </div>
+                    <div className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const active = activeSection === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectSection(item.id);
+                              setHoveredRailGroup(null);
+                            }}
+                            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors text-left cursor-pointer ${
+                              active
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium'
+                                : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
+                            }`}
+                          >
+                            <NavIcon id={item.id} />
+                            <span className="truncate">{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Bottom Rail Actions */}
+      <div className="flex flex-col items-center gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800 w-full px-2">
+        <ThemeToggle />
+        <button
+          type="button"
+          onClick={onLogout}
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+          className="w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
+      {/* Desktop Fixed Sidebar (Full or Modern Compact Rail) */}
       <aside
-        className={
-          desktopHidden
-            ? 'hidden'
-            : 'hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:z-30'
-        }
+        className={`hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 transition-[width] duration-200 ease-out ${
+          desktopHidden ? 'lg:w-16' : 'lg:w-60'
+        }`}
       >
-        {sidebarContent}
+        {desktopHidden ? railContent : sidebarContent}
       </aside>
 
       {/* Mobile Slide-Over Drawer */}
