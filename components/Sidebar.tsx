@@ -342,7 +342,7 @@ export default function Sidebar({
             );
           }
 
-          const isOpen = openGroups[group.id] || hasActiveItem;
+          const isOpen = Boolean(openGroups[group.id]);
 
           return (
             <div key={group.id} className="py-0.5">
