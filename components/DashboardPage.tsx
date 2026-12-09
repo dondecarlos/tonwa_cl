@@ -156,7 +156,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const canManageAttendance = user.rol === 'digitador' || user.rol === 'administrador';
   const canManageUsers = user.rol === 'administrador';
 
-  const [activeSection, setActiveSection] = useState<NavSection>('resumen');
+  const [activeSection, setActiveSection] = useState<NavSection>(
+    canManageAttendance ? 'asistencia' : 'cupos'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Sorting for Attendance table
@@ -478,18 +480,21 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </svg>
               </button>
               <div className="min-w-0">
-                <h1 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate">
-                  {sectionTitle}
-                </h1>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate">
+                    {sectionTitle}
+                  </h1>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-medium tabular-nums shrink-0">
+                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                    <span>{fechaActualTexto}</span>
+                  </span>
+                </div>
                 <p className="text-zinc-500 dark:text-zinc-400 text-xs flex items-center gap-1.5 flex-wrap tabular-nums mt-0.5">
-                  <svg className="w-3.5 h-3.5 shrink-0 hidden sm:inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
-                  <span className="truncate">{fechaActualTexto}</span>
-                  <span className="text-zinc-300 dark:text-zinc-700">·</span>
                   <span>Turno {turno.horaInicio}–{turno.horaFin}</span>
                   <span className="text-zinc-300 dark:text-zinc-700">·</span>
                   <span>Cupos {cuposUsados}/{cuposMax}</span>
@@ -735,9 +740,20 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
                 <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
-                      Alumnos en Turno {turno.horaInicio}
-                    </h2>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                        Alumnos en Turno {turno.horaInicio}
+                      </h2>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-medium tabular-nums">
+                        <svg className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                          <line x1="16" y1="2" x2="16" y2="6" />
+                          <line x1="8" y1="2" x2="8" y2="6" />
+                          <line x1="3" y1="10" x2="21" y2="10" />
+                        </svg>
+                        <span>{fechaActualTexto}</span>
+                      </span>
+                    </div>
                     <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-0.5 tabular-nums">
                       {asistencias.length} registros · {cuposUsados} presentes · Actualización automática cada 5s
                     </p>
