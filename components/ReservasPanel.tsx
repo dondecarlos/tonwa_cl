@@ -7,24 +7,26 @@ interface Espacio {
   id: number;
   nombre: string;
   tipo: string;
-  capacidadMaxima: number;
+  capacidad_default: number;
+  activo?: number;
 }
 
 interface ReservaEspacio {
   id: number;
-  espacioId: number;
-  espacioNombre?: string;
-  capacidadMaxima?: number;
+  espacio_id: number;
+  espacio_nombre?: string;
   fecha: string;
-  horaInicio: string;
-  horaFin: string;
+  hora_inicio: string;
+  hora_fin: string;
   solicitante: string;
-  motivo?: string | null;
-  asistentesEstimados?: number;
-  estado: string;
+  rut?: string | null;
+  tipo_uso: string;
+  estado: 'confirmada' | 'pendiente' | 'cancelada' | string;
+  notas?: string | null;
+  created_at?: string;
 }
 
-type SortKey = 'espacio' | 'fecha' | 'horario' | 'solicitante' | 'capacidad' | 'estado';
+type SortKey = 'espacio' | 'fecha' | 'horario' | 'solicitante' | 'tipo_uso' | 'estado';
 
 interface ReservasPanelProps {
   user: AuthUser;
@@ -36,7 +38,17 @@ function getTodayYMD(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+const TIPO_USO_OPTIONS = [
+  { value: 'entrenamiento', label: 'Entrenamiento' },
+  { value: 'partido', label: 'Partido / Vóleibol' },
+  { value: 'clase_dirigida', label: 'Clase Dirigida' },
+  { value: 'evento', label: 'Evento / Torneo' },
+  { value: 'mantenimiento', label: 'Mantenimiento' },
+];
+
 export default function ReservasPanel({ user }: ReservasPanelProps) {
+  const canDelete = user.rol === 'administrador' || user.rol === 'digitador';
+
   const [espacios, setEspacios] = useState<Espacio[]>([]);
   const [reservas, setReservas] = useState<ReservaEspacio[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,8 +60,9 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const [horaInicio, setHoraInicio] = useState('18:00');
   const [horaFin, setHoraFin] = useState('19:00');
   const [solicitante, setSolicitante] = useState(user.nombre || user.usuario);
-  const [motivo, setMotivo] = useState('');
-  const [asistentesEstimados, setAsistentesEstimados] = useState('12');
+  const [rut, setRut] = useState('');
+  const [tipoUso, setTipoUso] = useState('entrenamiento');
+  const [notas, setNotas] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Sorting state
@@ -64,17 +77,48 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
       ]);
       if (resEsp.ok) {
         const dEsp = await resEsp.json();
-        const list: Espacio[] = Array.isArray(dEsp) ? dEsp : dEsp.espacios ?? dEsp.items ?? [];
-        setEspacios(list);
-        if (list.length > 0 && !espacioId) {
-          const voleibol = list.find((e) => e.nombre.toLowerCase().includes('vól') || e.nombre.toLowerCase().includes('vol'));
-          setEspacioId(String((voleibol ?? list[0]).id));
+        const rawList = Array.isArray(dEsp) ? dEsp : dEsp.espacios ?? dEsp.items ?? [];
+        const normalizedEspacios: Espacio[] = rawList.map((e: Record<string, unknown>) => ({
+          id: Number(e.id),
+          nombre: String(e.nombre ?? ''),
+          tipo: String(e.tipo ?? ''),
+          capacidad_default: Number(e.capacidad_default ?? e.capacidadMaxima ?? 20),
+          activo: e.activo !== undefined ? Number(e.activo) : 1,
+        }));
+        setEspacios(normalizedEspacios);
+        if (normalizedEspacios.length > 0 && !espacioId) {
+          const voleibol = normalizedEspacios.find(
+            (e) =>
+              e.nombre.toLowerCase().includes('vól') ||
+              e.nombre.toLowerCase().includes('vol') ||
+              e.tipo === 'cancha_voleibol'
+          );
+          setEspacioId(String((voleibol ?? normalizedEspacios[0]).id));
         }
       }
       if (resRes.ok) {
         const dRes = await resRes.json();
-        const list: ReservaEspacio[] = Array.isArray(dRes) ? dRes : dRes.reservas ?? dRes.items ?? [];
-        setReservas(list);
+        const rawList = Array.isArray(dRes) ? dRes : dRes.reservas ?? dRes.items ?? [];
+        const normalizedReservas: ReservaEspacio[] = rawList.map((r: Record<string, unknown>) => ({
+          id: Number(r.id),
+          espacio_id: Number(r.espacio_id ?? r.espacioId ?? 0),
+          espacio_nombre:
+            typeof r.espacio_nombre === 'string'
+              ? r.espacio_nombre
+              : typeof r.espacioNombre === 'string'
+              ? r.espacioNombre
+              : undefined,
+          fecha: String(r.fecha ?? ''),
+          hora_inicio: String(r.hora_inicio ?? r.horaInicio ?? ''),
+          hora_fin: String(r.hora_fin ?? r.horaFin ?? ''),
+          solicitante: String(r.solicitante ?? ''),
+          rut: typeof r.rut === 'string' ? r.rut : null,
+          tipo_uso: String(r.tipo_uso ?? r.tipoUso ?? 'entrenamiento'),
+          estado: String(r.estado ?? 'confirmada'),
+          notas: typeof r.notas === 'string' ? r.notas : typeof r.motivo === 'string' ? r.motivo : null,
+          created_at: typeof r.created_at === 'string' ? r.created_at : undefined,
+        }));
+        setReservas(normalizedReservas);
       }
     } catch {
       setFeedback({ type: 'error', message: 'Error al cargar reservas de espacios' });
@@ -106,10 +150,8 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
 
   const sortedReservas = useMemo(() => {
     return [...reservas].sort((a, b) => {
-      const espA = a.espacioNombre || espacioMap.get(a.espacioId)?.nombre || '';
-      const espB = b.espacioNombre || espacioMap.get(b.espacioId)?.nombre || '';
-      const capA = a.capacidadMaxima ?? espacioMap.get(a.espacioId)?.capacidadMaxima ?? 0;
-      const capB = b.capacidadMaxima ?? espacioMap.get(b.espacioId)?.capacidadMaxima ?? 0;
+      const espA = a.espacio_nombre || espacioMap.get(a.espacio_id)?.nombre || '';
+      const espB = b.espacio_nombre || espacioMap.get(b.espacio_id)?.nombre || '';
 
       let cmp = 0;
       switch (sortKey) {
@@ -117,16 +159,16 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           cmp = espA.localeCompare(espB);
           break;
         case 'fecha':
-          cmp = a.fecha.localeCompare(b.fecha) || a.horaInicio.localeCompare(b.horaInicio);
+          cmp = a.fecha.localeCompare(b.fecha) || a.hora_inicio.localeCompare(b.hora_inicio);
           break;
         case 'horario':
-          cmp = a.horaInicio.localeCompare(b.horaInicio);
+          cmp = a.hora_inicio.localeCompare(b.hora_inicio);
           break;
         case 'solicitante':
           cmp = a.solicitante.localeCompare(b.solicitante);
           break;
-        case 'capacidad':
-          cmp = capA - capB;
+        case 'tipo_uso':
+          cmp = a.tipo_uso.localeCompare(b.tipo_uso);
           break;
         case 'estado':
           cmp = a.estado.localeCompare(b.estado);
@@ -139,6 +181,10 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const handleReservar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!espacioId || !solicitante.trim()) return;
+    if (horaInicio >= horaFin) {
+      setFeedback({ type: 'error', message: 'La hora de inicio debe ser anterior a la hora de fin.' });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -146,13 +192,15 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          espacioId: Number(espacioId),
+          espacio_id: Number(espacioId),
           fecha,
-          horaInicio,
-          horaFin,
+          hora_inicio: horaInicio,
+          hora_fin: horaFin,
           solicitante: solicitante.trim(),
-          motivo: motivo.trim() || null,
-          asistentesEstimados: Number(asistentesEstimados) || 1,
+          rut: rut.trim() || null,
+          tipo_uso: tipoUso,
+          estado: 'confirmada',
+          notas: notas.trim() || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -166,8 +214,9 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         });
         return;
       }
-      setMotivo('');
-      setFeedback({ type: 'success', message: 'Reserva confirmada sin conflictos de horario' });
+      setNotas('');
+      setRut('');
+      setFeedback({ type: 'success', message: 'Reserva registrada correctamente' });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al crear la reserva' });
@@ -179,13 +228,13 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const handleEliminar = async (id: number) => {
     setFeedback(null);
     try {
-      const res = await fetch(`/api/reservas-espacios?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/reservas-espacios/${id}`, { method: 'DELETE' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({ type: 'error', message: data.error || 'No se pudo cancelar la reserva' });
         return;
       }
-      setFeedback({ type: 'success', message: 'Reserva eliminada' });
+      setFeedback({ type: 'success', message: 'Reserva eliminada correctamente' });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al eliminar reserva' });
@@ -194,6 +243,16 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
 
   const sortArrow = (key: SortKey) =>
     sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+
+  const estadoBadgeClass = (estado: string) => {
+    if (estado === 'cancelada') {
+      return 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60';
+    }
+    if (estado === 'pendiente') {
+      return 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60';
+    }
+    return 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60';
+  };
 
   return (
     <div className="space-y-6">
@@ -225,12 +284,12 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
               Nueva Reserva de Espacio (Vóleibol / Salas)
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Verificación automática de disponibilidad y capacidad máxima del recinto.
+              Reserva de canchas y salas con registro automático en auditoría.
             </p>
           </div>
           {selectedEspacio && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium tabular-nums bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
-              Capacidad máx.: {selectedEspacio.capacidadMaxima} personas
+              Capacidad máx.: {selectedEspacio.capacidad_default} personas
             </span>
           )}
         </div>
@@ -248,7 +307,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
             >
               {espacios.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.nombre} (Máx. {e.capacidadMaxima})
+                  {e.nombre} (Máx. {e.capacidad_default})
                 </option>
               ))}
             </select>
@@ -295,17 +354,19 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
 
           <div>
             <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Asistentes
+              Tipo de uso
             </label>
-            <input
-              type="number"
-              min={1}
-              max={selectedEspacio?.capacidadMaxima ?? 500}
-              required
-              value={asistentesEstimados}
-              onChange={(e) => setAsistentesEstimados(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
+            <select
+              value={tipoUso}
+              onChange={(e) => setTipoUso(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+            >
+              {TIPO_USO_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="sm:col-span-2">
@@ -321,14 +382,27 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
             />
           </div>
 
-          <div className="sm:col-span-2 lg:col-span-3">
+          <div>
             <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Motivo / Actividad
+              RUT (opcional)
             </label>
             <input
               type="text"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
+              value={rut}
+              onChange={(e) => setRut(e.target.value)}
+              placeholder="12.345.678-9"
+              className="w-full px-3 py-2 rounded-lg text-sm font-mono bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              Notas / Actividad
+            </label>
+            <input
+              type="text"
+              value={notas}
+              onChange={(e) => setNotas(e.target.value)}
               placeholder="Ej. Partido amistoso vóleibol, entrenamiento equipo"
               className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
             />
@@ -360,7 +434,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px]">
+          <table className="w-full min-w-[720px]">
             <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
               <tr>
                 {(
@@ -369,7 +443,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                     ['fecha', 'Fecha'],
                     ['horario', 'Horario'],
                     ['solicitante', 'Solicitante'],
-                    ['capacidad', 'Capacidad Máx.'],
+                    ['tipo_uso', 'Tipo de Uso'],
                     ['estado', 'Estado'],
                   ] as [SortKey, string][]
                 ).map(([key, label]) => (
@@ -384,35 +458,36 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                     </button>
                   </th>
                 ))}
-                <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                  Acciones
-                </th>
+                {canDelete && (
+                  <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                    Acciones
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={canDelete ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                     Cargando reservas...
                   </td>
                 </tr>
               ) : sortedReservas.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={canDelete ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                     No hay reservas registradas.
                   </td>
                 </tr>
               ) : (
                 sortedReservas.map((r) => {
-                  const esp = espacioMap.get(r.espacioId);
-                  const capMax = r.capacidadMaxima ?? esp?.capacidadMaxima ?? 20;
+                  const esp = espacioMap.get(r.espacio_id);
                   return (
                     <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
                       <td className="px-5 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        <div>{r.espacioNombre || esp?.nombre || `Espacio #${r.espacioId}`}</div>
-                        {r.motivo && (
+                        <div>{r.espacio_nombre || esp?.nombre || `Espacio #${r.espacio_id}`}</div>
+                        {r.notas && (
                           <div className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {r.motivo}
+                            {r.notas}
                           </div>
                         )}
                       </td>
@@ -420,29 +495,40 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                         {r.fecha}
                       </td>
                       <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {r.horaInicio} – {r.horaFin}
+                        {r.hora_inicio} – {r.hora_fin}
                       </td>
                       <td className="px-5 py-3.5 text-sm text-zinc-800 dark:text-zinc-200">
-                        {r.solicitante}
+                        <div>{r.solicitante}</div>
+                        {r.rut && (
+                          <div className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                            {r.rut}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {r.asistentesEstimados ? `${r.asistentesEstimados} / ${capMax}` : `Máx. ${capMax}`}
+                      <td className="px-5 py-3.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap capitalize">
+                        {r.tipo_uso.replace(/_/g, ' ')}
                       </td>
                       <td className="px-5 py-3.5 text-sm whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoBadgeClass(
+                            r.estado
+                          )}`}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
                           {r.estado || 'confirmada'}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleEliminar(r.id)}
-                          className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
-                        >
-                          Cancelar
-                        </button>
-                      </td>
+                      {canDelete && (
+                        <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleEliminar(r.id)}
+                            className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
+                          >
+                            Eliminar
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
