@@ -206,7 +206,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     maximo: 25,
     estado: 'abierto',
   });
-  const [turnoSeleccionado, setTurnoSeleccionado] = useState('07:00');
+  const [turnoSeleccionado, setTurnoSeleccionado] = useState('');
   const [loadingData, setLoadingData] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const [diaEspecialHoy, setDiaEspecialHoy] = useState<DiaEspecialInfo | null>(null);
@@ -228,7 +228,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   const cargarAsistentes = useCallback(async (horaTurno = turnoSeleccionado) => {
     try {
-      const res = await fetch(`/api/asistentes?turno=${encodeURIComponent(horaTurno)}`, {
+      const url = horaTurno
+        ? `/api/asistentes?turno=${encodeURIComponent(horaTurno)}`
+        : '/api/asistentes';
+      const res = await fetch(url, {
         cache: 'no-store',
       });
       if (!res.ok) return;
