@@ -301,6 +301,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [draggedBloque, setDraggedBloque] = useState<BloqueCalendario | null>(null);
   const [dropTarget, setDropTarget] = useState<{ diaSemana: number; hora: string } | null>(null);
   const [movingBloqueId, setMovingBloqueId] = useState<number | null>(null);
+  const [organizing, setOrganizing] = useState(false);
 
   // Update live clock every 30s
   useEffect(() => {
@@ -895,6 +896,41 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     }
   };
 
+  const handleOrganizar = async () => {
+    if (!canManage || organizing) return;
+    setOrganizing(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/calendario/organizar', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message: data.error || 'No se pudo organizar el calendario',
+        });
+        return;
+      }
+      setHighlightedConflictId(null);
+      await cargarDatos();
+      const reorganizados = Number(data.reorganizados ?? 0);
+      setFeedback({
+        type: 'success',
+        message:
+          typeof data.message === 'string' && data.message
+            ? data.message
+            : reorganizados > 0
+            ? reorganizados === 1
+              ? 'Se organizó 1 bloque sin solapamientos'
+              : `Se organizaron ${reorganizados} bloques sin solapamientos`
+            : 'El calendario ya estaba ordenado',
+      });
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al organizar el calendario' });
+    } finally {
+      setOrganizing(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {feedback && (
@@ -1106,6 +1142,18 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition shadow-2xs cursor-pointer"
                 >
                   + Nuevo espacio
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOrganizar}
+                  disabled={organizing || loading}
+                  title="Reordenar bloques automáticamente sin solapamientos"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium transition shadow-2xs cursor-pointer"
+                >
+                  <svg className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h12M3 18h8" />
+                  </svg>
+                  <span>{organizing ? 'Organizando...' : 'Organizar'}</span>
                 </button>
                 <button
                   type="button"
