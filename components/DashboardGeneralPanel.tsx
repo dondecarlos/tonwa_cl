@@ -148,9 +148,9 @@ export default function DashboardGeneralPanel({
     const today = getTodayYMD();
 
     const [statsRes, reservasRes, monitoreoRes, correoRes] = await Promise.allSettled([
-      fetchJsonWithFallback('/api/dashboard/stats', '/api/dashboard-stats'),
-      fetchJsonWithFallback('/api/reservas', '/api/reservas-espacios'),
-      fetchJsonWithFallback('/api/monitoreo', '/api/monitoreo-diario'),
+      fetchJsonWithFallback('/api/dashboard-stats'),
+      fetchJsonWithFallback('/api/reservas-espacios'),
+      fetchJsonWithFallback('/api/monitoreo-diario'),
       fetchJsonWithFallback('/api/correo-estado'),
     ]);
 
