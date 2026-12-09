@@ -245,16 +245,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
-  // Modal nuevo espacio
+  // Modal espacio (crear / editar) y gestor de espacios
   const [espacioModalOpen, setEspacioModalOpen] = useState(false);
+  const [manageEspaciosOpen, setManageEspaciosOpen] = useState(false);
+  const [editingEspacioId, setEditingEspacioId] = useState<number | null>(null);
   const [espNombre, setEspNombre] = useState('');
   const [espTipo, setEspTipo] = useState('sala_maquinas');
   const [espCapacidad, setEspCapacidad] = useState('25');
   const [espDesc, setEspDesc] = useState('');
   const [savingEspacio, setSavingEspacio] = useState(false);
+  const [deletingEspacioId, setDeletingEspacioId] = useState<number | null>(null);
 
-  // Modal nuevo bloque
+  // Modal bloque (crear / editar)
   const [bloqueModalOpen, setBloqueModalOpen] = useState(false);
+  const [editingBloqueId, setEditingBloqueId] = useState<number | null>(null);
   const [blkEspacioId, setBlkEspacioId] = useState('');
   const [blkDia, setBlkDia] = useState('1');
   const [blkInicio, setBlkInicio] = useState('08:00');
@@ -263,6 +267,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [blkActividad, setBlkActividad] = useState('');
   const [blkCapacidad, setBlkCapacidad] = useState('20');
   const [savingBloque, setSavingBloque] = useState(false);
+  const [deletingBloque, setDeletingBloque] = useState(false);
 
   // Update live clock every 30s
   useEffect(() => {
@@ -498,25 +503,76 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     return { top, label };
   }, [now]);
 
-  const handleSlotClick = (diaNum: number, hour: number) => {
+  const openNewBloqueModal = (diaNum?: number, hour?: number) => {
     if (!canManage) return;
-    setBlkDia(String(diaNum));
-    setBlkInicio(formatHourLabel(hour));
-    setBlkFin(formatHourLabel(Math.min(END_HOUR, hour + 1)));
-    if (selectedEspacioId !== 'all') {
-      setBlkEspacioId(selectedEspacioId);
-    }
+    setEditingBloqueId(null);
+    setBlkDia(String(diaNum ?? selectedDiaNum ?? 1));
+    const startHour = hour ?? 8;
+    setBlkInicio(formatHourLabel(startHour));
+    setBlkFin(formatHourLabel(Math.min(END_HOUR, startHour + 1)));
+    setBlkProfesor('');
+    setBlkActividad('');
+    const defaultEspId =
+      selectedEspacioId !== 'all'
+        ? selectedEspacioId
+        : espacios[0]
+        ? String(espacios[0].id)
+        : blkEspacioId;
+    setBlkEspacioId(defaultEspId);
+    const matchedEsp = espacios.find((e) => String(e.id) === defaultEspId);
+    setBlkCapacidad(String(matchedEsp?.capacidadMaxima ?? 20));
     setBloqueModalOpen(true);
   };
 
-  const handleCrearEspacio = async (e: React.FormEvent) => {
+  const openEditBloqueModal = (bloque: BloqueCalendario) => {
+    if (!canManage) return;
+    setEditingBloqueId(bloque.id);
+    setBlkEspacioId(String(bloque.espacioId));
+    setBlkDia(String(bloque.diaSemana));
+    setBlkInicio(bloque.horaInicio);
+    setBlkFin(bloque.horaFin);
+    setBlkProfesor(bloque.profesor);
+    setBlkActividad(bloque.actividad ?? '');
+    setBlkCapacidad(String(bloque.capacidad));
+    setBloqueModalOpen(true);
+  };
+
+  const openNewEspacioModal = () => {
+    if (!canManage) return;
+    setEditingEspacioId(null);
+    setEspNombre('');
+    setEspTipo('sala_maquinas');
+    setEspCapacidad('25');
+    setEspDesc('');
+    setEspacioModalOpen(true);
+  };
+
+  const openEditEspacioModal = (esp: Espacio) => {
+    if (!canManage) return;
+    setEditingEspacioId(esp.id);
+    setEspNombre(esp.nombre);
+    setEspTipo(esp.tipo || 'otro');
+    setEspCapacidad(String(esp.capacidadMaxima || 25));
+    setEspDesc(esp.descripcion ?? '');
+    setManageEspaciosOpen(false);
+    setEspacioModalOpen(true);
+  };
+
+  const handleSlotClick = (diaNum: number, hour: number) => {
+    openNewBloqueModal(diaNum, hour);
+  };
+
+  const handleGuardarEspacio = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!espNombre.trim()) return;
     setSavingEspacio(true);
     setFeedback(null);
     try {
-      const res = await fetch('/api/espacios', {
-        method: 'POST',
+      const isEdit = editingEspacioId !== null;
+      const url = isEdit ? `/api/espacios/${editingEspacioId}` : '/api/espacios';
+      const method = isEdit ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           nombre: espNombre.trim(),
@@ -527,30 +583,71 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFeedback({ type: 'error', message: data.error || 'No se pudo crear el espacio' });
+        setFeedback({
+          type: 'error',
+          message: data.error || (isEdit ? 'No se pudo actualizar el espacio' : 'No se pudo crear el espacio'),
+        });
         return;
       }
       setEspacioModalOpen(false);
+      setEditingEspacioId(null);
       setEspNombre('');
       setEspDesc('');
       setEspCapacidad('25');
-      setFeedback({ type: 'success', message: 'Espacio creado correctamente' });
+      setFeedback({
+        type: 'success',
+        message: isEdit ? 'Espacio actualizado correctamente' : 'Espacio creado correctamente',
+      });
       await cargarDatos();
     } catch {
-      setFeedback({ type: 'error', message: 'Error de conexión al crear espacio' });
+      setFeedback({ type: 'error', message: 'Error de conexión al guardar espacio' });
     } finally {
       setSavingEspacio(false);
     }
   };
 
-  const handleCrearBloque = async (e: React.FormEvent) => {
+  const handleEliminarEspacio = async (id: number) => {
+    if (!canManage) return;
+    setDeletingEspacioId(id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/espacios/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ type: 'error', message: data.error || 'No se pudo eliminar el espacio' });
+        return;
+      }
+      if (selectedEspacioId === String(id)) {
+        setSelectedEspacioId('all');
+      }
+      if (editingEspacioId === id) {
+        setEspacioModalOpen(false);
+        setEditingEspacioId(null);
+      }
+      setFeedback({ type: 'success', message: 'Espacio eliminado correctamente' });
+      await cargarDatos();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al eliminar espacio' });
+    } finally {
+      setDeletingEspacioId(null);
+    }
+  };
+
+  const handleGuardarBloque = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!blkEspacioId || !blkProfesor.trim()) return;
+    if (blkInicio >= blkFin) {
+      setFeedback({ type: 'error', message: 'La hora de inicio debe ser menor a la hora de fin' });
+      return;
+    }
     setSavingBloque(true);
     setFeedback(null);
     try {
-      const res = await fetch('/api/calendario', {
-        method: 'POST',
+      const isEdit = editingBloqueId !== null;
+      const url = isEdit ? `/api/calendario/${editingBloqueId}` : '/api/calendario';
+      const method = isEdit ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           espacio_id: Number(blkEspacioId),
@@ -564,13 +661,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFeedback({ type: 'error', message: data.error || 'No se pudo agregar el bloque' });
+        setFeedback({
+          type: 'error',
+          message: data.error || (isEdit ? 'No se pudo actualizar el horario' : 'No se pudo agregar el bloque'),
+        });
         return;
       }
       setBloqueModalOpen(false);
+      setEditingBloqueId(null);
       setBlkProfesor('');
       setBlkActividad('');
-      setFeedback({ type: 'success', message: 'Horario agregado al calendario' });
+      setFeedback({
+        type: 'success',
+        message: isEdit ? 'Horario actualizado correctamente' : 'Horario agregado al calendario',
+      });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al guardar bloque' });
@@ -581,6 +685,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
 
   const handleEliminarBloque = async (id: number) => {
     if (!canManage) return;
+    setDeletingBloque(true);
     setFeedback(null);
     try {
       const res = await fetch(`/api/calendario/${id}`, { method: 'DELETE' });
@@ -589,10 +694,16 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         setFeedback({ type: 'error', message: data.error || 'No se pudo eliminar el bloque' });
         return;
       }
+      if (editingBloqueId === id) {
+        setBloqueModalOpen(false);
+        setEditingBloqueId(null);
+      }
       setFeedback({ type: 'success', message: 'Horario eliminado del calendario' });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al eliminar bloque' });
+    } finally {
+      setDeletingBloque(false);
     }
   };
 
@@ -796,14 +907,21 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
               <>
                 <button
                   type="button"
-                  onClick={() => setEspacioModalOpen(true)}
+                  onClick={() => setManageEspaciosOpen(true)}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition shadow-2xs cursor-pointer"
+                >
+                  Gestionar espacios
+                </button>
+                <button
+                  type="button"
+                  onClick={openNewEspacioModal}
                   className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition shadow-2xs cursor-pointer"
                 >
                   + Nuevo espacio
                 </button>
                 <button
                   type="button"
-                  onClick={() => setBloqueModalOpen(true)}
+                  onClick={() => openNewBloqueModal()}
                   className="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium transition shadow-2xs cursor-pointer"
                 >
                   + Agregar horario
@@ -929,14 +1047,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   return (
                     <div
                       key={bloque.id}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (canManage) openEditBloqueModal(bloque);
+                      }}
+                      title={canManage ? 'Clic para editar o eliminar este horario' : undefined}
                       style={{
                         top: `${top + 1}px`,
                         height: `${height}px`,
                         left: `calc(${leftPct}% + 6px)`,
                         width: `calc(${widthPct}% - 12px)`,
                       }}
-                      className={`absolute z-10 rounded-xl border px-3 py-2 overflow-hidden transition group shadow-2xs ${palette.card}`}
+                      className={`absolute z-10 rounded-xl border px-3 py-2 overflow-hidden transition group shadow-2xs ${palette.card} ${
+                        canManage ? 'cursor-pointer' : ''
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
@@ -958,7 +1082,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                           {canManage && (
                             <button
                               type="button"
-                              onClick={() => handleEliminarBloque(bloque.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEliminarBloque(bloque.id);
+                              }}
                               title="Eliminar horario"
                               aria-label={`Eliminar horario de ${bloque.profesor}`}
                               className={`opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-0.5 rounded cursor-pointer ${palette.deleteBtn}`}
@@ -1023,12 +1150,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                 const extraCount = dayBloques.length - visibleBloques.length;
 
                 return (
-                  <button
+                  <div
                     key={cell.key}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => {
                       setAnchorDate(cell.date);
                       setViewMode('day');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setAnchorDate(cell.date);
+                        setViewMode('day');
+                      }
                     }}
                     className={`min-h-[108px] sm:min-h-[124px] p-2 border-r border-b border-zinc-200/80 dark:border-zinc-800 [&:nth-child(7n)]:border-r-0 text-left align-top flex flex-col gap-1 transition-colors cursor-pointer ${
                       cell.isCurrentMonth
@@ -1065,7 +1200,16 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         return (
                           <div
                             key={bloque.id}
-                            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] leading-tight truncate ${palette.card}`}
+                            onClick={(e) => {
+                              if (canManage) {
+                                e.stopPropagation();
+                                openEditBloqueModal(bloque);
+                              }
+                            }}
+                            title={canManage ? 'Clic para editar o eliminar este horario' : undefined}
+                            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] leading-tight truncate ${palette.card} ${
+                              canManage ? 'cursor-pointer' : ''
+                            }`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
                             <span className={`font-medium tabular-nums shrink-0 ${palette.sub}`}>
@@ -1084,7 +1228,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         </span>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -1200,14 +1344,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         return (
                           <div
                             key={bloque.id}
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (canManage) openEditBloqueModal(bloque);
+                            }}
+                            title={canManage ? 'Clic para editar o eliminar este horario' : undefined}
                             style={{
                               top: `${top + 1}px`,
                               height: `${height}px`,
                               left: `calc(${leftPct}% + 3px)`,
                               width: `calc(${widthPct}% - 6px)`,
                             }}
-                            className={`absolute z-10 rounded-lg border p-1.5 sm:p-2 overflow-hidden transition group shadow-2xs ${palette.card}`}
+                            className={`absolute z-10 rounded-lg border p-1.5 sm:p-2 overflow-hidden transition group shadow-2xs ${palette.card} ${
+                              canManage ? 'cursor-pointer' : ''
+                            }`}
                           >
                             <div className="flex items-start justify-between gap-1">
                               <div className="flex items-center gap-1.5 min-w-0">
@@ -1219,7 +1369,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                               {canManage && (
                                 <button
                                   type="button"
-                                  onClick={() => handleEliminarBloque(bloque.id)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEliminarBloque(bloque.id);
+                                  }}
                                   title="Eliminar horario"
                                   aria-label={`Eliminar horario de ${bloque.profesor}`}
                                   className={`opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 p-0.5 rounded cursor-pointer ${palette.deleteBtn}`}
@@ -1263,21 +1416,111 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         )}
       </div>
 
-      {/* Modal: Nuevo Espacio */}
+      {/* Modal: Gestionar Espacios / Salas */}
+      {manageEspaciosOpen && canManage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && deletingEspacioId === null) setManageEspaciosOpen(false);
+          }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                Gestionar Espacios / Salas
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setManageEspaciosOpen(false);
+                  openNewEspacioModal();
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium cursor-pointer"
+              >
+                + Nuevo espacio
+              </button>
+            </div>
+            <div className="mt-4 max-h-80 overflow-y-auto divide-y divide-zinc-200/80 dark:divide-zinc-800 border border-zinc-200/80 dark:border-zinc-800 rounded-lg">
+              {espacios.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                  No hay espacios registrados.
+                </div>
+              ) : (
+                espacios.map((esp) => {
+                  const palette = getPalette(esp.id);
+                  const isDeleting = deletingEspacioId === esp.id;
+                  return (
+                    <div
+                      key={esp.id}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white dark:bg-zinc-900"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${palette.dot}`} />
+                          <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                            {esp.nombre}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                          Tipo: {esp.tipo.replace(/_/g, ' ')} · Capacidad: {esp.capacidadMaxima} cupos
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditEspacioModal(esp)}
+                          disabled={isDeleting}
+                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEliminarEspacio(esp.id)}
+                          disabled={isDeleting}
+                          className="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-900/60 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer disabled:opacity-50"
+                        >
+                          {isDeleting ? 'Eliminando...' : 'Eliminar'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <div className="flex justify-end pt-4">
+              <button
+                type="button"
+                onClick={() => setManageEspaciosOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Nuevo / Editar Espacio */}
       {espacioModalOpen && canManage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !savingEspacio) setEspacioModalOpen(false);
+            if (e.target === e.currentTarget && !savingEspacio && deletingEspacioId === null) {
+              setEspacioModalOpen(false);
+              setEditingEspacioId(null);
+            }
           }}
         >
           <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-md p-5 sm:p-6">
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Nuevo Espacio / Sala
+              {editingEspacioId !== null ? 'Editar Espacio / Sala' : 'Nuevo Espacio / Sala'}
             </h3>
-            <form onSubmit={handleCrearEspacio} className="mt-4 space-y-3.5">
+            <form onSubmit={handleGuardarEspacio} className="mt-4 space-y-3.5">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   Nombre del espacio
@@ -1334,42 +1577,66 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEspacioModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingEspacio}
-                  className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  {savingEspacio ? 'Guardando...' : 'Crear Espacio'}
-                </button>
+              <div className="flex items-center justify-between gap-2 pt-2">
+                {editingEspacioId !== null ? (
+                  <button
+                    type="button"
+                    disabled={deletingEspacioId === editingEspacioId || savingEspacio}
+                    onClick={() => handleEliminarEspacio(editingEspacioId)}
+                    className="px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 cursor-pointer"
+                  >
+                    {deletingEspacioId === editingEspacioId ? 'Eliminando...' : 'Eliminar'}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEspacioModalOpen(false);
+                      setEditingEspacioId(null);
+                    }}
+                    className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEspacio}
+                    className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingEspacio
+                      ? 'Guardando...'
+                      : editingEspacioId !== null
+                      ? 'Guardar Cambios'
+                      : 'Crear Espacio'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Modal: Nuevo Bloque de Profesor */}
+      {/* Modal: Nuevo / Editar Bloque de Profesor */}
       {bloqueModalOpen && canManage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !savingBloque) setBloqueModalOpen(false);
+            if (e.target === e.currentTarget && !savingBloque && !deletingBloque) {
+              setBloqueModalOpen(false);
+              setEditingBloqueId(null);
+            }
           }}
         >
           <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-md p-5 sm:p-6">
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Agregar Horario
+              {editingBloqueId !== null ? 'Editar Horario' : 'Agregar Horario'}
             </h3>
-            <form onSubmit={handleCrearBloque} className="mt-4 space-y-3.5">
+            <form onSubmit={handleGuardarBloque} className="mt-4 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
@@ -1470,21 +1737,42 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setBloqueModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingBloque}
-                  className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  {savingBloque ? 'Guardando...' : 'Guardar Horario'}
-                </button>
+              <div className="flex items-center justify-between gap-2 pt-2">
+                {editingBloqueId !== null ? (
+                  <button
+                    type="button"
+                    disabled={deletingBloque || savingBloque}
+                    onClick={() => handleEliminarBloque(editingBloqueId)}
+                    className="px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 cursor-pointer"
+                  >
+                    {deletingBloque ? 'Eliminando...' : 'Eliminar'}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBloqueModalOpen(false);
+                      setEditingBloqueId(null);
+                    }}
+                    className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingBloque}
+                    className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingBloque
+                      ? 'Guardando...'
+                      : editingBloqueId !== null
+                      ? 'Guardar Cambios'
+                      : 'Guardar Horario'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

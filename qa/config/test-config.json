@@ -1,0 +1,40 @@
+{
+  "testEnvironment": "local",
+  "baseURL": "http://localhost:3000",
+  "adminCredentials": {
+    "username": "admin",
+    "password": "TonwaGym!2026#Safe94"
+  },
+  "testUserCredentials": {
+    "username": "digitador",
+    "password": "default-digitador-password"
+  },
+  "userCredentials": {
+    "username": "usuario",
+    "password": "default-usuario-password"
+  },
+  "modes": {
+    "runE2E": true,
+    "runAPI": true,
+    "runSmoke": true,
+    "runRegression": true,
+    "runProduction": false
+  },
+  "filters": {
+    "includeRoles": ["administrador", "digitador", "usuario"],
+    "excludeRoles": [],
+    "includeModules": ["auth", "reservations", "users", "functional"],
+    "excludeModules": []
+  },
+  "artifacts": {
+    "screenshots": true,
+    "videos": true,
+    "traces": "on-first-retry",
+    "screenshotOnFailure": true
+  },
+  "security": {
+    "constantTimeComparison": true,
+    "verifyCSRF": false,
+    "sanitizeLogs": true
+  }
+}

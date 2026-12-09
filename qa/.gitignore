@@ -1,0 +1,42 @@
+# QA Directory Gitignore
+# Exclude test data, reports, and generated files
+
+# Reports and results
+/reports/
+/reports/**
+
+# Runtime generated
+/.local-storage/
+/playwright-report/
+/.cache/
+
+# Environment files (local overrides)
+/.env.local
+/.env.qa.qm
+
+# Test data fixtures (keep examples, exclude generated)
+/fixtures/*
+!/fixtures/.gitkeep
+
+# Artifacts (screenshots, videos, traces from test runs)
+/artifacts/
+/artifacts/**
+
+# Database (local only - not for production)
+/tonwa.db
+
+# Newman/Newman results
+/newman/
+/newman-*
+
+# Environment examples (keep, don't track actual credentials)
+/qa/config/.env.example
+
+# Playwright test output
+/playwright-tests/
+
+# Dependencies at qa level (use project node_modules)
+# node_modules/  <- this is at project level, not qa/
+
+# Script execution logs
+/qe-logs/
