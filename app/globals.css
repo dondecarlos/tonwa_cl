@@ -1,23 +1,83 @@
 @import "tailwindcss";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #fafafa;
   --foreground: #18181b;
+  --card: #ffffff;
+  --card-dark: #18181b;
+  --muted: #667085;
+  --border: #dbe2ec;
+  --primary: #10b981;
+  --primary-dark: #059669;
+  --secondary: #f3f4f6;
+  --accent: #8b5cf6;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --info: #06b6d4;
 }
 
 .dark {
   --background: #09090b;
   --foreground: #fafafa;
+  --card: #18181b;
+  --card-dark: #09090b;
+  --muted: #a3a6a8;
+  --border: #3f3f46;
+  --primary: #34d399;
+  --primary-dark: #10b981;
+  --secondary: #1f2937;
+  --accent: #a78bfa;
+  --danger: #f87171;
+  --warning: #eab308;
+  --info: #22d3ee;
 }
 
+/* Variables adicionales para consistencia con /gestion-proyecto */
+:root {
+  --ink: #10131b;
+  --muted: #667085;
+  --line: #dbe2ec;
+  --bg: #eef2f6;
+  --card: #ffffff;
+  --blue: #2864e8;
+  --violet: #7458d8;
+  --green: #17845c;
+  --orange: #d97732;
+  --red: #c94d59;
+  --shadow: 0 4px 12px rgba(0,0,0,.04);
+  --radius: 8px;
+}
+
+/* Mapeo de colores consistentes */
+.dark {
+  --ink: #f4f4f5;
+  --muted: #a3a6a8;
+  --line: #3f3f46;
+}
+
+/* Tema inline con tokens consistentes */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-background-dark: var(--card-dark);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* Estilos base */
 html,
 body {
   background: var(--background);
@@ -26,4 +86,87 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+}
+
+/* Animaciones consistentes */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Estilo para consistencia con /gestion-proyecto */
+.bg-pattern {
+  background-image: 
+    radial-gradient(circle at 30% 20%, rgba(40, 100, 232, 0.15) 0%, transparent 50%),
+    radial-gradient(circle at 70% 80%, rgba(116, 88, 216, 0.15) 0%, transparent 50%);
+}
+
+/* Estados consistentes */
+.state-normal { 
+  color: var(--muted); 
+}
+.state-urgent { 
+  color: var(--danger); 
+}
+.state-success { 
+  color: var(--primary); 
+}
+
+/* Contenedores consistentes */
+.card-consistent {
+  @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm transition-colors;
+}
+
+.card-consistent-dark {
+  @apply bg-zinc-900 dark:bg-zinc-900 border border-zinc-800 rounded-xl shadow-sm transition-colors;
+}
+
+/* Botones consistentes */
+.btn-consistent {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2;
+}
+
+.btn-primary-consistent {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 bg-emerald-600 text-white hover:bg-emerald-700 dark:hover:bg-emerald-600;
+}
+
+.btn-secondary-consistent {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 border border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800;
+}
+
+/* Tabs consistentes */
+.tab-consistent {
+  @apply inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
+}
+
+.tab-active {
+  @apply text-emerald-700 dark:text-emerald-400 bg-emerald-600/10 dark:bg-emerald-500/15;
+}
+
+/* KPIs consistentes */
+.kpi-consistent {
+  @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 transition-colors;
+}
+
+/* Tables consistentes */
+.table-consistent {
+  @apply w-full border-collapse border-zinc-200 dark:border-zinc-800;
+}
+
+.table-consistent th {
+  @apply px-6 py-3 text-xs font-medium text-zinc-900 dark:text-zinc-100 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50;
+}
+
+.table-consistent td {
+  @apply px-6 py-4 border-b border-zinc-200 dark:border-zinc-800;
+}
+
+.table-consistent tr:nth-child(odd) {
+  @apply bg-zinc-50 dark:bg-zinc-900/50;
+}
+
+.table-consistent tr:hover {
+  @apply bg-zinc-100 dark:bg-zinc-900/50;
 }

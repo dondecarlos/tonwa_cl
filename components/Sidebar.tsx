@@ -1,21 +1,17 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import ThemeToggle from './ThemeToggle';
 import type { AuthUser, UserRole } from '@/lib/auth';
+import {
+  getDefaultPermisosPorRol,
+  NAV_GROUPS,
+  type NavGroupId,
+  type NavSection,
+  type PermisosPorModulo,
+} from '@/lib/permisos';
 
-export type NavSection =
-  | 'resumen'
-  | 'cupos'
-  | 'asistencia'
-  | 'monitoreo'
-  | 'turnos_laborales'
-  | 'bitacora'
-  | 'calendario'
-  | 'reservas'
-  | 'reportes'
-  | 'usuarios'
-  | 'parametros';
+export type { NavSection, PermisosPorModulo } from '@/lib/permisos';
 
 interface SidebarProps {
   user: AuthUser;
@@ -26,26 +22,39 @@ interface SidebarProps {
   onCloseMobile: () => void;
   desktopHidden?: boolean;
   onToggleDesktop?: () => void;
+  permisos?: PermisosPorModulo | null;
 }
 
 const ROLE_META: Record<UserRole, { label: string; badgeClass: string }> = {
   administrador: {
     label: 'Administrador',
-    badgeClass: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/70',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/70',
   },
   digitador: {
     label: 'Digitador',
-    badgeClass: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+    badgeClass:
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
   },
   usuario: {
     label: 'Usuario',
-    badgeClass: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700',
+    badgeClass:
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700',
   },
 };
 
 function NavIcon({ id }: { id: NavSection }): ReactNode {
   switch (id) {
-    case 'resumen':
+    case 'dashboard_general':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    case 'kpis':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="3" width="7" height="9" rx="1" />
@@ -128,11 +137,25 @@ function NavIcon({ id }: { id: NavSection }): ReactNode {
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
       );
+    case 'roles_permisos':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      );
     case 'parametros':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+    case 'correo':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
         </svg>
       );
   }
@@ -147,68 +170,38 @@ export default function Sidebar({
   onCloseMobile,
   desktopHidden = false,
   onToggleDesktop,
+  permisos,
 }: SidebarProps) {
   const roleMeta = ROLE_META[user.rol] ?? ROLE_META.usuario;
 
-  const navItems: { id: NavSection; label: string; roles: UserRole[] }[] = [
-    {
-      id: 'asistencia',
-      label: 'Control de Asistencia',
-      roles: ['digitador', 'administrador'],
-    },
-    {
-      id: 'monitoreo',
-      label: 'Monitoreo Diario',
-      roles: ['usuario', 'digitador', 'administrador'],
-    },
-    {
-      id: 'cupos',
-      label: 'Cupos en curso',
-      roles: ['usuario', 'digitador', 'administrador'],
-    },
-    {
-      id: 'reservas',
-      label: 'Reservas (Vóleibol / Salas)',
-      roles: ['usuario', 'digitador', 'administrador'],
-    },
-    {
-      id: 'calendario',
-      label: 'Calendario y Salas',
-      roles: ['usuario', 'digitador', 'administrador'],
-    },
-    {
-      id: 'turnos_laborales',
-      label: 'Turnos Laborales',
-      roles: ['digitador', 'administrador'],
-    },
-    {
-      id: 'bitacora',
-      label: 'Bitácora e Incidentes',
-      roles: ['digitador', 'administrador'],
-    },
-    {
-      id: 'resumen',
-      label: 'Resumen General (KPIs)',
-      roles: ['usuario', 'digitador', 'administrador'],
-    },
-    {
-      id: 'reportes',
-      label: 'Reportes y Trazabilidad',
-      roles: ['digitador', 'administrador'],
-    },
-    {
-      id: 'usuarios',
-      label: 'Usuarios y Perfiles',
-      roles: ['administrador'],
-    },
-    {
-      id: 'parametros',
-      label: 'Parámetros',
-      roles: ['administrador'],
-    },
-  ];
+  const effectivePermisos = useMemo<PermisosPorModulo>(() => {
+    if (permisos && Object.keys(permisos).length > 0) {
+      return permisos;
+    }
+    return getDefaultPermisosPorRol(user.rol);
+  }, [permisos, user.rol]);
 
-  const visibleItems = navItems.filter((item) => item.roles.includes(user.rol));
+  const visibleGroups = useMemo(() => {
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => Boolean(effectivePermisos[item.id]?.puede_ver)),
+    })).filter((group) => group.items.length > 0);
+  }, [effectivePermisos]);
+
+  const [openGroups, setOpenGroups] = useState<Record<NavGroupId, boolean>>({
+    inicio: true,
+    control_asistencia: true,
+    reservas_salas: true,
+    monitoreo_reportes: true,
+    administracion: true,
+  });
+
+  const toggleGroup = (groupId: NavGroupId) => {
+    setOpenGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  };
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800">
@@ -251,7 +244,7 @@ export default function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Cerrar menú"
-          className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+          className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" />
@@ -275,30 +268,66 @@ export default function Sidebar({
         </span>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto" aria-label="Navegación principal">
-        <div className="px-2 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-          Operación
-        </div>
-        {visibleItems.map((item) => {
-          const active = activeSection === item.id;
+      {/* Collapsible Grouped Navigation */}
+      <nav className="flex-1 px-2.5 py-3 space-y-2.5 overflow-y-auto" aria-label="Navegación principal">
+        {visibleGroups.map((group) => {
+          const hasActiveItem = group.items.some((i) => i.id === activeSection);
+          const isOpen = openGroups[group.id] ?? true;
+
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onSelectSection(item.id);
-                onCloseMobile();
-              }}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer ${
-                active
-                  ? 'bg-emerald-600/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
-              }`}
-            >
-              <NavIcon id={item.id} />
-              <span className="truncate">{item.label}</span>
-            </button>
+            <div key={group.id} className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                aria-expanded={isOpen}
+                className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                  hasActiveItem
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                }`}
+              >
+                <span className="truncate">{group.label}</span>
+                <svg
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    isOpen ? 'rotate-0' : '-rotate-90'
+                  }`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {isOpen && (
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const active = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectSection(item.id);
+                          onCloseMobile();
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer ${
+                          active
+                            ? 'bg-emerald-600/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+                        }`}
+                      >
+                        <NavIcon id={item.id} />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>

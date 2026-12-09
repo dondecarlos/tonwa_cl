@@ -1,0 +1,305 @@
+import type { UserRole } from '@/lib/auth';
+
+export type NavSection =
+  | 'dashboard_general'
+  | 'asistencia'
+  | 'cupos'
+  | 'turnos_laborales'
+  | 'reservas'
+  | 'calendario'
+  | 'monitoreo'
+  | 'kpis'
+  | 'reportes'
+  | 'bitacora'
+  | 'usuarios'
+  | 'roles_permisos'
+  | 'parametros'
+  | 'correo';
+
+export type NavGroupId =
+  | 'inicio'
+  | 'control_asistencia'
+  | 'reservas_salas'
+  | 'monitoreo_reportes'
+  | 'administracion';
+
+export interface PermisoModulo {
+  puede_ver: boolean;
+  puede_editar: boolean;
+}
+
+export type PermisosPorModulo = Record<string, PermisoModulo>;
+export type MatrizPermisos = Record<UserRole, Record<NavSection, PermisoModulo>>;
+
+export interface NavItemConfig {
+  id: NavSection;
+  label: string;
+}
+
+export interface NavGroupConfig {
+  id: NavGroupId;
+  label: string;
+  items: NavItemConfig[];
+}
+
+export const NAV_GROUPS: NavGroupConfig[] = [
+  {
+    id: 'inicio',
+    label: 'Inicio',
+    items: [{ id: 'dashboard_general', label: 'Dashboard General' }],
+  },
+  {
+    id: 'control_asistencia',
+    label: 'Control de Asistencia',
+    items: [
+      { id: 'asistencia', label: 'Control de Asistencia' },
+      { id: 'cupos', label: 'Cupos en Curso' },
+      { id: 'turnos_laborales', label: 'Turnos Laborales' },
+    ],
+  },
+  {
+    id: 'reservas_salas',
+    label: 'Reservas y Salas',
+    items: [
+      { id: 'reservas', label: 'Reservas (Vóleibol / Salas)' },
+      { id: 'calendario', label: 'Calendario y Salas' },
+    ],
+  },
+  {
+    id: 'monitoreo_reportes',
+    label: 'Monitoreo y Reportes',
+    items: [
+      { id: 'monitoreo', label: 'Monitoreo Diario' },
+      { id: 'kpis', label: 'Resumen KPIs' },
+      { id: 'reportes', label: 'Reportes y Trazabilidad' },
+      { id: 'bitacora', label: 'Bitácora e Incidentes' },
+    ],
+  },
+  {
+    id: 'administracion',
+    label: 'Administración',
+    items: [
+      { id: 'usuarios', label: 'Usuarios y Perfiles' },
+      { id: 'roles_permisos', label: 'Roles y Permisos' },
+      { id: 'parametros', label: 'Parámetros' },
+      { id: 'correo', label: 'Correo (carlos@tonwa.cl)' },
+    ],
+  },
+];
+
+export const ALL_MODULES: NavSection[] = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+
+export const SECTION_TITLES: Record<NavSection, string> = {
+  dashboard_general: 'Dashboard General',
+  asistencia: 'Control de Asistencia',
+  cupos: 'Cupos en Curso',
+  turnos_laborales: 'Turnos Laborales',
+  reservas: 'Reservas (Vóleibol / Salas)',
+  calendario: 'Calendario y Salas',
+  monitoreo: 'Monitoreo Diario',
+  kpis: 'Resumen KPIs',
+  reportes: 'Reportes y Trazabilidad',
+  bitacora: 'Bitácora e Incidentes',
+  usuarios: 'Usuarios y Perfiles',
+  roles_permisos: 'Roles y Permisos',
+  parametros: 'Parámetros',
+  correo: 'Correo (carlos@tonwa.cl)',
+};
+
+export const LOCKED_ADMIN_MODULES = new Set<NavSection>(['usuarios', 'roles_permisos']);
+
+export function isLockedAdminPermission(rol: UserRole, modulo: NavSection): boolean {
+  return rol === 'administrador' && LOCKED_ADMIN_MODULES.has(modulo);
+}
+
+const DEFAULT_MATRIX: MatrizPermisos = {
+  usuario: {
+    dashboard_general: { puede_ver: true, puede_editar: false },
+    asistencia: { puede_ver: false, puede_editar: false },
+    cupos: { puede_ver: true, puede_editar: false },
+    turnos_laborales: { puede_ver: false, puede_editar: false },
+    reservas: { puede_ver: true, puede_editar: false },
+    calendario: { puede_ver: true, puede_editar: false },
+    monitoreo: { puede_ver: false, puede_editar: false },
+    kpis: { puede_ver: true, puede_editar: false },
+    reportes: { puede_ver: false, puede_editar: false },
+    bitacora: { puede_ver: false, puede_editar: false },
+    usuarios: { puede_ver: false, puede_editar: false },
+    roles_permisos: { puede_ver: false, puede_editar: false },
+    parametros: { puede_ver: false, puede_editar: false },
+    correo: { puede_ver: false, puede_editar: false },
+  },
+  digitador: {
+    dashboard_general: { puede_ver: true, puede_editar: false },
+    asistencia: { puede_ver: true, puede_editar: true },
+    cupos: { puede_ver: true, puede_editar: false },
+    turnos_laborales: { puede_ver: true, puede_editar: true },
+    reservas: { puede_ver: true, puede_editar: true },
+    calendario: { puede_ver: true, puede_editar: true },
+    monitoreo: { puede_ver: true, puede_editar: true },
+    kpis: { puede_ver: true, puede_editar: false },
+    reportes: { puede_ver: true, puede_editar: false },
+    bitacora: { puede_ver: true, puede_editar: true },
+    usuarios: { puede_ver: false, puede_editar: false },
+    roles_permisos: { puede_ver: false, puede_editar: false },
+    parametros: { puede_ver: false, puede_editar: false },
+    correo: { puede_ver: true, puede_editar: false },
+  },
+  administrador: {
+    dashboard_general: { puede_ver: true, puede_editar: true },
+    asistencia: { puede_ver: true, puede_editar: true },
+    cupos: { puede_ver: true, puede_editar: true },
+    turnos_laborales: { puede_ver: true, puede_editar: true },
+    reservas: { puede_ver: true, puede_editar: true },
+    calendario: { puede_ver: true, puede_editar: true },
+    monitoreo: { puede_ver: true, puede_editar: true },
+    kpis: { puede_ver: true, puede_editar: true },
+    reportes: { puede_ver: true, puede_editar: true },
+    bitacora: { puede_ver: true, puede_editar: true },
+    usuarios: { puede_ver: true, puede_editar: true },
+    roles_permisos: { puede_ver: true, puede_editar: true },
+    parametros: { puede_ver: true, puede_editar: true },
+    correo: { puede_ver: true, puede_editar: true },
+  },
+};
+
+export function getDefaultPermisosMatriz(): MatrizPermisos {
+  return {
+    usuario: { ...DEFAULT_MATRIX.usuario },
+    digitador: { ...DEFAULT_MATRIX.digitador },
+    administrador: { ...DEFAULT_MATRIX.administrador },
+  };
+}
+
+export function getDefaultPermisosPorRol(rol: UserRole): PermisosPorModulo {
+  const matriz = getDefaultPermisosMatriz();
+  return { ...(matriz[rol] ?? matriz.usuario) };
+}
+
+function normalizeModuleKey(rawModulo: string): NavSection | null {
+  const clean = rawModulo.trim().toLowerCase();
+  if (clean === 'resumen') return 'kpis';
+  if ((ALL_MODULES as string[]).includes(clean)) {
+    return clean as NavSection;
+  }
+  return null;
+}
+
+function toBool(val: unknown): boolean {
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'number') return val !== 0;
+  if (typeof val === 'string') return val === 'true' || val === '1';
+  return false;
+}
+
+function enforceLockedAdminRules(matriz: MatrizPermisos): MatrizPermisos {
+  for (const mod of LOCKED_ADMIN_MODULES) {
+    matriz.administrador[mod] = { puede_ver: true, puede_editar: true };
+  }
+  return matriz;
+}
+
+function applyRoleMap(
+  target: Record<NavSection, PermisoModulo>,
+  source: Record<string, unknown>
+): void {
+  for (const [key, val] of Object.entries(source)) {
+    const mod = normalizeModuleKey(key);
+    if (!mod || !val || typeof val !== 'object') continue;
+    const entry = val as Record<string, unknown>;
+    const puedeVer = toBool(entry.puede_ver ?? entry.ver ?? entry.view);
+    const puedeEditar = toBool(entry.puede_editar ?? entry.editar ?? entry.edit);
+    target[mod] = {
+      puede_ver: puedeVer || puedeEditar,
+      puede_editar: puedeEditar,
+    };
+  }
+}
+
+export function normalizePermisosResponse(
+  raw: unknown,
+  currentRol: UserRole
+): { matriz: MatrizPermisos; rolPermisos: PermisosPorModulo } {
+  const matriz = getDefaultPermisosMatriz();
+  if (!raw || typeof raw !== 'object') {
+    return {
+      matriz: enforceLockedAdminRules(matriz),
+      rolPermisos: { ...matriz[currentRol] },
+    };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const payload = obj.permisos ?? obj.matrix ?? obj.roles ?? obj.data ?? obj;
+
+  if (Array.isArray(payload)) {
+    for (const row of payload) {
+      if (!row || typeof row !== 'object') continue;
+      const r = row as Record<string, unknown>;
+      const rolRaw = String(r.rol ?? r.role ?? '').trim().toLowerCase() as UserRole;
+      const mod = normalizeModuleKey(String(r.modulo ?? r.module ?? r.id ?? ''));
+      if (!mod) continue;
+      if (rolRaw === 'usuario' || rolRaw === 'digitador' || rolRaw === 'administrador') {
+        const puedeVer = toBool(r.puede_ver ?? r.ver ?? r.view);
+        const puedeEditar = toBool(r.puede_editar ?? r.editar ?? r.edit);
+        matriz[rolRaw][mod] = {
+          puede_ver: puedeVer || puedeEditar,
+          puede_editar: puedeEditar,
+        };
+      }
+    }
+  } else if (payload && typeof payload === 'object') {
+    const map = payload as Record<string, unknown>;
+    const hasRoleKeys =
+      'usuario' in map || 'digitador' in map || 'administrador' in map;
+
+    if (hasRoleKeys) {
+      (['usuario', 'digitador', 'administrador'] as UserRole[]).forEach((r) => {
+        const roleObj = map[r];
+        if (roleObj && typeof roleObj === 'object' && !Array.isArray(roleObj)) {
+          applyRoleMap(matriz[r], roleObj as Record<string, unknown>);
+        }
+      });
+    } else {
+      applyRoleMap(matriz[currentRol], map);
+    }
+  }
+
+  if (obj.misPermisos && typeof obj.misPermisos === 'object' && !Array.isArray(obj.misPermisos)) {
+    applyRoleMap(matriz[currentRol], obj.misPermisos as Record<string, unknown>);
+  }
+
+  enforceLockedAdminRules(matriz);
+  return {
+    matriz,
+    rolPermisos: { ...matriz[currentRol] },
+  };
+}
+
+export interface SerializedRolPermiso {
+  rol: UserRole;
+  modulo: NavSection;
+  puede_ver: number;
+  puede_editar: number;
+}
+
+export function serializeMatrizToArray(matriz: MatrizPermisos): SerializedRolPermiso[] {
+  const safe = enforceLockedAdminRules({
+    usuario: { ...matriz.usuario },
+    digitador: { ...matriz.digitador },
+    administrador: { ...matriz.administrador },
+  });
+  const roles: UserRole[] = ['usuario', 'digitador', 'administrador'];
+  const result: SerializedRolPermiso[] = [];
+  for (const rol of roles) {
+    for (const modulo of ALL_MODULES) {
+      const p = safe[rol][modulo] ?? { puede_ver: false, puede_editar: false };
+      result.push({
+        rol,
+        modulo,
+        puede_ver: p.puede_ver ? 1 : 0,
+        puede_editar: p.puede_editar ? 1 : 0,
+      });
+    }
+  }
+  return result;
+}

@@ -12,7 +12,18 @@ import ReportesPanel from './ReportesPanel';
 import MonitoreoPanel from './MonitoreoPanel';
 import TurnosLaboralesPanel from './TurnosLaboralesPanel';
 import BitacoraPanel from './BitacoraPanel';
+import DashboardGeneralPanel from './DashboardGeneralPanel';
+import RolesPermisosPanel from './RolesPermisosPanel';
+import CorreoPanel from './CorreoPanel';
 import type { AuthUser } from '@/lib/auth';
+import {
+  ALL_MODULES,
+  getDefaultPermisosPorRol,
+  normalizePermisosResponse,
+  SECTION_TITLES,
+  type MatrizPermisos,
+  type PermisosPorModulo,
+} from '@/lib/permisos';
 
 interface DashboardPageProps {
   user: AuthUser;
@@ -162,8 +173,38 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [activeSection, setActiveSection] = useState<NavSection>(
     canManageAttendance ? 'asistencia' : 'cupos'
   );
+  const [permisos, setPermisos] = useState<PermisosPorModulo>(() =>
+    getDefaultPermisosPorRol(user.rol)
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const cargarPermisos = async () => {
+      try {
+        const res = await fetch('/api/roles-permisos', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active) {
+          const { rolPermisos } = normalizePermisosResponse(data, user.rol);
+          setPermisos(rolPermisos);
+        }
+      } catch {
+        // Mantener fallback razonable por rol
+      }
+    };
+    cargarPermisos();
+    return () => {
+      active = false;
+    };
+  }, [user.rol]);
+
+  const effectiveActiveSection = useMemo<NavSection>(() => {
+    if (permisos[activeSection]?.puede_ver) return activeSection;
+    const preferredOrder: NavSection[] = ['asistencia', 'cupos', 'dashboard_general', ...ALL_MODULES];
+    return preferredOrder.find((mod) => permisos[mod]?.puede_ver) ?? activeSection;
+  }, [activeSection, permisos]);
 
   // Sorting for Attendance table
   type AttendanceSortKey = 'rut' | 'nombre' | 'edad' | 'entrada' | 'salida' | 'estado';
@@ -250,12 +291,19 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   }, [turnoSeleccionado]);
 
   useEffect(() => {
-    setLoadingData(true);
-    cargarAsistentes(turnoSeleccionado);
+    let active = true;
+    const syncAsistentes = async () => {
+      if (!active) return;
+      await cargarAsistentes(turnoSeleccionado);
+    };
+    void syncAsistentes();
     const interval = setInterval(() => {
-      cargarAsistentes(turnoSeleccionado);
+      void syncAsistentes();
     }, 5000);
-    return () => clearInterval(interval);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [cargarAsistentes, turnoSeleccionado]);
 
   useEffect(() => {
@@ -278,7 +326,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     return () => {
       active = false;
     };
-  }, [activeSection]);
+  }, [effectiveActiveSection]);
 
   // Atajo de teclado global (F2 o Alt+N) para abrir Ingreso Rápido
   useEffect(() => {
@@ -438,42 +486,27 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const cuposDisponibles = Math.max(0, cuposMax - cuposUsados);
   const lleno = cuposUsados >= cuposMax;
   const occupancyPct = Math.min(100, cuposMax > 0 ? Math.round((cuposUsados / cuposMax) * 100) : 0);
-  const showManagementControls = activeSection === 'asistencia' && canManageAttendance;
+  const showManagementControls = effectiveActiveSection === 'asistencia' && canManageAttendance;
 
-  const sectionTitle =
-    activeSection === 'resumen'
-      ? 'Resumen General (KPIs)'
-      : activeSection === 'monitoreo'
-      ? 'Monitoreo Diario'
-      : activeSection === 'turnos_laborales'
-      ? 'Turnos Laborales'
-      : activeSection === 'bitacora'
-      ? 'Bitácora e Incidentes'
-      : activeSection === 'calendario'
-      ? 'Calendario y Salas'
-      : activeSection === 'reservas'
-      ? 'Reservas (Vóleibol / Salas)'
-      : activeSection === 'reportes'
-      ? 'Reportes y Trazabilidad'
-      : activeSection === 'usuarios'
-      ? 'Usuarios y Perfiles'
-      : activeSection === 'parametros'
-      ? 'Parámetros'
-      : activeSection === 'asistencia'
-      ? 'Control de Asistencia'
-      : 'Cupos en Curso';
+  const canViewSection = useCallback(
+    (section: NavSection) => Boolean(permisos[section]?.puede_ver),
+    [permisos]
+  );
+
+  const sectionTitle = SECTION_TITLES[effectiveActiveSection] ?? 'Cupos en Curso';
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
       <Sidebar
         user={user}
-        activeSection={activeSection}
+        activeSection={effectiveActiveSection}
         onSelectSection={setActiveSection}
         onLogout={onLogout}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         desktopHidden={sidebarHidden}
         onToggleDesktop={() => setSidebarHidden((v) => !v)}
+        permisos={permisos}
       />
 
       {/* Content wrapper shifted right on desktop */}
@@ -573,27 +606,61 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             </div>
           )}
 
-          {activeSection === 'resumen' ? (
+          {effectiveActiveSection === 'dashboard_general' && canViewSection('dashboard_general') ? (
+            <DashboardGeneralPanel
+              user={user}
+              onNavigate={(sec) => setActiveSection(sec)}
+              currentOccupancy={{
+                presentes: cuposUsados,
+                maximo: cuposMax,
+                turnoInicio: turno.horaInicio,
+                turnoFin: turno.horaFin,
+              }}
+              permisos={permisos}
+            />
+          ) : effectiveActiveSection === 'kpis' && canViewSection('kpis') ? (
             <DashboardStatsPanel
               currentOccupancy={{ presentes: cuposUsados, maximo: cuposMax }}
               onNavigate={(sec) => setActiveSection(sec)}
             />
-          ) : activeSection === 'monitoreo' ? (
+          ) : effectiveActiveSection === 'monitoreo' && canViewSection('monitoreo') ? (
             <MonitoreoPanel />
-          ) : activeSection === 'turnos_laborales' && canManageAttendance ? (
+          ) : effectiveActiveSection === 'turnos_laborales' &&
+            canManageAttendance &&
+            canViewSection('turnos_laborales') ? (
             <TurnosLaboralesPanel user={user} />
-          ) : activeSection === 'bitacora' && canManageAttendance ? (
+          ) : effectiveActiveSection === 'bitacora' &&
+            canManageAttendance &&
+            canViewSection('bitacora') ? (
             <BitacoraPanel user={user} />
-          ) : activeSection === 'calendario' ? (
-            <CalendarioPanel canManage={canManageAttendance} />
-          ) : activeSection === 'reservas' ? (
+          ) : effectiveActiveSection === 'calendario' && canViewSection('calendario') ? (
+            <CalendarioPanel
+              canManage={canManageAttendance || Boolean(permisos.calendario?.puede_editar)}
+            />
+          ) : effectiveActiveSection === 'reservas' && canViewSection('reservas') ? (
             <ReservasPanel user={user} />
-          ) : activeSection === 'reportes' && canManageAttendance ? (
+          ) : effectiveActiveSection === 'reportes' &&
+            canManageAttendance &&
+            canViewSection('reportes') ? (
             <ReportesPanel />
-          ) : activeSection === 'usuarios' && canManageUsers ? (
+          ) : effectiveActiveSection === 'usuarios' && canManageUsers && canViewSection('usuarios') ? (
             <UsuariosPanel />
-          ) : activeSection === 'parametros' && canManageUsers ? (
+          ) : effectiveActiveSection === 'roles_permisos' &&
+            canManageUsers &&
+            canViewSection('roles_permisos') ? (
+            <RolesPermisosPanel
+              onPermisosUpdated={(matriz: MatrizPermisos) => {
+                setPermisos(matriz[user.rol]);
+              }}
+            />
+          ) : effectiveActiveSection === 'parametros' &&
+            canManageUsers &&
+            canViewSection('parametros') ? (
             <ParametrosPanel />
+          ) : effectiveActiveSection === 'correo' && canViewSection('correo') ? (
+            <CorreoPanel
+              canEdit={canManageUsers && Boolean(permisos.correo?.puede_editar ?? true)}
+            />
           ) : (
             <>
               {/* Alertas */}
@@ -708,7 +775,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                     <select
                       aria-label="Seleccionar turno"
                       value={turnoSeleccionado}
-                      onChange={(e) => setTurnoSeleccionado(e.target.value)}
+                      onChange={(e) => {
+                        setLoadingData(true);
+                        setTurnoSeleccionado(e.target.value);
+                      }}
                       className="px-2.5 py-1.5 rounded-lg text-xs font-medium tabular-nums bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
                     >
                       <option value="07:00">07:00 - 08:00</option>
