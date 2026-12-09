@@ -15,7 +15,7 @@ interface BloqueCalendario {
   id: number;
   espacioId: number;
   espacioNombre?: string;
-  diaSemana: number; // 1 = Lunes .. 6 = Sábado
+  diaSemana: number; // 1 = Lunes .. 7 = Domingo
   horaInicio: string;
   horaFin: string;
   profesor: string;
@@ -34,12 +34,206 @@ const DIAS_SEMANA = [
   { num: 4, label: 'Jueves', short: 'Jue' },
   { num: 5, label: 'Viernes', short: 'Vie' },
   { num: 6, label: 'Sábado', short: 'Sáb' },
+  { num: 7, label: 'Domingo', short: 'Dom' },
 ];
+
+const MESES_LARGO = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+const MESES_CORTO = [
+  'ENE',
+  'FEB',
+  'MAR',
+  'ABR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DIC',
+];
+
+const START_HOUR = 7;
+const END_HOUR = 22;
+const HOUR_HEIGHT = 64; // px per hour
+const TOTAL_HOURS = END_HOUR - START_HOUR;
+const GRID_HEIGHT = TOTAL_HOURS * HOUR_HEIGHT;
+
+const HOURS = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => START_HOUR + i);
+
+interface SpacePalette {
+  card: string;
+  dot: string;
+  title: string;
+  sub: string;
+  deleteBtn: string;
+}
+
+const PALETTES: SpacePalette[] = [
+  {
+    card: 'bg-sky-50/95 dark:bg-sky-950/55 border-sky-200/90 dark:border-sky-800/70 hover:border-sky-300 dark:hover:border-sky-700',
+    dot: 'bg-sky-500',
+    title: 'text-sky-950 dark:text-sky-100',
+    sub: 'text-sky-700/85 dark:text-sky-300/85',
+    deleteBtn: 'text-sky-600/70 hover:text-rose-600 dark:text-sky-300/70 dark:hover:text-rose-400',
+  },
+  {
+    card: 'bg-emerald-50/95 dark:bg-emerald-950/55 border-emerald-200/90 dark:border-emerald-800/70 hover:border-emerald-300 dark:hover:border-emerald-700',
+    dot: 'bg-emerald-500',
+    title: 'text-emerald-950 dark:text-emerald-100',
+    sub: 'text-emerald-700/85 dark:text-emerald-300/85',
+    deleteBtn: 'text-emerald-600/70 hover:text-rose-600 dark:text-emerald-300/70 dark:hover:text-rose-400',
+  },
+  {
+    card: 'bg-rose-50/95 dark:bg-rose-950/55 border-rose-200/90 dark:border-rose-800/70 hover:border-rose-300 dark:hover:border-rose-700',
+    dot: 'bg-rose-500',
+    title: 'text-rose-950 dark:text-rose-100',
+    sub: 'text-rose-700/85 dark:text-rose-300/85',
+    deleteBtn: 'text-rose-600/70 hover:text-rose-700 dark:text-rose-300/70 dark:hover:text-rose-200',
+  },
+  {
+    card: 'bg-amber-50/95 dark:bg-amber-950/55 border-amber-200/90 dark:border-amber-800/70 hover:border-amber-300 dark:hover:border-amber-700',
+    dot: 'bg-amber-500',
+    title: 'text-amber-950 dark:text-amber-100',
+    sub: 'text-amber-800/85 dark:text-amber-300/85',
+    deleteBtn: 'text-amber-700/70 hover:text-rose-600 dark:text-amber-300/70 dark:hover:text-rose-400',
+  },
+  {
+    card: 'bg-violet-50/95 dark:bg-violet-950/55 border-violet-200/90 dark:border-violet-800/70 hover:border-violet-300 dark:hover:border-violet-700',
+    dot: 'bg-violet-500',
+    title: 'text-violet-950 dark:text-violet-100',
+    sub: 'text-violet-700/85 dark:text-violet-300/85',
+    deleteBtn: 'text-violet-600/70 hover:text-rose-600 dark:text-violet-300/70 dark:hover:text-rose-400',
+  },
+  {
+    card: 'bg-indigo-50/95 dark:bg-indigo-950/55 border-indigo-200/90 dark:border-indigo-800/70 hover:border-indigo-300 dark:hover:border-indigo-700',
+    dot: 'bg-indigo-500',
+    title: 'text-indigo-950 dark:text-indigo-100',
+    sub: 'text-indigo-700/85 dark:text-indigo-300/85',
+    deleteBtn: 'text-indigo-600/70 hover:text-rose-600 dark:text-indigo-300/70 dark:hover:text-rose-400',
+  },
+];
+
+function parseTimeToMinutes(timeStr: string): number {
+  const [hStr, mStr] = (timeStr || '08:00').split(':');
+  const h = Number.parseInt(hStr || '8', 10);
+  const m = Number.parseInt(mStr || '0', 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return START_HOUR * 60;
+  return h * 60 + m;
+}
+
+function formatHourLabel(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+function getMondayOfWeek(baseDate: Date, weekOffset: number): Date {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  const jsDay = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  const diffToMonday = jsDay === 0 ? -6 : 1 - jsDay;
+  d.setDate(d.getDate() + diffToMonday + weekOffset * 7);
+  return d;
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+interface PositionedBloque {
+  bloque: BloqueCalendario;
+  top: number;
+  height: number;
+  col: number;
+  totalCols: number;
+}
+
+function layoutDayBloques(dayBloques: BloqueCalendario[]): PositionedBloque[] {
+  const minMinutes = START_HOUR * 60;
+  const maxMinutes = END_HOUR * 60;
+
+  const items = dayBloques
+    .map((bloque) => {
+      const rawStart = parseTimeToMinutes(bloque.horaInicio);
+      const rawEnd = parseTimeToMinutes(bloque.horaFin);
+      const start = Math.max(minMinutes, Math.min(maxMinutes - 15, rawStart));
+      const end = Math.max(start + 30, Math.min(maxMinutes, rawEnd > rawStart ? rawEnd : rawStart + 60));
+      return { bloque, start, end };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // Group overlapping clusters
+  const result: PositionedBloque[] = [];
+  let cluster: typeof items = [];
+  let clusterEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const colEnds: number[] = [];
+    const assigned = cluster.map((item) => {
+      let col = colEnds.findIndex((endTime) => endTime <= item.start);
+      if (col === -1) {
+        col = colEnds.length;
+        colEnds.push(item.end);
+      } else {
+        colEnds[col] = item.end;
+      }
+      return { ...item, col };
+    });
+    const totalCols = Math.max(1, colEnds.length);
+    for (const item of assigned) {
+      const top = ((item.start - minMinutes) / 60) * HOUR_HEIGHT;
+      const height = Math.max(36, ((item.end - item.start) / 60) * HOUR_HEIGHT - 2);
+      result.push({
+        bloque: item.bloque,
+        top,
+        height,
+        col: item.col,
+        totalCols,
+      });
+    }
+    cluster = [];
+    clusterEnd = -1;
+  };
+
+  for (const item of items) {
+    if (cluster.length === 0 || item.start < clusterEnd) {
+      cluster.push(item);
+      clusterEnd = Math.max(clusterEnd, item.end);
+    } else {
+      flushCluster();
+      cluster.push(item);
+      clusterEnd = item.end;
+    }
+  }
+  flushCluster();
+
+  return result;
+}
 
 export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [espacios, setEspacios] = useState<Espacio[]>([]);
   const [bloques, setBloques] = useState<BloqueCalendario[]>([]);
   const [selectedEspacioId, setSelectedEspacioId] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [now, setNow] = useState<Date>(() => new Date());
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
@@ -62,6 +256,12 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [blkCapacidad, setBlkCapacidad] = useState('20');
   const [savingBloque, setSavingBloque] = useState(false);
 
+  // Update live clock every 30s
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const cargarDatos = useCallback(async () => {
     try {
       const [resEsp, resCal] = await Promise.all([
@@ -78,7 +278,9 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       }
       if (resCal.ok) {
         const dCal = await resCal.json();
-        const list: BloqueCalendario[] = Array.isArray(dCal) ? dCal : dCal.bloques ?? dCal.calendario ?? dCal.items ?? [];
+        const list: BloqueCalendario[] = Array.isArray(dCal)
+          ? dCal
+          : dCal.bloques ?? dCal.calendario ?? dCal.items ?? [];
         setBloques(list);
       }
     } catch {
@@ -98,13 +300,90 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     return map;
   }, [espacios]);
 
+  const espacioPaletteMap = useMemo(() => {
+    const map = new Map<number, SpacePalette>();
+    espacios.forEach((e, idx) => {
+      map.set(e.id, PALETTES[idx % PALETTES.length]);
+    });
+    return map;
+  }, [espacios]);
+
+  const getPalette = useCallback(
+    (espacioId: number): SpacePalette => {
+      return espacioPaletteMap.get(espacioId) ?? PALETTES[Math.abs(espacioId) % PALETTES.length];
+    },
+    [espacioPaletteMap]
+  );
+
   const filteredBloques = useMemo(() => {
-    const base =
-      selectedEspacioId === 'all'
-        ? bloques
-        : bloques.filter((b) => String(b.espacioId) === selectedEspacioId);
-    return [...base].sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
-  }, [bloques, selectedEspacioId]);
+    const q = searchQuery.trim().toLowerCase();
+    return bloques
+      .filter((b) => {
+        if (selectedEspacioId !== 'all' && String(b.espacioId) !== selectedEspacioId) {
+          return false;
+        }
+        if (!q) return true;
+        const espName = (b.espacioNombre || espacioMap.get(b.espacioId)?.nombre || '').toLowerCase();
+        const prof = (b.profesor || '').toLowerCase();
+        const act = (b.actividad || '').toLowerCase();
+        return prof.includes(q) || espName.includes(q) || act.includes(q);
+      })
+      .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+  }, [bloques, selectedEspacioId, searchQuery, espacioMap]);
+
+  // Week dates calculation
+  const weekDays = useMemo(() => {
+    const monday = getMondayOfWeek(now, weekOffset);
+    return DIAS_SEMANA.map((dia, idx) => {
+      const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+      return {
+        ...dia,
+        date,
+        dayNum: date.getDate(),
+        isToday: isSameDay(date, now),
+      };
+    });
+  }, [now, weekOffset]);
+
+  const weekMeta = useMemo(() => {
+    const first = weekDays[0].date;
+    const last = weekDays[6].date;
+    const refDate = weekOffset === 0 ? now : first;
+    const monthTitle = `${MESES_LARGO[refDate.getMonth()]} ${refDate.getFullYear()}`;
+    const badgeMonth = MESES_CORTO[refDate.getMonth()];
+    const badgeDay = String(refDate.getDate()).padStart(2, '0');
+
+    const firstMonthShort = MESES_CORTO[first.getMonth()].toLowerCase();
+    const lastMonthShort = MESES_CORTO[last.getMonth()].toLowerCase();
+    const rangeLabel =
+      first.getMonth() === last.getMonth()
+        ? `${first.getDate()} – ${last.getDate()} ${lastMonthShort}, ${last.getFullYear()}`
+        : `${first.getDate()} ${firstMonthShort} – ${last.getDate()} ${lastMonthShort}, ${last.getFullYear()}`;
+
+    return { monthTitle, badgeMonth, badgeDay, rangeLabel };
+  }, [weekDays, weekOffset, now]);
+
+  // Live current-time indicator position
+  const currentTimeIndicator = useMemo(() => {
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const minMinutes = START_HOUR * 60;
+    const maxMinutes = END_HOUR * 60;
+    if (minutes < minMinutes || minutes > maxMinutes) return null;
+    const top = ((minutes - minMinutes) / 60) * HOUR_HEIGHT;
+    const label = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    return { top, label };
+  }, [now]);
+
+  const handleSlotClick = (diaNum: number, hour: number) => {
+    if (!canManage) return;
+    setBlkDia(String(diaNum));
+    setBlkInicio(formatHourLabel(hour));
+    setBlkFin(formatHourLabel(Math.min(END_HOUR, hour + 1)));
+    if (selectedEspacioId !== 'all') {
+      setBlkEspacioId(selectedEspacioId);
+    }
+    setBloqueModalOpen(true);
+  };
 
   const handleCrearEspacio = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,7 +446,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       setBloqueModalOpen(false);
       setBlkProfesor('');
       setBlkActividad('');
-      setFeedback({ type: 'success', message: 'Bloque de profesor agregado al calendario' });
+      setFeedback({ type: 'success', message: 'Horario agregado al calendario' });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al guardar bloque' });
@@ -186,7 +465,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         setFeedback({ type: 'error', message: data.error || 'No se pudo eliminar el bloque' });
         return;
       }
-      setFeedback({ type: 'success', message: 'Bloque eliminado del calendario' });
+      setFeedback({ type: 'success', message: 'Horario eliminado del calendario' });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al eliminar bloque' });
@@ -194,7 +473,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {feedback && (
         <div
           role="alert"
@@ -215,141 +494,337 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         </div>
       )}
 
-      {/* Filter & Actions Bar */}
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
-            Espacio:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedEspacioId('all')}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-              selectedEspacioId === 'all'
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-            }`}
-          >
-            Todos ({espacios.length})
-          </button>
-          {espacios.map((esp) => {
-            const active = selectedEspacioId === String(esp.id);
-            return (
+      {/* Main Untitled UI Calendar Shell */}
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-xs overflow-hidden">
+        {/* 1. Top Bar: Segmented Space Filter Tabs + Compact Search */}
+        <div className="px-4 sm:px-5 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0 no-scrollbar">
+            <div className="inline-flex items-center p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 gap-0.5">
               <button
-                key={esp.id}
                 type="button"
-                onClick={() => setSelectedEspacioId(String(esp.id))}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                  active
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                onClick={() => setSelectedEspacioId('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                  selectedEspacioId === 'all'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-xs'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
-                {esp.nombre}{' '}
-                <span className="opacity-70 font-mono tabular-nums">({esp.capacidadMaxima})</span>
+                Todos
               </button>
-            );
-          })}
+              {espacios.map((esp) => {
+                const active = selectedEspacioId === String(esp.id);
+                const palette = getPalette(esp.id);
+                return (
+                  <button
+                    key={esp.id}
+                    type="button"
+                    onClick={() => setSelectedEspacioId(String(esp.id))}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                    <span>{esp.nombre}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="relative w-full lg:w-64 shrink-0">
+            <svg
+              className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"
+              />
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar profesor o espacio..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 dark:focus:ring-zinc-100/10 focus:border-zinc-400 dark:focus:border-zinc-600 transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 text-xs cursor-pointer"
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
 
-        {canManage && (
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setEspacioModalOpen(true)}
-              className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
-            >
-              + Nuevo Espacio
-            </button>
-            <button
-              type="button"
-              onClick={() => setBloqueModalOpen(true)}
-              className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
-            >
-              + Bloque Profesor
-            </button>
+        {/* 2. Calendar Toolbar */}
+        <div className="px-4 sm:px-5 py-4 border-b border-zinc-200/80 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Left: Date Badge + Month/Year + Week Range */}
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 overflow-hidden flex flex-col shrink-0 shadow-2xs">
+              <div className="bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200/80 dark:border-zinc-800 py-0.5 text-center text-[10px] font-semibold tracking-wider text-zinc-500 dark:text-zinc-400">
+                {weekMeta.badgeMonth}
+              </div>
+              <div className="flex-1 flex items-center justify-center text-base font-bold tabular-nums text-zinc-900 dark:text-zinc-50 leading-none">
+                {weekMeta.badgeDay}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                  {weekMeta.monthTitle}
+                </h2>
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium tabular-nums bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                  {filteredBloques.length} {filteredBloques.length === 1 ? 'bloque' : 'bloques'}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+                {weekMeta.rangeLabel}
+              </p>
+            </div>
+          </div>
+
+          {/* Right: < Hoy > + Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setWeekOffset((w) => w - 1)}
+                aria-label="Semana anterior"
+                className="px-2.5 py-1.5 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className="px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 border-x border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset((w) => w + 1)}
+                aria-label="Semana siguiente"
+                className="px-2.5 py-1.5 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+
+            {canManage && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setEspacioModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition shadow-2xs cursor-pointer"
+                >
+                  + Nuevo espacio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBloqueModalOpen(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium transition shadow-2xs cursor-pointer"
+                >
+                  + Agregar horario
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* 3. 7-Column Weekly Time-Grid */}
+        {loading ? (
+          <div className="p-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            Cargando calendario semanal...
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[820px]">
+              {/* Day Header Row */}
+              <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 sticky top-0 z-20">
+                <div className="py-3 px-2 border-r border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    Hora
+                  </span>
+                </div>
+                {weekDays.map((dia) => (
+                  <div
+                    key={dia.num}
+                    className="py-2.5 px-2 border-r last:border-r-0 border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center gap-1.5"
+                  >
+                    <span
+                      className={`text-xs font-medium ${
+                        dia.isToday
+                          ? 'text-zinc-900 dark:text-zinc-50 font-semibold'
+                          : 'text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {dia.short}
+                    </span>
+                    <span
+                      className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-semibold tabular-nums ${
+                        dia.isToday
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'text-zinc-700 dark:text-zinc-300'
+                      }`}
+                    >
+                      {dia.dayNum}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Time Grid Body */}
+              <div className="relative grid grid-cols-[64px_repeat(7,minmax(0,1fr))]" style={{ height: GRID_HEIGHT }}>
+                {/* Left Time Axis */}
+                <div className="relative border-r border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 select-none">
+                  {HOURS.slice(0, -1).map((hour, idx) => (
+                    <div
+                      key={hour}
+                      className="absolute left-0 right-0 pr-2.5 text-right"
+                      style={{ top: idx * HOUR_HEIGHT - 7 }}
+                    >
+                      {idx > 0 && (
+                        <span className="text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500">
+                          {formatHourLabel(hour)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  {/* First hour label slightly inset so it doesn't clip */}
+                  <div className="absolute left-0 right-0 pr-2.5 text-right top-1">
+                    <span className="text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500">
+                      {formatHourLabel(START_HOUR)}
+                    </span>
+                  </div>
+
+                  {/* Live Current Time Label on Axis */}
+                  {currentTimeIndicator && (
+                    <div
+                      className="absolute right-1.5 z-30 -translate-y-1/2 pointer-events-none"
+                      style={{ top: currentTimeIndicator.top }}
+                    >
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums bg-rose-500 text-white shadow-xs">
+                        {currentTimeIndicator.label}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 7 Day Columns */}
+                {weekDays.map((dia) => {
+                  const dayBloques = filteredBloques.filter((b) => Number(b.diaSemana) === dia.num);
+                  const positioned = layoutDayBloques(dayBloques);
+
+                  return (
+                    <div
+                      key={dia.num}
+                      className={`relative border-r last:border-r-0 border-zinc-200/80 dark:border-zinc-800 ${
+                        dia.isToday ? 'bg-zinc-50/40 dark:bg-zinc-800/15' : ''
+                      }`}
+                    >
+                      {/* Hour Slots Background */}
+                      {HOURS.slice(0, -1).map((hour, idx) => (
+                        <div
+                          key={hour}
+                          onClick={() => handleSlotClick(dia.num, hour)}
+                          className={`border-b border-zinc-200/70 dark:border-zinc-800/80 ${
+                            canManage ? 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 cursor-pointer' : ''
+                          } transition-colors`}
+                          style={{ height: HOUR_HEIGHT }}
+                          title={canManage ? `Agregar horario ${dia.label} ${formatHourLabel(hour)}` : undefined}
+                        />
+                      ))}
+
+                      {/* Event Blocks */}
+                      {positioned.map(({ bloque, top, height, col, totalCols }) => {
+                        const esp = espacioMap.get(bloque.espacioId);
+                        const espName = bloque.espacioNombre || esp?.nombre || `Espacio #${bloque.espacioId}`;
+                        const palette = getPalette(bloque.espacioId);
+                        const widthPct = 100 / totalCols;
+                        const leftPct = col * widthPct;
+                        const isCompact = height < 54;
+
+                        return (
+                          <div
+                            key={bloque.id}
+                            onClick={(e) => e.stopPropagation()}
+                            style={{
+                              top: `${top + 1}px`,
+                              height: `${height}px`,
+                              left: `calc(${leftPct}% + 3px)`,
+                              width: `calc(${widthPct}% - 6px)`,
+                            }}
+                            className={`absolute z-10 rounded-lg border p-1.5 sm:p-2 overflow-hidden transition group shadow-2xs ${palette.card}`}
+                          >
+                            <div className="flex items-start justify-between gap-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                                <span className={`text-[11px] sm:text-xs font-semibold truncate leading-tight ${palette.title}`}>
+                                  {bloque.profesor}
+                                </span>
+                              </div>
+                              {canManage && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleEliminarBloque(bloque.id)}
+                                  title="Eliminar horario"
+                                  aria-label={`Eliminar horario de ${bloque.profesor}`}
+                                  className={`opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 p-0.5 rounded cursor-pointer ${palette.deleteBtn}`}
+                                >
+                                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                  </svg>
+                                </button>
+                              )}
+                            </div>
+
+                            <div className={`text-[10px] tabular-nums truncate mt-0.5 leading-tight ${palette.sub}`}>
+                              {bloque.horaInicio} - {bloque.horaFin} · {bloque.capacidad} cupos
+                            </div>
+
+                            {!isCompact && (
+                              <div className={`text-[10px] truncate mt-1 leading-tight opacity-85 ${palette.sub}`}>
+                                {bloque.actividad ? `${bloque.actividad} · ${espName}` : espName}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+
+                {/* Live Current-Time Dotted Line across the 7 columns */}
+                {currentTimeIndicator && (
+                  <div
+                    className="absolute left-[64px] right-0 z-20 pointer-events-none flex items-center"
+                    style={{ top: currentTimeIndicator.top }}
+                  >
+                    <div className="w-2 h-2 rounded-full bg-rose-500 -ml-1 shrink-0 ring-2 ring-white dark:ring-zinc-900" />
+                    <div className="w-full border-t border-dashed border-rose-500/90" />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
-
-      {/* Weekly Calendar Grid (Lun–Sáb) */}
-      {loading ? (
-        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-          Cargando calendario semanal...
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3">
-          {DIAS_SEMANA.map((dia) => {
-            const dayBloques = filteredBloques.filter((b) => Number(b.diaSemana) === dia.num);
-            return (
-              <div
-                key={dia.num}
-                className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xs flex flex-col overflow-hidden"
-              >
-                <div className="px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    {dia.label}
-                  </span>
-                  <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                    {dayBloques.length}
-                  </span>
-                </div>
-
-                <div className="p-2.5 space-y-2 flex-1 min-h-[160px]">
-                  {dayBloques.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-[11px] text-zinc-400 dark:text-zinc-500 py-6">
-                      Sin bloques
-                    </div>
-                  ) : (
-                    dayBloques.map((blk) => {
-                      const esp = espacioMap.get(blk.espacioId);
-                      const espName = blk.espacioNombre || esp?.nombre || `Espacio #${blk.espacioId}`;
-                      return (
-                        <div
-                          key={blk.id}
-                          className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-2.5 space-y-1.5 group"
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                              {blk.horaInicio}–{blk.horaFin}
-                            </span>
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium tabular-nums bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/60">
-                              Cap. {blk.capacidad}
-                            </span>
-                          </div>
-                          <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                            {blk.profesor}
-                          </div>
-                          {blk.actividad && (
-                            <div className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
-                              {blk.actividad}
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between gap-1 pt-1 border-t border-zinc-200/70 dark:border-zinc-800/80">
-                            <span className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-                              {espName}
-                            </span>
-                            {canManage && (
-                              <button
-                                type="button"
-                                onClick={() => handleEliminarBloque(blk.id)}
-                                title="Eliminar bloque"
-                                className="text-[10px] text-zinc-400 hover:text-red-600 dark:hover:text-red-400 font-medium cursor-pointer"
-                              >
-                                Eliminar
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {/* Modal: Nuevo Espacio */}
       {espacioModalOpen && canManage && (
@@ -376,7 +851,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   value={espNombre}
                   onChange={(e) => setEspNombre(e.target.value)}
                   placeholder="Ej. Sala de Máquinas 2, Cancha de Vóleibol"
-                  className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/15 focus:border-zinc-400"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -432,7 +907,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                 <button
                   type="submit"
                   disabled={savingEspacio}
-                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium disabled:opacity-50 cursor-pointer"
                 >
                   {savingEspacio ? 'Guardando...' : 'Crear Espacio'}
                 </button>
@@ -454,7 +929,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         >
           <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-md p-5 sm:p-6">
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Agregar Bloque de Profesor
+              Agregar Horario
             </h3>
             <form onSubmit={handleCrearBloque} className="mt-4 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
@@ -568,9 +1043,9 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                 <button
                   type="submit"
                   disabled={savingBloque}
-                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium disabled:opacity-50 cursor-pointer"
                 >
-                  {savingBloque ? 'Guardando...' : 'Guardar Bloque'}
+                  {savingBloque ? 'Guardando...' : 'Guardar Horario'}
                 </button>
               </div>
             </form>
