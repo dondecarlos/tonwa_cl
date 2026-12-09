@@ -5,6 +5,7 @@ import type { UserRole } from './auth';
 
 export const MODULOS_SISTEMA = [
   'dashboard_general',
+  'actividad_hoy',
   'asistencia',
   'cupos',
   'turnos_laborales',
@@ -53,6 +54,7 @@ const DEFAULT_ROLES_PERMISOS: Omit<RolPermisoRecord, 'id' | 'updated_at'>[] = [
   })),
   // digitador
   { rol: 'digitador', modulo: 'dashboard_general', puede_ver: 1, puede_editar: 0 },
+  { rol: 'digitador', modulo: 'actividad_hoy', puede_ver: 1, puede_editar: 0 },
   { rol: 'digitador', modulo: 'asistencia', puede_ver: 1, puede_editar: 1 },
   { rol: 'digitador', modulo: 'cupos', puede_ver: 1, puede_editar: 0 },
   { rol: 'digitador', modulo: 'turnos_laborales', puede_ver: 1, puede_editar: 1 },
@@ -68,6 +70,7 @@ const DEFAULT_ROLES_PERMISOS: Omit<RolPermisoRecord, 'id' | 'updated_at'>[] = [
   { rol: 'digitador', modulo: 'correo', puede_ver: 1, puede_editar: 0 },
   // usuario
   { rol: 'usuario', modulo: 'dashboard_general', puede_ver: 1, puede_editar: 0 },
+  { rol: 'usuario', modulo: 'actividad_hoy', puede_ver: 1, puede_editar: 0 },
   { rol: 'usuario', modulo: 'asistencia', puede_ver: 0, puede_editar: 0 },
   { rol: 'usuario', modulo: 'cupos', puede_ver: 1, puede_editar: 0 },
   { rol: 'usuario', modulo: 'turnos_laborales', puede_ver: 0, puede_editar: 0 },
