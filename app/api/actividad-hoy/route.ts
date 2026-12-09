@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, asc, eq, lte, ne } from 'drizzle-orm';
+import { and, asc, eq, like, lte, ne } from 'drizzle-orm';
 import { requireSession, withApi } from '@/lib/api-errors';
 import { apiRateLimiter } from '@/middleware/rate-limit';
 import { horaAMinutos, obtenerFechaHoraChile } from '@/lib/chile-time';
 import { getDbAsync } from '@/lib/db';
 import { obtenerConfigHorarios } from '@/lib/parametros';
 import {
+  alumnos,
   asistencias,
   espacios,
   parametros,
@@ -259,7 +260,14 @@ export const GET = withApi(async (req: NextRequest) => {
       a.espacio_nombre.localeCompare(b.espacio_nombre)
   );
 
-  // 5. Resumen y respuesta
+  // 5. Nuevos alumnos registrados hoy + Resumen General
+  const nuevosAlumnosRows = await db
+    .select({ id: alumnos.id })
+    .from(alumnos)
+    .where(like(alumnos.createdAt, `${fechaHoy}%`))
+    .catch(() => []);
+  const nuevosRegistrosHoy = nuevosAlumnosRows.length;
+
   const bloquesConPublico = bloquesMaquinas.filter(
     (b) => b.participantes > 0
   ).length;
@@ -269,6 +277,26 @@ export const GET = withApi(async (req: NextRequest) => {
     0
   );
 
+  const esCancha = (a: ActividadEspacioCard) =>
+    a.espacio_tipo.toLowerCase().includes('cancha') ||
+    a.espacio_nombre.toLowerCase().includes('cancha') ||
+    a.espacio_nombre.toLowerCase().includes('vól') ||
+    a.espacio_nombre.toLowerCase().includes('vol');
+
+  const actividadesCanchas = actividadEspacios.filter(esCancha);
+  const actividadesOtrasSalas = actividadEspacios.filter((a) => !esCancha(a));
+
+  const totalCanchasHoy = actividadesCanchas.reduce(
+    (sum, a) => sum + (a.participantes > 0 ? a.participantes : a.capacidad),
+    0
+  );
+  const totalOtrasSalasHoy = actividadesOtrasSalas.reduce(
+    (sum, a) => sum + (a.participantes > 0 ? a.participantes : a.capacidad),
+    0
+  );
+  const totalGeneralHoy =
+    totalParticipantesMaquinas + totalCanchasHoy + totalOtrasSalasHoy;
+
   return NextResponse.json(
     {
       success: true,
@@ -276,6 +304,13 @@ export const GET = withApi(async (req: NextRequest) => {
       hora_chile: horaActual,
       hora_apertura: horaApertura,
       resumen: {
+        total_general_hoy: totalGeneralHoy,
+        total_maquinas_hoy: totalParticipantesMaquinas,
+        total_canchas_hoy: totalCanchasHoy,
+        canchas_bloques_hoy: actividadesCanchas.length,
+        total_otras_salas_hoy: totalOtrasSalasHoy,
+        otras_salas_bloques_hoy: actividadesOtrasSalas.length,
+        nuevos_registros_hoy: nuevosRegistrosHoy,
         total_bloques_maquinas: bloquesMaquinas.length,
         bloques_con_publico: bloquesConPublico,
         bloques_sin_publico: bloquesSinPublico,
