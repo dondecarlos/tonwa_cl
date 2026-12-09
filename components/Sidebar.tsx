@@ -1,0 +1,227 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import ThemeToggle from './ThemeToggle';
+import type { AuthUser, UserRole } from '@/lib/auth';
+
+export type NavSection = 'cupos' | 'asistencia' | 'usuarios' | 'parametros';
+
+interface SidebarProps {
+  user: AuthUser;
+  activeSection: NavSection;
+  onSelectSection: (section: NavSection) => void;
+  onLogout: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+const ROLE_META: Record<UserRole, { label: string; badgeClass: string }> = {
+  administrador: {
+    label: 'Administrador',
+    badgeClass: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/70',
+  },
+  digitador: {
+    label: 'Digitador',
+    badgeClass: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+  },
+  usuario: {
+    label: 'Usuario',
+    badgeClass: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700',
+  },
+};
+
+function NavIcon({ id }: { id: NavSection }): ReactNode {
+  switch (id) {
+    case 'cupos':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 3v18h18" />
+          <path d="M18 17V9" />
+          <path d="M13 17V5" />
+          <path d="M8 17v-3" />
+        </svg>
+      );
+    case 'asistencia':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="M9 14l2 2 4-4" />
+        </svg>
+      );
+    case 'usuarios':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case 'parametros':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+  }
+}
+
+export default function Sidebar({
+  user,
+  activeSection,
+  onSelectSection,
+  onLogout,
+  mobileOpen,
+  onCloseMobile,
+}: SidebarProps) {
+  const roleMeta = ROLE_META[user.rol] ?? ROLE_META.usuario;
+
+  const navItems: { id: NavSection; label: string; roles: UserRole[] }[] = [
+    {
+      id: 'cupos',
+      label: 'Cupos en curso',
+      roles: ['usuario', 'digitador', 'administrador'],
+    },
+    {
+      id: 'asistencia',
+      label: 'Control de Asistencia',
+      roles: ['digitador', 'administrador'],
+    },
+    {
+      id: 'usuarios',
+      label: 'Usuarios y Perfiles',
+      roles: ['administrador'],
+    },
+    {
+      id: 'parametros',
+      label: 'Parámetros',
+      roles: ['administrador'],
+    },
+  ];
+
+  const visibleItems = navItems.filter((item) => item.roles.includes(user.rol));
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800">
+      {/* Brand */}
+      <div className="px-4 h-16 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/10 border border-emerald-600/20 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6.5 6.5h11" />
+              <path d="M6.5 17.5h11" />
+              <path d="M7 5v14" />
+              <path d="M17 5v14" />
+              <path d="M3 10v4" />
+              <path d="M21 10v4" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate">
+              Tonwa Gym
+            </div>
+            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+              Sala de Máquinas
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          aria-label="Cerrar menú"
+          className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      {/* User Info */}
+      <div className="px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+          {user.nombre || user.usuario}
+        </div>
+        <div className="text-xs text-zinc-500 dark:text-zinc-400 font-mono truncate mt-0.5">
+          @{user.usuario}
+        </div>
+        <span
+          className={`mt-2 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${roleMeta.badgeClass}`}
+        >
+          {roleMeta.label}
+        </span>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto" aria-label="Navegación principal">
+        <div className="px-2 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          Operación
+        </div>
+        {visibleItems.map((item) => {
+          const active = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onSelectSection(item.id);
+                onCloseMobile();
+              }}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer ${
+                active
+                  ? 'bg-emerald-600/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+              }`}
+            >
+              <NavIcon id={item.id} />
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Footer Actions */}
+      <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+        <ThemeToggle />
+        <button
+          type="button"
+          onClick={onLogout}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-zinc-700 dark:text-zinc-300 font-medium transition text-xs cursor-pointer"
+        >
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Salir</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Fixed Sidebar */}
+      <aside className="hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:z-30">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[2px]"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <div className="relative w-64 max-w-[85vw] h-full z-10 shadow-xl">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

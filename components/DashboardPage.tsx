@@ -1,232 +1,840 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import Sidebar, { type NavSection } from './Sidebar';
+import UsuariosPanel from './UsuariosPanel';
+import ParametrosPanel from './ParametrosPanel';
+import QuickEntryModal from './QuickEntryModal';
+import type { AuthUser } from '@/lib/auth';
 
 interface DashboardPageProps {
+  user: AuthUser;
   onLogout: () => void;
 }
 
-interface Alumno {
+interface AlumnoInfo {
   id: number;
   rut: string;
   nombre: string;
   edad: number;
-  entrada: string;
-  estado: 'presente' | 'ausente' | 'retirado';
+  estado: string;
 }
 
-export default function DashboardPage({ onLogout }: DashboardPageProps) {
-  const [alumnos, setAlumnos] = useState<Alumno[]>([
-    { id: 1, rut: '12.345.678-9', nombre: 'Juan Pérez', edad: 25, entrada: '07:00', estado: 'presente' },
-    { id: 2, rut: '14.567.890-K', nombre: 'María García', edad: 23, entrada: '07:05', estado: 'presente' },
-    { id: 3, rut: '16.789.012-3', nombre: 'Carlos López', edad: 26, entrada: '07:10', estado: 'presente' },
-  ]);
+interface AsistenciaRow {
+  id: number;
+  alumnoId: number;
+  turnoId: number;
+  estado: 'presente' | 'ausente' | 'retirado' | 'cancelado';
+  entrada: string | null;
+  salida: string | null;
+  notas: string | null;
+  alumno: AlumnoInfo;
+}
 
-  const [rut, setRut] = useState('');
-  const [showForm, setShowForm] = useState(false);
-  const [nuevoDatos, setNuevoDatos] = useState({ nombre: '', edad: '', turno: '07:00' });
+interface TurnoInfo {
+  id: number;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  presente: number;
+  maximo: number;
+  estado: 'abierto' | 'lleno' | 'cerrado';
+}
 
-  const handleRegistrar = async (e: React.FormEvent) => {
+interface DiaEspecialInfo {
+  id: number;
+  fecha: string;
+  tipo: 'mantenimiento' | 'cerrado' | 'feriado' | 'actividad';
+  jornada?: 'dia_completo' | 'manana' | 'tarde';
+  motivo: string;
+}
+
+const JORNADA_LABELS: Record<'dia_completo' | 'manana' | 'tarde', string> = {
+  dia_completo: 'Día completo',
+  manana: 'Medio día · AM',
+  tarde: 'Medio día · PM',
+};
+
+const DIA_ESPECIAL_STYLES: Record<
+  DiaEspecialInfo['tipo'],
+  { label: string; containerClass: string }
+> = {
+  mantenimiento: {
+    label: 'Mantenimiento',
+    containerClass:
+      'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200',
+  },
+  cerrado: {
+    label: 'No se abre (Cerrado)',
+    containerClass:
+      'bg-red-50/70 dark:bg-red-950/30 border-red-200 dark:border-red-900/60 text-red-900 dark:text-red-200',
+  },
+  feriado: {
+    label: 'Feriado',
+    containerClass:
+      'bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-200',
+  },
+  actividad: {
+    label: 'Actividad Especial',
+    containerClass:
+      'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-900 dark:text-emerald-200',
+  },
+};
+
+function DiaEspecialIcon({ tipo }: { tipo: DiaEspecialInfo['tipo'] }): ReactNode {
+  switch (tipo) {
+    case 'mantenimiento':
+      return (
+        <svg className="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        </svg>
+      );
+    case 'cerrado':
+      return (
+        <svg className="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+        </svg>
+      );
+    case 'feriado':
+      return (
+        <svg className="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      );
+    case 'actividad':
+      return (
+        <svg className="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
+  }
+}
+
+function getTodayYMD(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatFechaActualLarga(): string {
+  const formatted = new Date().toLocaleDateString('es-CL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+function formatHora(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function toDatetimeLocal(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
+  const canManageAttendance = user.rol === 'digitador' || user.rol === 'administrador';
+  const canManageUsers = user.rol === 'administrador';
+
+  const [activeSection, setActiveSection] = useState<NavSection>(
+    canManageAttendance ? 'asistencia' : 'cupos'
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [asistencias, setAsistencias] = useState<AsistenciaRow[]>([]);
+  const [turno, setTurno] = useState<TurnoInfo>({
+    id: 1,
+    fecha: new Date().toISOString().slice(0, 10),
+    horaInicio: '07:00',
+    horaFin: '08:00',
+    presente: 0,
+    maximo: 25,
+    estado: 'abierto',
+  });
+  const [turnoSeleccionado, setTurnoSeleccionado] = useState('07:00');
+  const [loadingData, setLoadingData] = useState(true);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [diaEspecialHoy, setDiaEspecialHoy] = useState<DiaEspecialInfo | null>(null);
+  const fechaActualTexto = formatFechaActualLarga();
+
+  // Modal de Ingreso Rápido (RF-2 + RF-6)
+  const [quickEntryOpen, setQuickEntryOpen] = useState(false);
+
+  // Modal de edición (RF-4 + RF-5)
+  const [editing, setEditing] = useState<AsistenciaRow | null>(null);
+  const [editEntrada, setEditEntrada] = useState('');
+  const [editSalida, setEditSalida] = useState('');
+  const [editEstado, setEditEstado] = useState<AsistenciaRow['estado']>('presente');
+  const [editNotas, setEditNotas] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const cargarAsistentes = useCallback(async (horaTurno = turnoSeleccionado) => {
+    try {
+      const res = await fetch(`/api/asistentes?turno=${encodeURIComponent(horaTurno)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.turno) setTurno(data.turno);
+      if (Array.isArray(data.asistencias)) setAsistencias(data.asistencias);
+    } catch {
+      // keep previous state on transient network error
+    } finally {
+      setLoadingData(false);
+    }
+  }, [turnoSeleccionado]);
+
+  useEffect(() => {
+    setLoadingData(true);
+    cargarAsistentes(turnoSeleccionado);
+    const interval = setInterval(() => {
+      cargarAsistentes(turnoSeleccionado);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [cargarAsistentes, turnoSeleccionado]);
+
+  useEffect(() => {
+    let active = true;
+    const cargarDiaEspecialHoy = async () => {
+      try {
+        const res = await fetch(`/api/dias-especiales?fecha=${encodeURIComponent(getTodayYMD())}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active) {
+          setDiaEspecialHoy(data.hoy ?? null);
+        }
+      } catch {
+        // ignore transient error
+      }
+    };
+    cargarDiaEspecialHoy();
+    return () => {
+      active = false;
+    };
+  }, [activeSection]);
+
+  // Atajo de teclado global (F2 o Alt+N) para abrir Ingreso Rápido
+  useEffect(() => {
+    if (!canManageAttendance) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping || editing) return;
+
+      if (e.key === 'F2' || (e.altKey && e.key.toLowerCase() === 'n')) {
+        e.preventDefault();
+        setQuickEntryOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canManageAttendance, editing]);
+
+  const abrirModalEditar = (row: AsistenciaRow) => {
+    if (!canManageAttendance) return;
+    setEditing(row);
+    setEditEntrada(toDatetimeLocal(row.entrada));
+    setEditSalida(toDatetimeLocal(row.salida));
+    setEditEstado(row.estado);
+    setEditNotas(row.notas ?? '');
+  };
+
+  const handleGuardarEdicion = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: Validar RUT
-    // TODO: Registrar en DB
-    // TODO: Agregar a lista
-    console.log('Registrar:', { rut, ...nuevoDatos });
+    if (!editing || !canManageAttendance) return;
+    setSavingEdit(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/asistentes/${editing.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entrada: editEntrada ? new Date(editEntrada).toISOString() : null,
+          salida: editSalida ? new Date(editSalida).toISOString() : null,
+          estado: editEstado,
+          notas: editNotas,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setFeedback({ type: 'error', message: data.error || 'Error al actualizar asistencia' });
+        setSavingEdit(false);
+        return;
+      }
+
+      setEditing(null);
+      setFeedback({ type: 'success', message: 'Asistencia actualizada correctamente' });
+      await cargarAsistentes(turnoSeleccionado);
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al actualizar asistencia' });
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
-  const handleEditar = (id: number) => {
-    // TODO: Abrir modal para editar
-    console.log('Editar:', id);
+  const handleEliminar = async (row: AsistenciaRow) => {
+    if (!canManageAttendance) return;
+    const confirmed = window.confirm(
+      `¿Eliminar a ${row.alumno.nombre} (${row.alumno.rut}) de la sala?`
+    );
+    if (!confirmed) return;
+
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/asistentes/${row.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: 'error', message: data.error || 'No se pudo eliminar' });
+        return;
+      }
+      setFeedback({ type: 'success', message: 'Alumno eliminado de la sala' });
+      await cargarAsistentes(turnoSeleccionado);
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al eliminar' });
+    }
   };
 
-  const handleEliminar = (id: number) => {
-    setAlumnos(alumnos.filter(a => a.id !== id));
-  };
+  const cuposUsados = turno.presente;
+  const cuposMax = turno.maximo;
+  const cuposDisponibles = Math.max(0, cuposMax - cuposUsados);
+  const lleno = cuposUsados >= cuposMax;
+  const occupancyPct = Math.min(100, cuposMax > 0 ? Math.round((cuposUsados / cuposMax) * 100) : 0);
+  const showManagementControls = activeSection === 'asistencia' && canManageAttendance;
 
-  const cuposUsados = alumnos.length;
-  const cuposDisponibles = 25 - cuposUsados;
-  const lleno = cuposUsados >= 25;
+  const sectionTitle =
+    activeSection === 'usuarios'
+      ? 'Usuarios y Perfiles'
+      : activeSection === 'parametros'
+      ? 'Parámetros'
+      : activeSection === 'asistencia'
+      ? 'Control de Asistencia'
+      : 'Cupos en Curso';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-slate-900 dark:to-slate-800">
-      {/* Header */}
-      <header className="bg-white dark:bg-slate-800/50 border-b border-gray-200/50 dark:border-slate-700/50 backdrop-blur-sm shadow-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <span className="text-4xl">🏋️</span>
-              <h1 className="text-4xl font-black text-gray-900 dark:text-white tracking-tight">Sala de Máquinas</h1>
-            </div>
-            <p className="text-gray-600 dark:text-gray-400 text-sm font-light">Control de acceso en tiempo real • Administración</p>
-          </div>
-          <button
-            onClick={onLogout}
-            className="px-6 py-2.5 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl font-semibold transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-red-500/20 text-sm"
-          >
-            Salir
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+      <Sidebar
+        user={user}
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        onLogout={onLogout}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* KPIs */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Presentes */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/20 rounded-2xl p-7 border border-blue-200/50 dark:border-blue-700/40 shadow-lg shadow-blue-500/10 hover:shadow-xl hover:shadow-blue-500/20 transition-all transform hover:scale-105">
-            <div className="flex items-center justify-between mb-3">
-              <div className="text-blue-600 dark:text-blue-400 text-xs font-black uppercase tracking-widest">Presentes</div>
-              <div className="text-3xl">👥</div>
-            </div>
-            <div className="text-5xl font-black text-blue-700 dark:text-blue-300 mb-1">{cuposUsados}</div>
-            <div className="text-blue-600 dark:text-blue-400 text-xs font-medium">de 25 cupos</div>
-            <div className="mt-4 w-full bg-blue-200 dark:bg-blue-700/40 rounded-full h-2">
-              <div className="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full" style={{ width: `${(cuposUsados / 25) * 100}%` }}></div>
-            </div>
-          </div>
-
-          {/* Cupos */}
-          <div className={`rounded-2xl p-7 border shadow-lg transition-all transform hover:scale-105 ${
-            lleno
-              ? 'bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-900/30 dark:to-orange-800/20 border-red-200/50 dark:border-red-700/40 shadow-red-500/10 hover:shadow-red-500/20'
-              : 'bg-gradient-to-br from-emerald-50 to-green-100 dark:from-emerald-900/30 dark:to-green-800/20 border-emerald-200/50 dark:border-emerald-700/40 shadow-emerald-500/10 hover:shadow-emerald-500/20'
-          }`}>
-            <div className="flex items-center justify-between mb-3">
-              <div className={`text-xs font-black uppercase tracking-widest ${lleno ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                {lleno ? '🚫 LLENO' : 'Cupos Libres'}
-              </div>
-              <div className="text-3xl">{lleno ? '⚠️' : '✅'}</div>
-            </div>
-            <div className={`text-5xl font-black mb-1 ${lleno ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
-              {cuposDisponibles}
-            </div>
-            <div className={`text-xs font-medium ${lleno ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-              {lleno ? 'Espera a que se liberen' : 'disponibles ahora'}
-            </div>
-          </div>
-
-          {/* Turno */}
-          <div className="bg-gradient-to-br from-purple-50 to-pink-100 dark:from-purple-900/30 dark:to-pink-800/20 rounded-2xl p-7 border border-purple-200/50 dark:border-purple-700/40 shadow-lg shadow-purple-500/10 hover:shadow-xl hover:shadow-purple-500/20 transition-all transform hover:scale-105">
-            <div className="flex items-center justify-between mb-3">
-              <div className="text-purple-600 dark:text-purple-400 text-xs font-black uppercase tracking-widest">Turno Actual</div>
-              <div className="text-3xl">⏰</div>
-            </div>
-            <div className="text-5xl font-black text-purple-700 dark:text-purple-300 mb-2">07:00</div>
-            <div className="text-purple-600 dark:text-purple-400 text-xs font-medium">hasta las 08:00 (60 min)</div>
-            <div className="mt-4 inline-block px-3 py-1 bg-purple-200 dark:bg-purple-700/50 text-purple-700 dark:text-purple-300 text-xs font-semibold rounded-full">
-              En progreso
-            </div>
-          </div>
-        </div>
-
-        {/* Formulario de registro */}
-        {!lleno && (
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Registrar Alumno Nuevo</h2>
-            <form onSubmit={handleRegistrar} className="grid grid-cols-1 md:grid-cols-6 gap-4">
-              <input
-                type="text"
-                value={rut}
-                onChange={(e) => setRut(e.target.value)}
-                placeholder="RUT (ej: 12345678-9)"
-                className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-              />
-              <input
-                type="text"
-                value={nuevoDatos.nombre}
-                onChange={(e) => setNuevoDatos({ ...nuevoDatos, nombre: e.target.value })}
-                placeholder="Nombre y Apellido"
-                className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-              />
-              <input
-                type="number"
-                value={nuevoDatos.edad}
-                onChange={(e) => setNuevoDatos({ ...nuevoDatos, edad: e.target.value })}
-                placeholder="Edad"
-                min="18"
-                max="99"
-                className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-              />
-              <select
-                value={nuevoDatos.turno}
-                onChange={(e) => setNuevoDatos({ ...nuevoDatos, turno: e.target.value })}
-                className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-              >
-                <option>07:00</option>
-                <option>08:00</option>
-                <option>09:00</option>
-                <option>10:00</option>
-                <option>14:00</option>
-                <option>15:00</option>
-              </select>
+      {/* Content wrapper shifted right on desktop */}
+      <div className="lg:pl-60 flex flex-col min-h-screen min-w-0">
+        {/* Top Bar */}
+        <header className="bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 backdrop-blur-xs sticky top-0 z-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <button
-                type="submit"
-                className="bg-green-600 hover:bg-green-500 text-white font-semibold py-2 rounded-lg transition text-sm col-span-1"
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menú"
+                className="lg:hidden p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0 transition"
               >
-                Registrar
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
               </button>
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate">
+                  {sectionTitle}
+                </h1>
+                <p className="text-zinc-500 dark:text-zinc-400 text-xs flex items-center gap-1.5 flex-wrap tabular-nums mt-0.5">
+                  <svg className="w-3.5 h-3.5 shrink-0 hidden sm:inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                  <span className="truncate">{fechaActualTexto}</span>
+                  <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                  <span>Turno {turno.horaInicio}–{turno.horaFin}</span>
+                  <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                  <span>Cupos {cuposUsados}/{cuposMax}</span>
+                </p>
+              </div>
+            </div>
+
+            {canManageAttendance && (
+              <button
+                type="button"
+                onClick={() => setQuickEntryOpen(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
+                title="Abrir Ingreso Rápido (F2 o Alt+N)"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+                <span className="hidden xs:inline sm:inline">Ingreso Rápido</span>
+                <span className="sm:hidden">Ingreso</span>
+                <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white/15 rounded">
+                  F2
+                </kbd>
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          {diaEspecialHoy && (
+            <div
+              role="alert"
+              className={`px-4 py-3.5 rounded-xl border flex items-start gap-3 ${
+                (DIA_ESPECIAL_STYLES[diaEspecialHoy.tipo] ?? DIA_ESPECIAL_STYLES.actividad).containerClass
+              }`}
+            >
+              <DiaEspecialIcon tipo={diaEspecialHoy.tipo} />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold tracking-tight flex flex-wrap items-center gap-2 tabular-nums">
+                  <span>
+                    Aviso de hoy ({diaEspecialHoy.fecha}):{' '}
+                    {(DIA_ESPECIAL_STYLES[diaEspecialHoy.tipo] ?? DIA_ESPECIAL_STYLES.actividad).label}
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/70 dark:bg-zinc-950/40 border border-current/20">
+                    {JORNADA_LABELS[diaEspecialHoy.jornada ?? 'dia_completo'] ?? 'Día completo'}
+                  </span>
+                </div>
+                <div className="text-xs opacity-90 mt-1">{diaEspecialHoy.motivo}</div>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'usuarios' && canManageUsers ? (
+            <UsuariosPanel />
+          ) : activeSection === 'parametros' && canManageUsers ? (
+            <ParametrosPanel />
+          ) : (
+            <>
+              {/* Alertas */}
+              {feedback && (
+                <div
+                  role="alert"
+                  className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${
+                    feedback.type === 'error'
+                      ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  <span>{feedback.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFeedback(null)}
+                    className="text-xs underline opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+              )}
+
+              {/* KPIs */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Presentes */}
+                <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Presentes
+                    </div>
+                    <svg className="w-4 h-4 text-zinc-400 dark:text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <div className="text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                      {cuposUsados}
+                    </div>
+                    <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      / {cuposMax} cupos ({occupancyPct}%)
+                    </div>
+                  </div>
+                  <div className="mt-4 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-1.5 rounded-full transition-all ${
+                        lleno ? 'bg-red-500' : 'bg-emerald-600 dark:bg-emerald-500'
+                      }`}
+                      style={{ width: `${occupancyPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Cupos */}
+                <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      {lleno ? 'Sala completa' : 'Cupos Libres'}
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                        lleno
+                          ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
+                          : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          lleno ? 'bg-red-500' : 'bg-emerald-500'
+                        }`}
+                      />
+                      {lleno ? 'Lleno' : 'Disponible'}
+                    </span>
+                  </div>
+                  <div
+                    className={`text-3xl font-semibold tracking-tight tabular-nums ${
+                      lleno
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-zinc-900 dark:text-zinc-50'
+                    }`}
+                  >
+                    {cuposDisponibles}
+                  </div>
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                    {lleno ? 'Espera a que se liberen cupos' : 'Disponibles en este turno'}
+                  </div>
+                </div>
+
+                {/* Turno */}
+                <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Turno Actual
+                    </div>
+                    <svg className="w-4 h-4 text-zinc-400 dark:text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                        {turno.horaInicio}
+                      </div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
+                        hasta {turno.horaFin} · 60 min
+                      </div>
+                    </div>
+                    <select
+                      aria-label="Seleccionar turno"
+                      value={turnoSeleccionado}
+                      onChange={(e) => setTurnoSeleccionado(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium tabular-nums bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                    >
+                      <option value="07:00">07:00 - 08:00</option>
+                      <option value="08:00">08:00 - 09:00</option>
+                      <option value="09:00">09:00 - 10:00</option>
+                      <option value="10:00">10:00 - 11:00</option>
+                      <option value="14:00">14:00 - 15:00</option>
+                      <option value="15:00">15:00 - 16:00</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Aviso de sala completa */}
+              {showManagementControls && lleno && (
+                <div
+                  role="alert"
+                  className="bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-xl px-4 py-3.5 flex items-start gap-3"
+                >
+                  <svg className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                  </svg>
+                  <div>
+                    <h3 className="text-sm font-semibold text-red-800 dark:text-red-300 tabular-nums">
+                      Sala completa ({cuposUsados}/{cuposMax})
+                    </h3>
+                    <p className="text-red-700/90 dark:text-red-400/90 text-xs mt-0.5 tabular-nums">
+                      Se alcanzó el máximo de {cuposMax} alumnos en este turno. Espera a que alguien se retire.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Tabla de asistencias */}
+              <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+                <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                      Alumnos en Turno {turno.horaInicio}
+                    </h2>
+                    <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-0.5 tabular-nums">
+                      {asistencias.length} registros · {cuposUsados} presentes · Actualización automática cada 5s
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[640px]">
+                    <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          RUT
+                        </th>
+                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          Nombre
+                        </th>
+                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          Edad
+                        </th>
+                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          Entrada
+                        </th>
+                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          Salida
+                        </th>
+                        <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          Estado
+                        </th>
+                        {showManagementControls && (
+                          <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                            Acciones
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                      {loadingData ? (
+                        <tr>
+                          <td
+                            colSpan={showManagementControls ? 7 : 6}
+                            className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
+                          >
+                            Cargando asistencias...
+                          </td>
+                        </tr>
+                      ) : asistencias.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={showManagementControls ? 7 : 6}
+                            className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
+                          >
+                            No hay alumnos registrados en este turno.
+                          </td>
+                        </tr>
+                      ) : (
+                        asistencias.map((row) => (
+                          <tr
+                            key={row.id}
+                            className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
+                          >
+                            <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                              {row.alumno.rut}
+                            </td>
+                            <td className="px-5 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                              <div>{row.alumno.nombre}</div>
+                              {row.notas && (
+                                <div className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                  {row.notas}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-5 py-3.5 text-sm text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                              {row.alumno.edad} años
+                            </td>
+                            <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                              {formatHora(row.entrada)}
+                            </td>
+                            <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                              {formatHora(row.salida)}
+                            </td>
+                            <td className="px-5 py-3.5 text-sm whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
+                                  row.estado === 'presente'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    row.estado === 'presente' ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                                  }`}
+                                />
+                                {row.estado}
+                              </span>
+                            </td>
+                            {showManagementControls && (
+                              <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => abrirModalEditar(row)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
+                                >
+                                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                  </svg>
+                                  <span>Editar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEliminar(row)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 font-medium text-xs transition cursor-pointer"
+                                >
+                                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                  </svg>
+                                  <span>Eliminar</span>
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Modal de Ingreso Rápido */}
+      {canManageAttendance && (
+        <QuickEntryModal
+          isOpen={quickEntryOpen}
+          onClose={() => setQuickEntryOpen(false)}
+          turno={turno}
+          turnoSeleccionado={turnoSeleccionado}
+          onRegistered={() => cargarAsistentes(turnoSeleccionado)}
+        />
+      )}
+
+      {/* Modal de Edición */}
+      {editing && canManageAttendance && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-edit-title"
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-md p-5 sm:p-6">
+            <h3 id="modal-edit-title" className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+              Editar Asistencia — {editing.alumno.nombre}
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
+              RUT: {editing.alumno.rut}
+            </p>
+
+            <form onSubmit={handleGuardarEdicion} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  Hora de Entrada
+                </label>
+                <input
+                  type="datetime-local"
+                  value={editEntrada}
+                  onChange={(e) => setEditEntrada(e.target.value)}
+                  className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Hora de Salida
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditSalida(toDatetimeLocal(new Date().toISOString()));
+                      setEditEstado('retirado');
+                    }}
+                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium cursor-pointer"
+                  >
+                    Marcar salida ahora
+                  </button>
+                </div>
+                <input
+                  type="datetime-local"
+                  value={editSalida}
+                  onChange={(e) => setEditSalida(e.target.value)}
+                  className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  Estado
+                </label>
+                <select
+                  value={editEstado}
+                  onChange={(e) => setEditEstado(e.target.value as AsistenciaRow['estado'])}
+                  className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                >
+                  <option value="presente">Presente</option>
+                  <option value="retirado">Retirado</option>
+                  <option value="ausente">Ausente</option>
+                  <option value="cancelado">Cancelado</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  Notas
+                </label>
+                <textarea
+                  rows={3}
+                  value={editNotas}
+                  onChange={(e) => setEditNotas(e.target.value)}
+                  placeholder="Observaciones opcionales..."
+                  className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium disabled:opacity-50 transition cursor-pointer"
+                >
+                  {savingEdit ? 'Guardando...' : 'Guardar Cambios'}
+                </button>
+              </div>
             </form>
           </div>
-        )}
-
-        {lleno && (
-          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-6 text-center">
-            <h3 className="text-lg font-semibold text-red-700 dark:text-red-400">🚫 Inscripciones Cerradas</h3>
-            <p className="text-red-600 dark:text-red-400 text-sm mt-2">Se alcanzó el máximo de 25 alumnos. Espera a que alguien se retire.</p>
-          </div>
-        )}
-
-        {/* Tabla de asistencias */}
-        <div className="bg-white dark:bg-slate-800/80 rounded-2xl border border-gray-200/50 dark:border-slate-700/50 overflow-hidden shadow-xl">
-          <div className="px-7 py-6 border-b border-gray-200/50 dark:border-slate-700/50 bg-gradient-to-r from-gray-50 to-transparent dark:from-slate-700/50 dark:to-transparent">
-            <h2 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">Alumnos Presentes en Sala</h2>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 font-light">{alumnos.length} alumnos registrados en este turno</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gradient-to-r from-gray-100 to-gray-50 dark:from-slate-700/50 dark:to-slate-800/30">
-                <tr>
-                  <th className="px-7 py-4 text-left text-xs font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">RUT</th>
-                  <th className="px-7 py-4 text-left text-xs font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">Nombre</th>
-                  <th className="px-7 py-4 text-left text-xs font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">Edad</th>
-                  <th className="px-7 py-4 text-left text-xs font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">Entrada</th>
-                  <th className="px-7 py-4 text-left text-xs font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">Estado</th>
-                  <th className="px-7 py-4 text-left text-xs font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-slate-700/50">
-                {alumnos.map((alumno, idx) => (
-                  <tr key={alumno.id} className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-transparent dark:hover:from-blue-900/10 dark:hover:to-transparent transition-colors">
-                    <td className="px-7 py-5 text-sm font-mono font-semibold text-gray-900 dark:text-white bg-gray-50 dark:bg-slate-700/30">{alumno.rut}</td>
-                    <td className="px-7 py-5 text-sm font-semibold text-gray-900 dark:text-white">{alumno.nombre}</td>
-                    <td className="px-7 py-5 text-sm text-gray-600 dark:text-gray-400 font-medium">{alumno.edad} años</td>
-                    <td className="px-7 py-5 text-sm text-gray-600 dark:text-gray-400 font-medium">{alumno.entrada}</td>
-                    <td className="px-7 py-5 text-sm">
-                      <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 text-green-700 dark:text-green-300 rounded-full text-xs font-black uppercase tracking-wider border border-green-200 dark:border-green-700/40">
-                        <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                        {alumno.estado}
-                      </span>
-                    </td>
-                    <td className="px-7 py-5 text-sm space-x-3">
-                      <button
-                        onClick={() => handleEditar(alumno.id)}
-                        className="px-3 py-1.5 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/40 font-semibold text-xs transition-all transform hover:scale-105 active:scale-95"
-                      >
-                        ✏️ Editar
-                      </button>
-                      <button
-                        onClick={() => handleEliminar(alumno.id)}
-                        className="px-3 py-1.5 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/40 font-semibold text-xs transition-all transform hover:scale-105 active:scale-95"
-                      >
-                        🗑️ Eliminar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </div>
-      </main>
+      )}
     </div>
   );
 }
