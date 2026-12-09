@@ -1,0 +1,545 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+export interface QuickEntryAlumnoInfo {
+  id: number;
+  rut: string;
+  nombre: string;
+  edad: number;
+  estado: string;
+}
+
+export interface QuickEntryTurnoInfo {
+  id: number;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  presente: number;
+  maximo: number;
+  estado: 'abierto' | 'lleno' | 'cerrado';
+}
+
+interface QuickEntryModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  turno: QuickEntryTurnoInfo;
+  turnoSeleccionado: string;
+  onRegistered: () => Promise<void> | void;
+}
+
+function cleanRutChars(value: string): string {
+  return value.replace(/[^0-9kK]/g, '');
+}
+
+function formatFechaDDMMYYYY(fecha?: string): string {
+  if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    const [y, m, d] = fecha.split('-');
+    return `${d}/${m}/${y}`;
+  }
+  const now = new Date();
+  const d = String(now.getDate()).padStart(2, '0');
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const y = now.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
+export default function QuickEntryModal({
+  isOpen,
+  onClose,
+  turno,
+  turnoSeleccionado,
+  onRegistered,
+}: QuickEntryModalProps) {
+  const [rut, setRut] = useState('');
+  const [rutStatus, setRutStatus] = useState<'idle' | 'short' | 'validating' | 'valid' | 'invalid'>('idle');
+  const [rutMessage, setRutMessage] = useState('');
+  const [alumnoExistente, setAlumnoExistente] = useState<QuickEntryAlumnoInfo | null>(null);
+
+  // Campos para alumno nuevo
+  const [nombre, setNombre] = useState('');
+  const [apellido, setApellido] = useState('');
+  const [edad, setEdad] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [sessionCount, setSessionCount] = useState(0);
+
+  const rutInputRef = useRef<HTMLInputElement | null>(null);
+  const nombreInputRef = useRef<HTMLInputElement | null>(null);
+  const validateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestSeqRef = useRef(0);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const lleno = turno.presente >= turno.maximo;
+
+  const resetForm = (focusRut = true) => {
+    if (validateTimerRef.current) {
+      clearTimeout(validateTimerRef.current);
+      validateTimerRef.current = null;
+    }
+    requestSeqRef.current += 1;
+    setRut('');
+    setRutStatus('idle');
+    setRutMessage('');
+    setAlumnoExistente(null);
+    setNombre('');
+    setApellido('');
+    setEdad('');
+    setErrorMsg(null);
+    if (focusRut) {
+      setTimeout(() => {
+        rutInputRef.current?.focus();
+      }, 20);
+    }
+  };
+
+  // Auto-focus RUT input on open and reset state
+  useEffect(() => {
+    if (isOpen) {
+      setSuccessBanner(null);
+      setSessionCount(0);
+      resetForm(true);
+    } else {
+      if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    }
+    return () => {
+      if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // Auto-dismiss error toast after 2.8s
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = setTimeout(() => setErrorMsg(null), 2800);
+    return () => clearTimeout(t);
+  }, [errorMsg]);
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  const handleRutChange = (value: string) => {
+    const cleaned = cleanRutChars(value).slice(0, 9);
+    const formatted = cleaned.length >= 2 ? `${cleaned.slice(0, -1)}-${cleaned.slice(-1)}` : cleaned;
+    setRut(formatted);
+    setErrorMsg(null);
+
+    if (validateTimerRef.current) {
+      clearTimeout(validateTimerRef.current);
+      validateTimerRef.current = null;
+    }
+
+    if (!cleaned) {
+      requestSeqRef.current += 1;
+      setRutStatus('idle');
+      setRutMessage('');
+      setAlumnoExistente(null);
+      return;
+    }
+
+    if (cleaned.length < 8) {
+      requestSeqRef.current += 1;
+      setRutStatus('short');
+      setRutMessage('Escribe solo números y dígito verificador (sin guión, ej. 123456789)');
+      setAlumnoExistente(null);
+      return;
+    }
+
+    setRutStatus('validating');
+    setRutMessage('Validando RUT...');
+
+    const seq = ++requestSeqRef.current;
+    validateTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/alumnos/validate-rut', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rut: formatted }),
+        });
+        const data = await res.json();
+
+        if (seq !== requestSeqRef.current) return;
+
+        if (!res.ok || !data.valid) {
+          setRutStatus('invalid');
+          setRutMessage(data.message || data.mensaje || 'RUT inválido');
+          setAlumnoExistente(null);
+          return;
+        }
+
+        setRutStatus('valid');
+        if (data.existente && data.alumno) {
+          setAlumnoExistente(data.alumno);
+          setRutMessage('RUT válido — Alumno registrado');
+        } else {
+          setAlumnoExistente(null);
+          setRutMessage('RUT válido — Alumno nuevo, completa los datos');
+          setTimeout(() => {
+            nombreInputRef.current?.focus();
+          }, 20);
+        }
+      } catch {
+        if (seq !== requestSeqRef.current) return;
+        setRutStatus('invalid');
+        setRutMessage('Error de conexión al validar RUT');
+        setAlumnoExistente(null);
+      }
+    }, 250);
+  };
+
+  const isNewStudent = rutStatus === 'valid' && !alumnoExistente;
+  const fullName = `${nombre} ${apellido}`.trim();
+  const edadNum = Number(edad);
+  const canSubmit =
+    !lleno &&
+    !submitting &&
+    rutStatus === 'valid' &&
+    (Boolean(alumnoExistente) ||
+      (nombre.trim().length > 0 && Number.isInteger(edadNum) && edadNum > 15 && edadNum <= 120));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+
+    setSubmitting(true);
+    setErrorMsg(null);
+
+    try {
+      const payload = alumnoExistente
+        ? {
+            rut,
+            nombre: alumnoExistente.nombre,
+            edad: alumnoExistente.edad,
+            turno: turnoSeleccionado,
+          }
+        : {
+            rut,
+            nombre: fullName,
+            edad: edadNum,
+            turno: turnoSeleccionado,
+          };
+
+      const res = await fetch('/api/asistentes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (res.status === 409) {
+          setErrorMsg(data.error || 'El alumno ya está registrado en este turno o la sala está completa.');
+        } else {
+          setErrorMsg(data.error || 'No se pudo registrar el ingreso.');
+        }
+        setSubmitting(false);
+        return;
+      }
+
+      const registeredName = data.alumno?.nombre || payload.nombre;
+      setSessionCount((c) => c + 1);
+      setSuccessBanner(`Ingresado: ${registeredName}`);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = setTimeout(() => {
+        setSuccessBanner(null);
+      }, 3500);
+
+      resetForm(true);
+      await onRegistered();
+    } catch {
+      setErrorMsg('Error de conexión al registrar el ingreso.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-entry-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg overflow-hidden">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="quick-entry-title" className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight flex items-center gap-2">
+              <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+              <span>Ingreso Rápido</span>
+              {sessionCount > 0 && (
+                <span className="text-[11px] font-medium tabular-nums bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/70 px-1.5 py-0.5 rounded-md">
+                  +{sessionCount}
+                </span>
+              )}
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
+              {formatFechaDDMMYYYY(turno.fecha)} · Turno {turno.horaInicio}–{turno.horaFin}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`px-2.5 py-1 rounded-md text-xs font-medium tabular-nums border ${
+                lleno
+                  ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+              }`}
+            >
+              {turno.presente}/{turno.maximo}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar Ingreso Rápido"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="p-5 space-y-4">
+          {/* Brief green confirmation banner */}
+          {successBanner && (
+            <div
+              role="status"
+              className="px-3.5 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center justify-between gap-2"
+            >
+              <span className="flex items-center gap-2">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>{successBanner}</span>
+              </span>
+              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 shrink-0">
+                Listo para el siguiente
+              </span>
+            </div>
+          )}
+
+          {/* Sala completa warning */}
+          {lleno && (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 text-xs font-medium flex items-start gap-2"
+            >
+              <svg className="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+              </svg>
+              <span className="tabular-nums">
+                Sala completa ({turno.presente}/{turno.maximo}). Espera a que se libere un cupo para registrar nuevos ingresos.
+              </span>
+            </div>
+          )}
+
+          {/* Floating toast popup for API error (auto-dismiss 2.8s + X button) */}
+          {errorMsg && (
+            <div
+              role="alert"
+              className="fixed top-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-xl bg-white dark:bg-zinc-900 border border-amber-300 dark:border-amber-800 shadow-lg text-amber-900 dark:text-amber-200 text-xs font-medium flex items-center justify-between gap-3 transition-opacity duration-300"
+            >
+              <span className="flex items-center gap-2.5">
+                <svg className="w-4 h-4 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>{errorMsg}</span>
+              </span>
+              <button
+                type="button"
+                aria-label="Cerrar alerta"
+                onClick={() => {
+                  setErrorMsg(null);
+                  rutInputRef.current?.select();
+                  rutInputRef.current?.focus();
+                }}
+                className="p-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shrink-0"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* RUT Input */}
+            <div>
+              <label
+                htmlFor="quick-rut-input"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+              >
+                RUT del Alumno *
+              </label>
+              <input
+                ref={rutInputRef}
+                id="quick-rut-input"
+                type="text"
+                autoComplete="off"
+                value={rut}
+                disabled={lleno || submitting}
+                onChange={(e) => handleRutChange(e.target.value)}
+                placeholder="Ej: 12345678-5"
+                className={`w-full px-3.5 py-2.5 text-base font-mono tabular-nums border rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
+                  rutStatus === 'invalid'
+                    ? 'border-red-500 focus:ring-red-500/20'
+                    : rutStatus === 'valid'
+                    ? 'border-emerald-600 dark:border-emerald-500 focus:ring-emerald-600/20'
+                    : 'border-zinc-200 dark:border-zinc-800 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-emerald-600/20'
+                }`}
+              />
+              {rutMessage && (
+                <p
+                  className={`mt-1.5 text-xs font-medium ${
+                    rutStatus === 'invalid'
+                      ? 'text-red-600 dark:text-red-400'
+                      : rutStatus === 'valid'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {rutMessage}
+                </p>
+              )}
+            </div>
+
+            {/* Path A: RUT existente */}
+            {rutStatus === 'valid' && alumnoExistente && (
+              <div className="p-3.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span>Alumno Registrado</span>
+                  </div>
+                  <div className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mt-0.5 truncate">
+                    {alumnoExistente.nombre}
+                  </div>
+                  <div className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5 tabular-nums">
+                    Edad: {alumnoExistente.edad} años · RUT: <span className="font-mono">{alumnoExistente.rut}</span>
+                  </div>
+                </div>
+                <kbd className="text-[11px] font-mono px-2 py-1 rounded-md bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 shrink-0">
+                  Enter
+                </kbd>
+              </div>
+            )}
+
+            {/* Path B: RUT nuevo */}
+            {isNewStudent && (
+              <div className="p-4 rounded-lg bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-3">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Nuevo Alumno — Completa sus datos
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="quick-nombre-input"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                    >
+                      Nombre *
+                    </label>
+                    <input
+                      ref={nombreInputRef}
+                      id="quick-nombre-input"
+                      type="text"
+                      value={nombre}
+                      disabled={submitting}
+                      onChange={(e) => setNombre(e.target.value)}
+                      placeholder="Juan"
+                      className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="quick-apellido-input"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                    >
+                      Apellido
+                    </label>
+                    <input
+                      id="quick-apellido-input"
+                      type="text"
+                      value={apellido}
+                      disabled={submitting}
+                      onChange={(e) => setApellido(e.target.value)}
+                      placeholder="Pérez"
+                      className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+                <div className="sm:w-36">
+                  <label
+                    htmlFor="quick-edad-input"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                  >
+                    Edad (&gt;15) *
+                  </label>
+                  <input
+                    id="quick-edad-input"
+                    type="number"
+                    min={16}
+                    max={120}
+                    value={edad}
+                    disabled={submitting}
+                    onChange={(e) => setEdad(e.target.value)}
+                    placeholder="22"
+                    className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex items-center justify-between gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Cerrar <span className="text-zinc-400 dark:text-zinc-500 text-xs ml-0.5">(Esc)</span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 text-white font-medium py-2 px-4 rounded-lg transition text-sm disabled:cursor-not-allowed cursor-pointer"
+              >
+                {submitting ? 'Registrando...' : 'Registrar Ingreso'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

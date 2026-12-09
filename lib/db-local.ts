@@ -1,16 +1,9 @@
-import Database from 'better-sqlite3';
-import path from 'path';
+// Capa de acceso a datos compatible con Cloudflare D1 (producción) y fallback en memoria (desarrollo local)
 
-let db: Database.Database | null = null;
-
-export function getDatabase() {
-  if (!db) {
-    const dbPath = path.resolve(process.cwd(), 'tonwa.db');
-    db = new Database(dbPath);
-    db.pragma('journal_mode = WAL');
-  }
-  return db;
-}
+import { eq, and, desc } from 'drizzle-orm';
+import { getDb, type DB } from './db';
+import { alumnos, turnos, asistencias } from './schema';
+import { obtenerCapacidadMaxima } from './parametros';
 
 export interface Alumno {
   id: number;
@@ -18,7 +11,17 @@ export interface Alumno {
   nombre: string;
   edad: number;
   estado: string;
-  createdAt: string;
+  createdAt: string | null;
+}
+
+export interface Turno {
+  id: number;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  capacidadMax: number;
+  capacidadActual: number;
+  estado: string;
 }
 
 export interface Asistencia {
@@ -31,81 +34,482 @@ export interface Asistencia {
   notas: string | null;
 }
 
-export function buscarAlumnoPorRut(rut: string): Alumno | null {
-  const db = getDatabase();
-  const stmt = db.prepare('SELECT * FROM alumnos WHERE rut = ?');
-  return stmt.get(rut) as Alumno | null;
+export type AsistenciaConAlumno = Asistencia & { alumno: Alumno };
+
+async function getD1(env?: Parameters<typeof getDb>[0]): Promise<DB | null> {
+  if (env) {
+    try {
+      return getDb(env);
+    } catch {
+      // Fallback a cloudflare:workers o memoria si env no incluye binding DB
+    }
+  }
+  try {
+    const cfModuleName = 'cloudflare:workers';
+    const cf = (await import(/* @vite-ignore */ cfModuleName)) as {
+      env?: Record<string, unknown>;
+    };
+    if (cf?.env?.DB) {
+      return getDb(cf.env as Parameters<typeof getDb>[0]);
+    }
+  } catch {
+    // Fallback a memoria en entornos sin runtime Cloudflare Workers
+  }
+  return null;
 }
 
-export function crearAlumno(rut: string, nombre: string, edad: number): Alumno {
-  const db = getDatabase();
-  const stmt = db.prepare(
-    'INSERT INTO alumnos (rut, nombre, edad, estado) VALUES (?, ?, ?, ?)'
-  );
-  stmt.run(rut, nombre, edad, 'activo');
-  return buscarAlumnoPorRut(rut)!;
+// --- Fallback en memoria para dev/tests sin D1 ---
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+interface MemoryStore {
+  alumnos: Alumno[];
+  turnos: Turno[];
+  asistencias: Asistencia[];
+  nextAlumnoId: number;
+  nextTurnoId: number;
+  nextAsistenciaId: number;
 }
 
-export function registrarAsistencia(
+const globalForStore = globalThis as unknown as { __tonwaMemoryStore?: MemoryStore };
+
+function getMemoryStore(): MemoryStore {
+  if (!globalForStore.__tonwaMemoryStore) {
+    const now = new Date().toISOString();
+    globalForStore.__tonwaMemoryStore = {
+      alumnos: [
+        { id: 1, rut: '12345678-5', nombre: 'Juan Pérez', edad: 20, estado: 'activo', createdAt: now },
+        { id: 2, rut: '11111111-1', nombre: 'María García', edad: 22, estado: 'activo', createdAt: now },
+        { id: 3, rut: '22222222-2', nombre: 'Carlos López', edad: 19, estado: 'activo', createdAt: now },
+      ],
+      turnos: [
+        {
+          id: 1,
+          fecha: todayStr(),
+          horaInicio: '07:00',
+          horaFin: '08:00',
+          capacidadMax: 25,
+          capacidadActual: 3,
+          estado: 'abierto',
+        },
+      ],
+      asistencias: [
+        { id: 1, alumnoId: 1, turnoId: 1, estado: 'presente', entrada: now, salida: null, notas: null },
+        { id: 2, alumnoId: 2, turnoId: 1, estado: 'presente', entrada: now, salida: null, notas: null },
+        { id: 3, alumnoId: 3, turnoId: 1, estado: 'presente', entrada: now, salida: null, notas: null },
+      ],
+      nextAlumnoId: 4,
+      nextTurnoId: 2,
+      nextAsistenciaId: 4,
+    };
+  }
+  return globalForStore.__tonwaMemoryStore;
+}
+
+export async function buscarAlumnoPorRut(rut: string): Promise<Alumno | null> {
+  const db = await getD1();
+  if (db) {
+    const rows = await db.select().from(alumnos).where(eq(alumnos.rut, rut)).limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      rut: row.rut,
+      nombre: row.nombre,
+      edad: row.edad,
+      estado: row.estado ?? 'activo',
+      createdAt: row.createdAt,
+    };
+  }
+  const store = getMemoryStore();
+  return store.alumnos.find((a) => a.rut === rut) ?? null;
+}
+
+export async function listarAlumnos(estado?: string, query?: string): Promise<Alumno[]> {
+  const db = await getD1();
+  let list: Alumno[];
+  if (db) {
+    const rows = estado
+      ? await db.select().from(alumnos).where(eq(alumnos.estado, estado))
+      : await db.select().from(alumnos);
+    list = rows.map((row) => ({
+      id: row.id,
+      rut: row.rut,
+      nombre: row.nombre,
+      edad: row.edad,
+      estado: row.estado ?? 'activo',
+      createdAt: row.createdAt,
+    }));
+  } else {
+    const store = getMemoryStore();
+    list = estado ? store.alumnos.filter((a) => a.estado === estado) : [...store.alumnos];
+  }
+
+  if (query) {
+    const q = query.toLowerCase();
+    list = list.filter(
+      (a) => a.nombre.toLowerCase().includes(q) || a.rut.toLowerCase().includes(q)
+    );
+  }
+  return list;
+}
+
+export async function crearAlumno(rut: string, nombre: string, edad: number): Promise<Alumno> {
+  const db = await getD1();
+  if (db) {
+    await db.insert(alumnos).values({
+      rut,
+      nombre: nombre.trim(),
+      edad,
+      estado: 'activo',
+    });
+    const created = await buscarAlumnoPorRut(rut);
+    if (!created) throw new Error('Error al crear alumno');
+    return created;
+  }
+
+  const store = getMemoryStore();
+  const nuevo: Alumno = {
+    id: store.nextAlumnoId++,
+    rut,
+    nombre: nombre.trim(),
+    edad,
+    estado: 'activo',
+    createdAt: new Date().toISOString(),
+  };
+  store.alumnos.push(nuevo);
+  return nuevo;
+}
+
+export async function obtenerOCrearTurnoActual(horaInicio = '07:00'): Promise<Turno> {
+  const fecha = todayStr();
+  const [hStr] = horaInicio.split(':');
+  const nextHour = String((parseInt(hStr || '7', 10) + 1) % 24).padStart(2, '0');
+  const horaFin = `${nextHour}:00`;
+  const capacidadMaxConfig = await obtenerCapacidadMaxima();
+
+  const db = await getD1();
+  if (db) {
+    const existing = await db
+      .select()
+      .from(turnos)
+      .where(and(eq(turnos.fecha, fecha), eq(turnos.horaInicio, horaInicio)))
+      .limit(1);
+
+    if (existing[0]) {
+      const t = existing[0];
+      return {
+        id: t.id,
+        fecha: t.fecha,
+        horaInicio: t.horaInicio,
+        horaFin: t.horaFin,
+        capacidadMax: t.capacidadMax ?? capacidadMaxConfig,
+        capacidadActual: t.capacidadActual ?? 0,
+        estado: t.estado ?? 'abierto',
+      };
+    }
+
+    await db.insert(turnos).values({
+      fecha,
+      horaInicio,
+      horaFin,
+      capacidadMax: capacidadMaxConfig,
+      capacidadActual: 0,
+      estado: 'abierto',
+    });
+
+    const created = await db
+      .select()
+      .from(turnos)
+      .where(and(eq(turnos.fecha, fecha), eq(turnos.horaInicio, horaInicio)))
+      .limit(1);
+    const t = created[0];
+    return {
+      id: t.id,
+      fecha: t.fecha,
+      horaInicio: t.horaInicio,
+      horaFin: t.horaFin,
+      capacidadMax: t.capacidadMax ?? capacidadMaxConfig,
+      capacidadActual: t.capacidadActual ?? 0,
+      estado: t.estado ?? 'abierto',
+    };
+  }
+
+  const store = getMemoryStore();
+  let turno = store.turnos.find((t) => t.fecha === fecha && t.horaInicio === horaInicio);
+  if (!turno) {
+    turno = {
+      id: store.nextTurnoId++,
+      fecha,
+      horaInicio,
+      horaFin,
+      capacidadMax: capacidadMaxConfig,
+      capacidadActual: 0,
+      estado: 'abierto',
+    };
+    store.turnos.push(turno);
+  }
+  return turno;
+}
+
+export async function obtenerAsistenciasPorTurno(turnoId: number): Promise<AsistenciaConAlumno[]> {
+  const db = await getD1();
+  if (db) {
+    const rows = await db
+      .select({
+        asistencia: asistencias,
+        alumno: alumnos,
+      })
+      .from(asistencias)
+      .innerJoin(alumnos, eq(asistencias.alumnoId, alumnos.id))
+      .where(eq(asistencias.turnoId, turnoId))
+      .orderBy(desc(asistencias.entrada));
+
+    return rows.map(({ asistencia, alumno }) => ({
+      id: asistencia.id,
+      alumnoId: asistencia.alumnoId,
+      turnoId: asistencia.turnoId,
+      estado: asistencia.estado ?? 'presente',
+      entrada: asistencia.entrada,
+      salida: asistencia.salida,
+      notas: asistencia.notas,
+      alumno: {
+        id: alumno.id,
+        rut: alumno.rut,
+        nombre: alumno.nombre,
+        edad: alumno.edad,
+        estado: alumno.estado ?? 'activo',
+        createdAt: alumno.createdAt,
+      },
+    }));
+  }
+
+  const store = getMemoryStore();
+  return store.asistencias
+    .filter((a) => a.turnoId === turnoId)
+    .sort((a, b) => (b.entrada ?? '').localeCompare(a.entrada ?? ''))
+    .map((a) => {
+      const alumno = store.alumnos.find((u) => u.id === a.alumnoId)!;
+      return { ...a, alumno };
+    })
+    .filter((a) => Boolean(a.alumno));
+}
+
+export async function contarPresentesEnTurno(turnoId: number): Promise<number> {
+  const list = await obtenerAsistenciasPorTurno(turnoId);
+  return list.filter((a) => a.estado === 'presente').length;
+}
+
+export async function registrarAsistencia(
   alumnoId: number,
   turnoId: number,
   entrada: string
-): Asistencia {
-  const db = getDatabase();
-  const stmt = db.prepare(
-    'INSERT INTO asistencias (alumnoId, turnoId, estado, entrada) VALUES (?, ?, ?, ?)'
-  );
-  stmt.run(alumnoId, turnoId, 'presente', entrada);
+): Promise<Asistencia> {
+  const db = await getD1();
+  if (db) {
+    await db.insert(asistencias).values({
+      alumnoId,
+      turnoId,
+      estado: 'presente',
+      entrada,
+      salida: null,
+      notas: null,
+    });
 
-  const result = db.prepare('SELECT * FROM asistencias WHERE alumnoId = ? AND turnoId = ? ORDER BY id DESC LIMIT 1')
-    .get(alumnoId, turnoId) as Asistencia;
-  return result;
+    const rows = await db
+      .select()
+      .from(asistencias)
+      .where(and(eq(asistencias.alumnoId, alumnoId), eq(asistencias.turnoId, turnoId)))
+      .orderBy(desc(asistencias.id))
+      .limit(1);
+
+    const presente = await contarPresentesEnTurno(turnoId);
+    const capacidadMaxConfig = await obtenerCapacidadMaxima();
+    await db
+      .update(turnos)
+      .set({
+        capacidadActual: presente,
+        estado: presente >= capacidadMaxConfig ? 'lleno' : 'abierto',
+      })
+      .where(eq(turnos.id, turnoId));
+
+    const r = rows[0];
+    return {
+      id: r.id,
+      alumnoId: r.alumnoId,
+      turnoId: r.turnoId,
+      estado: r.estado ?? 'presente',
+      entrada: r.entrada,
+      salida: r.salida,
+      notas: r.notas,
+    };
+  }
+
+  const store = getMemoryStore();
+  const nueva: Asistencia = {
+    id: store.nextAsistenciaId++,
+    alumnoId,
+    turnoId,
+    estado: 'presente',
+    entrada,
+    salida: null,
+    notas: null,
+  };
+  store.asistencias.push(nueva);
+  const turno = store.turnos.find((t) => t.id === turnoId);
+  if (turno) {
+    const presentes = store.asistencias.filter(
+      (a) => a.turnoId === turnoId && a.estado === 'presente'
+    ).length;
+    turno.capacidadActual = presentes;
+    turno.estado = presentes >= turno.capacidadMax ? 'lleno' : 'abierto';
+  }
+  return nueva;
 }
 
-export function obtenerAsistenciasPorTurno(turnoId: number): (Asistencia & { alumno: Alumno })[] {
-  const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT a.*, u.id as "alumno.id", u.rut as "alumno.rut", u.nombre as "alumno.nombre",
-           u.edad as "alumno.edad", u.estado as "alumno.estado", u.createdAt as "alumno.createdAt"
-    FROM asistencias a
-    JOIN alumnos u ON a.alumnoId = u.id
-    WHERE a.turnoId = ? AND a.estado = 'presente'
-    ORDER BY a.entrada DESC
-  `);
-  const rows = stmt.all(turnoId) as any[];
+export async function actualizarAsistencia(
+  asistenciaId: number,
+  datos: {
+    entrada?: string | null;
+    salida?: string | null;
+    notas?: string | null;
+    estado?: string;
+    nombre?: string;
+    edad?: number;
+  },
+  env?: Parameters<typeof getDb>[0]
+): Promise<Asistencia | null> {
+  const db = await getD1(env);
+  if (db) {
+    const existing = await db
+      .select()
+      .from(asistencias)
+      .where(eq(asistencias.id, asistenciaId))
+      .limit(1);
+    if (!existing[0]) return null;
 
-  return rows.map(row => ({
-    id: row.id,
-    alumnoId: row.alumnoId,
-    turnoId: row.turnoId,
-    estado: row.estado,
-    entrada: row.entrada,
-    salida: row.salida,
-    notas: row.notas,
-    alumno: {
-      id: row['alumno.id'],
-      rut: row['alumno.rut'],
-      nombre: row['alumno.nombre'],
-      edad: row['alumno.edad'],
-      estado: row['alumno.estado'],
-      createdAt: row['alumno.createdAt'],
+    if (datos.nombre !== undefined || datos.edad !== undefined) {
+      const alumnoUpdate: Record<string, unknown> = {
+        updatedAt: new Date().toISOString(),
+      };
+      if (datos.nombre !== undefined) alumnoUpdate.nombre = datos.nombre.trim();
+      if (datos.edad !== undefined) alumnoUpdate.edad = datos.edad;
+      await db.update(alumnos).set(alumnoUpdate).where(eq(alumnos.id, existing[0].alumnoId));
     }
-  }));
+
+    const updateFields: Record<string, unknown> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (datos.entrada !== undefined) updateFields.entrada = datos.entrada;
+    if (datos.salida !== undefined) updateFields.salida = datos.salida;
+    if (datos.notas !== undefined) updateFields.notas = datos.notas;
+    if (datos.estado !== undefined) updateFields.estado = datos.estado;
+
+    await db.update(asistencias).set(updateFields).where(eq(asistencias.id, asistenciaId));
+
+    const updated = await db
+      .select()
+      .from(asistencias)
+      .where(eq(asistencias.id, asistenciaId))
+      .limit(1);
+
+    const turnoId = existing[0].turnoId;
+    const presente = await contarPresentesEnTurno(turnoId);
+    const capacidadMaxConfig = await obtenerCapacidadMaxima();
+    await db
+      .update(turnos)
+      .set({
+        capacidadActual: presente,
+        estado: presente >= capacidadMaxConfig ? 'lleno' : 'abierto',
+      })
+      .where(eq(turnos.id, turnoId));
+
+    const r = updated[0];
+    return {
+      id: r.id,
+      alumnoId: r.alumnoId,
+      turnoId: r.turnoId,
+      estado: r.estado ?? 'presente',
+      entrada: r.entrada,
+      salida: r.salida,
+      notas: r.notas,
+    };
+  }
+
+  const store = getMemoryStore();
+  const idx = store.asistencias.findIndex((a) => a.id === asistenciaId);
+  if (idx === -1) return null;
+
+  const current = store.asistencias[idx];
+  if (datos.nombre !== undefined || datos.edad !== undefined) {
+    const alumnoIdx = store.alumnos.findIndex((a) => a.id === current.alumnoId);
+    if (alumnoIdx !== -1) {
+      store.alumnos[alumnoIdx] = {
+        ...store.alumnos[alumnoIdx],
+        nombre: datos.nombre !== undefined ? datos.nombre.trim() : store.alumnos[alumnoIdx].nombre,
+        edad: datos.edad !== undefined ? datos.edad : store.alumnos[alumnoIdx].edad,
+      };
+    }
+  }
+
+  const updated: Asistencia = {
+    ...current,
+    entrada: datos.entrada !== undefined ? datos.entrada : current.entrada,
+    salida: datos.salida !== undefined ? datos.salida : current.salida,
+    notas: datos.notas !== undefined ? datos.notas : current.notas,
+    estado: datos.estado !== undefined ? datos.estado : current.estado,
+  };
+  store.asistencias[idx] = updated;
+
+  const turno = store.turnos.find((t) => t.id === current.turnoId);
+  if (turno) {
+    const presentes = store.asistencias.filter(
+      (a) => a.turnoId === current.turnoId && a.estado === 'presente'
+    ).length;
+    turno.capacidadActual = presentes;
+    turno.estado = presentes >= turno.capacidadMax ? 'lleno' : 'abierto';
+  }
+  return updated;
 }
 
-export function eliminarAsistencia(asistenciaId: number): boolean {
-  const db = getDatabase();
-  const stmt = db.prepare('DELETE FROM asistencias WHERE id = ?');
-  const result = stmt.run(asistenciaId);
-  return result.changes > 0;
-}
+export async function eliminarAsistencia(asistenciaId: number): Promise<boolean> {
+  const db = await getD1();
+  if (db) {
+    const existing = await db
+      .select()
+      .from(asistencias)
+      .where(eq(asistencias.id, asistenciaId))
+      .limit(1);
+    if (!existing[0]) return false;
 
-export function obtenerTurnoActual(): any {
-  const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT * FROM turnos
-    WHERE fecha = DATE('now') AND horaInicio = '07:00'
-    LIMIT 1
-  `);
-  return stmt.get();
+    await db.delete(asistencias).where(eq(asistencias.id, asistenciaId));
+
+    const turnoId = existing[0].turnoId;
+    const presente = await contarPresentesEnTurno(turnoId);
+    const capacidadMaxConfig = await obtenerCapacidadMaxima();
+    await db
+      .update(turnos)
+      .set({
+        capacidadActual: presente,
+        estado: presente >= capacidadMaxConfig ? 'lleno' : 'abierto',
+      })
+      .where(eq(turnos.id, turnoId));
+
+    return true;
+  }
+
+  const store = getMemoryStore();
+  const idx = store.asistencias.findIndex((a) => a.id === asistenciaId);
+  if (idx === -1) return false;
+  const turnoId = store.asistencias[idx].turnoId;
+  store.asistencias.splice(idx, 1);
+
+  const turno = store.turnos.find((t) => t.id === turnoId);
+  if (turno) {
+    const presentes = store.asistencias.filter(
+      (a) => a.turnoId === turnoId && a.estado === 'presente'
+    ).length;
+    turno.capacidadActual = presentes;
+    turno.estado = presentes >= turno.capacidadMax ? 'lleno' : 'abierto';
+  }
+  return true;
 }

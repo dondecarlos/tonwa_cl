@@ -1,20 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { buscarAlumnoPorRut, crearAlumno, registrarAsistencia, obtenerAsistenciasPorTurno, obtenerTurnoActual } from '@/lib/db-local';
+import { getSessionUserFromRequest } from '@/lib/auth';
+import { validarRut } from '@/lib/rut';
+import {
+  buscarAlumnoPorRut,
+  crearAlumno,
+  registrarAsistencia,
+  obtenerAsistenciasPorTurno,
+  obtenerOCrearTurnoActual,
+  contarPresentesEnTurno,
+} from '@/lib/db-local';
 
 // GET /api/asistentes
-// Obtener asistencias presentes en turno actual
+// Obtener asistencias del turno actual (o especificado en ?turno=HH:MM)
 export async function GET(req: NextRequest) {
   try {
-    const turno = obtenerTurnoActual();
-
-    if (!turno) {
-      return NextResponse.json(
-        { error: 'No hay turno activo para hoy' },
-        { status: 404 }
-      );
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
 
-    const asistencias = obtenerAsistenciasPorTurno(turno.id);
+    const { searchParams } = new URL(req.url);
+    const horaInicio = searchParams.get('turno') || '07:00';
+
+    const turno = await obtenerOCrearTurnoActual(horaInicio);
+    const asistencias = await obtenerAsistenciasPorTurno(turno.id);
+    const presentes = asistencias.filter((a) => a.estado === 'presente').length;
 
     return NextResponse.json(
       {
@@ -24,9 +34,9 @@ export async function GET(req: NextRequest) {
           fecha: turno.fecha,
           horaInicio: turno.horaInicio,
           horaFin: turno.horaFin,
-          presente: asistencias.length,
+          presente: presentes,
           maximo: turno.capacidadMax,
-          estado: asistencias.length >= turno.capacidadMax ? 'lleno' : 'abierto',
+          estado: presentes >= turno.capacidadMax ? 'lleno' : 'abierto',
         },
         asistencias,
       },
@@ -39,30 +49,40 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/asistentes
-// Registrar alumno nuevo + entrada a sala
+// Registrar entrada a sala (creando alumno si no existe)
 export async function POST(req: NextRequest) {
   try {
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+    if (sessionUser.rol !== 'digitador' && sessionUser.rol !== 'administrador') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol digitador o administrador' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
-    const { rut, nombre, edad } = body;
+    const { rut, nombre, edad, turno: horaInicio } = body ?? {};
 
-    if (!rut || !nombre || !edad) {
-      return NextResponse.json(
-        { error: 'RUT, nombre y edad requeridos' },
-        { status: 400 }
-      );
+    if (!rut || typeof rut !== 'string') {
+      return NextResponse.json({ error: 'RUT requerido' }, { status: 400 });
     }
 
-    const turno = obtenerTurnoActual();
-
-    if (!turno) {
-      return NextResponse.json(
-        { error: 'No hay turno activo para hoy' },
-        { status: 404 }
-      );
+    const validacion = validarRut(rut);
+    if (!validacion.valido || !validacion.rutLimpio) {
+      return NextResponse.json({ error: validacion.mensaje }, { status: 400 });
     }
 
-    // Verificar cupos
-    if (turno.capacidadActual >= turno.capacidadMax) {
+    const rutLimpio = validacion.rutLimpio;
+    const turno = await obtenerOCrearTurnoActual(
+      typeof horaInicio === 'string' && /^\d{2}:\d{2}$/.test(horaInicio) ? horaInicio : '07:00'
+    );
+
+    // Verificar capacidad máxima (25 presentes por turno)
+    const presentesActuales = await contarPresentesEnTurno(turno.id);
+    if (presentesActuales >= turno.capacidadMax) {
       return NextResponse.json(
         { error: 'Cupos llenos para este turno' },
         { status: 409 }
@@ -70,19 +90,61 @@ export async function POST(req: NextRequest) {
     }
 
     // Buscar o crear alumno
-    let alumno = buscarAlumnoPorRut(rut);
+    let alumno = await buscarAlumnoPorRut(rutLimpio);
     if (!alumno) {
-      alumno = crearAlumno(rut, nombre, parseInt(edad as string, 10));
+      if (!nombre || typeof nombre !== 'string' || !nombre.trim()) {
+        return NextResponse.json(
+          { error: 'Nombre requerido para alumno nuevo' },
+          { status: 400 }
+        );
+      }
+
+      const edadNum = Number(edad);
+      if (!Number.isInteger(edadNum) || edadNum <= 15 || edadNum > 120) {
+        return NextResponse.json(
+          { error: 'Edad inválida (debe ser mayor a 15 años)' },
+          { status: 400 }
+        );
+      }
+
+      alumno = await crearAlumno(rutLimpio, nombre.trim(), edadNum);
+    }
+
+    // Evitar duplicado activo en el mismo turno
+    const asistenciasTurno = await obtenerAsistenciasPorTurno(turno.id);
+    const yaPresente = asistenciasTurno.some(
+      (a) => a.alumnoId === alumno!.id && a.estado === 'presente'
+    );
+    if (yaPresente) {
+      return NextResponse.json(
+        { error: 'El alumno ya se encuentra registrado en este turno' },
+        { status: 409 }
+      );
     }
 
     // Registrar asistencia
-    const asistencia = registrarAsistencia(alumno.id, turno.id, new Date().toISOString());
+    const asistencia = await registrarAsistencia(
+      alumno.id,
+      turno.id,
+      new Date().toISOString()
+    );
+
+    const nuevoPresente = presentesActuales + 1;
 
     return NextResponse.json(
       {
         success: true,
         alumno,
         asistencia,
+        turno: {
+          id: turno.id,
+          fecha: turno.fecha,
+          horaInicio: turno.horaInicio,
+          horaFin: turno.horaFin,
+          presente: nuevoPresente,
+          maximo: turno.capacidadMax,
+          estado: nuevoPresente >= turno.capacidadMax ? 'lleno' : 'abierto',
+        },
         message: 'Alumno registrado correctamente',
       },
       { status: 201 }

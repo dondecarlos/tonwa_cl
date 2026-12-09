@@ -1,0 +1,494 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+interface ReporteRow {
+  id: number | string;
+  fecha: string;
+  turno: string;
+  espacio?: string;
+  rut: string;
+  nombre: string;
+  estado: string;
+  capacidadMaxima: number;
+}
+
+interface AuditoriaRow {
+  id: number | string;
+  fecha: string;
+  usuario: string;
+  rol: string;
+  accion: string;
+  entidad: string;
+  detalle: string;
+}
+
+type ReporteTipo = 'clase' | 'semanal' | 'mensual' | 'rango';
+type ReporteSortKey = 'fecha' | 'turno' | 'rut' | 'nombre' | 'estado' | 'capacidadMaxima';
+type AuditSortKey = 'fecha' | 'usuario' | 'rol' | 'accion' | 'entidad';
+
+function getTodayYMD(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export default function ReportesPanel() {
+  const [activeTab, setActiveTab] = useState<'reportes' | 'auditoria'>('reportes');
+
+  // Reportes state
+  const [tipo, setTipo] = useState<ReporteTipo>('semanal');
+  const [fechaInicio, setFechaInicio] = useState(getTodayYMD);
+  const [fechaFin, setFechaFin] = useState(getTodayYMD);
+  const [turnoFiltro, setTurnoFiltro] = useState('07:00');
+  const [rows, setRows] = useState<ReporteRow[]>([]);
+  const [loadingRep, setLoadingRep] = useState(true);
+  const [repSortKey, setRepSortKey] = useState<ReporteSortKey>('fecha');
+  const [repSortDir, setRepSortDir] = useState<'asc' | 'desc'>('desc');
+
+  // Auditoria state
+  const [auditRows, setAuditRows] = useState<AuditoriaRow[]>([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [auditSortKey, setAuditSortKey] = useState<AuditSortKey>('fecha');
+  const [auditSortDir, setAuditSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const cargarReportes = useCallback(async () => {
+    setLoadingRep(true);
+    try {
+      const params = new URLSearchParams({ tipo });
+      if (tipo === 'rango') {
+        params.set('desde', fechaInicio);
+        params.set('hasta', fechaFin);
+      } else if (tipo === 'clase') {
+        params.set('fecha', fechaInicio);
+        params.set('turno', turnoFiltro);
+      }
+      const res = await fetch(`/api/reportes?${params.toString()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : data.registros ?? data.reportes ?? data.items ?? [];
+        setRows(
+          rawList.map((r: Record<string, unknown>, idx: number) => ({
+            id: (r.id as number | string) ?? idx,
+            fecha: String(r.fecha ?? ''),
+            turno: String(r.turno ?? r.horaInicio ?? '—'),
+            espacio: String(r.espacio ?? 'Sala Principal'),
+            rut: String(r.rut ?? ''),
+            nombre: String(r.nombre ?? r.alumno ?? ''),
+            estado: String(r.estado ?? 'presente'),
+            capacidadMaxima: Number(r.capacidadMaxima ?? r.maximo ?? 25),
+          }))
+        );
+      }
+    } finally {
+      setLoadingRep(false);
+    }
+  }, [tipo, fechaInicio, fechaFin, turnoFiltro]);
+
+  const cargarAuditoria = useCallback(async () => {
+    setLoadingAudit(true);
+    try {
+      const res = await fetch('/api/auditoria', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : data.eventos ?? data.auditoria ?? data.items ?? [];
+        setAuditRows(
+          rawList.map((a: Record<string, unknown>, idx: number) => ({
+            id: (a.id as number | string) ?? idx,
+            fecha: String(a.fecha ?? a.createdAt ?? a.timestamp ?? ''),
+            usuario: String(a.usuario ?? a.actor ?? 'sistema'),
+            rol: String(a.rol ?? '—'),
+            accion: String(a.accion ?? a.action ?? ''),
+            entidad: String(a.entidad ?? a.entity ?? '—'),
+            detalle: String(a.detalle ?? a.detail ?? ''),
+          }))
+        );
+      }
+    } finally {
+      setLoadingAudit(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'reportes') {
+      cargarReportes();
+    } else {
+      cargarAuditoria();
+    }
+  }, [activeTab, cargarReportes, cargarAuditoria]);
+
+  const sortedRows = useMemo(() => {
+    return [...rows].sort((a, b) => {
+      let cmp = 0;
+      if (repSortKey === 'capacidadMaxima') {
+        cmp = a.capacidadMaxima - b.capacidadMaxima;
+      } else {
+        cmp = String(a[repSortKey]).localeCompare(String(b[repSortKey]));
+      }
+      return repSortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [rows, repSortKey, repSortDir]);
+
+  const sortedAudit = useMemo(() => {
+    return [...auditRows].sort((a, b) => {
+      const cmp = String(a[auditSortKey]).localeCompare(String(b[auditSortKey]));
+      return auditSortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [auditRows, auditSortKey, auditSortDir]);
+
+  const toggleRepSort = (key: ReporteSortKey) => {
+    if (repSortKey === key) setRepSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setRepSortKey(key);
+      setRepSortDir('asc');
+    }
+  };
+
+  const toggleAuditSort = (key: AuditSortKey) => {
+    if (auditSortKey === key) setAuditSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setAuditSortKey(key);
+      setAuditSortDir('asc');
+    }
+  };
+
+  const handleExportExcel = () => {
+    const headers = ['Fecha', 'Turno', 'Espacio', 'RUT', 'Nombre', 'Estado', 'Capacidad Maxima'];
+    const escapeCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.map(escapeCell).join(';'),
+      ...sortedRows.map((r) =>
+        [r.fecha, r.turno, r.espacio ?? 'Sala Principal', r.rut, r.nombre, r.estado, r.capacidadMaxima]
+          .map(escapeCell)
+          .join(';')
+      ),
+    ];
+    const bom = '\uFEFF';
+    const blob = new Blob([bom + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reporte-asistencia-${tipo}-${getTodayYMD()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportPDF = () => {
+    window.print();
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Tabs */}
+      <div className="flex items-center justify-between flex-wrap gap-3 print:hidden">
+        <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('reportes')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+              activeTab === 'reportes'
+                ? 'bg-emerald-600 text-white'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+            }`}
+          >
+            Reportes de Asistencia
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('auditoria')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+              activeTab === 'auditoria'
+                ? 'bg-emerald-600 text-white'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+            }`}
+          >
+            Trazabilidad / Auditoría
+          </button>
+        </div>
+
+        {activeTab === 'reportes' && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={sortedRows.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+            >
+              Exportar Excel (.csv)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPDF}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
+            >
+              Exportar PDF
+            </button>
+          </div>
+        )}
+      </div>
+
+      {activeTab === 'reportes' ? (
+        <>
+          {/* Filters */}
+          <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 flex flex-wrap items-end gap-3 shadow-xs print:hidden">
+            <div>
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                Tipo de reporte
+              </label>
+              <select
+                value={tipo}
+                onChange={(e) => setTipo(e.target.value as ReporteTipo)}
+                className="px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="clase">Clase particular</option>
+                <option value="semanal">Semanal</option>
+                <option value="mensual">Mensual</option>
+                <option value="rango">Rango de fechas</option>
+              </select>
+            </div>
+
+            {tipo === 'clase' && (
+              <>
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                    Fecha
+                  </label>
+                  <input
+                    type="date"
+                    value={fechaInicio}
+                    onChange={(e) => setFechaInicio(e.target.value)}
+                    className="px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                    Turno
+                  </label>
+                  <select
+                    value={turnoFiltro}
+                    onChange={(e) => setTurnoFiltro(e.target.value)}
+                    className="px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+                  >
+                    <option value="07:00">07:00 - 08:00</option>
+                    <option value="08:00">08:00 - 09:00</option>
+                    <option value="09:00">09:00 - 10:00</option>
+                    <option value="10:00">10:00 - 11:00</option>
+                    <option value="14:00">14:00 - 15:00</option>
+                    <option value="15:00">15:00 - 16:00</option>
+                  </select>
+                </div>
+              </>
+            )}
+
+            {tipo === 'rango' && (
+              <>
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                    Desde
+                  </label>
+                  <input
+                    type="date"
+                    value={fechaInicio}
+                    onChange={(e) => setFechaInicio(e.target.value)}
+                    className="px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                    Hasta
+                  </label>
+                  <input
+                    type="date"
+                    value={fechaFin}
+                    onChange={(e) => setFechaFin(e.target.value)}
+                    className="px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={cargarReportes}
+              className="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90 transition cursor-pointer"
+            >
+              Aplicar filtro
+            </button>
+          </div>
+
+          {/* Report Table */}
+          <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                  Reporte de Asistencia ({tipo})
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  {sortedRows.length} registros encontrados
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px]">
+                <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+                  <tr>
+                    {(
+                      [
+                        ['fecha', 'Fecha'],
+                        ['turno', 'Turno'],
+                        ['rut', 'RUT'],
+                        ['nombre', 'Alumno'],
+                        ['capacidadMaxima', 'Capacidad Máx.'],
+                        ['estado', 'Estado'],
+                      ] as [ReporteSortKey, string][]
+                    ).map(([key, label]) => (
+                      <th key={key} className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                        <button
+                          type="button"
+                          onClick={() => toggleRepSort(key)}
+                          className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                        >
+                          <span>{label}</span>
+                          <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                            {repSortKey === key ? (repSortDir === 'asc' ? '↑' : '↓') : ''}
+                          </span>
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                  {loadingRep ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                        Cargando reporte...
+                      </td>
+                    </tr>
+                  ) : sortedRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                        No hay registros para el filtro seleccionado.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedRows.map((r) => (
+                      <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                        <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
+                          {r.fecha}
+                        </td>
+                        <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
+                          {r.turno}
+                        </td>
+                        <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {r.rut}
+                        </td>
+                        <td className="px-5 py-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                          {r.nombre}
+                        </td>
+                        <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                          {r.capacidadMaxima} cupos
+                        </td>
+                        <td className="px-5 py-3 text-sm">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
+                            {r.estado}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : (
+        /* Trazabilidad / Auditoria Tab */
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                Registro de Trazabilidad y Auditoría
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                {sortedAudit.length} eventos registrados · Quién hizo qué y cuándo
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px]">
+              <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+                <tr>
+                  {(
+                    [
+                      ['fecha', 'Fecha / Hora'],
+                      ['usuario', 'Usuario'],
+                      ['rol', 'Rol'],
+                      ['accion', 'Acción'],
+                      ['entidad', 'Entidad'],
+                    ] as [AuditSortKey, string][]
+                  ).map(([key, label]) => (
+                    <th key={key} className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                      <button
+                        type="button"
+                        onClick={() => toggleAuditSort(key)}
+                        className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                      >
+                        <span>{label}</span>
+                        <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                          {auditSortKey === key ? (auditSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </span>
+                      </button>
+                    </th>
+                  ))}
+                  <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                    Detalle
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                {loadingAudit ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                      Cargando trazabilidad...
+                    </td>
+                  </tr>
+                ) : sortedAudit.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                      Sin eventos de auditoría registrados.
+                    </td>
+                  </tr>
+                ) : (
+                  sortedAudit.map((ev) => (
+                    <tr key={ev.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                      <td className="px-5 py-3 text-xs font-mono tabular-nums text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+                        {ev.fecha}
+                      </td>
+                      <td className="px-5 py-3 text-sm font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                        {ev.usuario}
+                      </td>
+                      <td className="px-5 py-3 text-xs uppercase text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                        {ev.rol}
+                      </td>
+                      <td className="px-5 py-3 text-xs font-mono text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                        {ev.accion}
+                      </td>
+                      <td className="px-5 py-3 text-xs text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                        {ev.entidad}
+                      </td>
+                      <td className="px-5 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                        {ev.detalle}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

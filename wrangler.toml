@@ -1,8 +1,23 @@
 # Wrangler config for vinext + Cloudflare Workers
-# Actual config in cloudflare.config.ts
-name = "gym-tonwa-cl"
-compatibility_date = "2026-12-08"
+# Keep Worker name and D1 binding aligned with cloudflare.config.ts
+name = "tonwa-gym"
+main = "dist-cf/bundle/index.js"
+compatibility_date = "2025-12-01"
+compatibility_flags = ["nodejs_compat"]
 
-[build]
-command = "npm run build"
-cwd = "."
+routes = [
+  { pattern = "gym.tonwa.cl/*", zone_name = "tonwa.cl" }
+]
+
+[assets]
+directory = "dist-cf/assets"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+run_worker_first = ["/*", "!/_next/static/*", "!/*/_next/static/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tonwa-gym-db"
+database_id = "4982ed44-3843-4a1c-8c65-3f435146934e"
+migrations_dir = "migrations"

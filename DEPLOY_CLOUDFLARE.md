@@ -1,72 +1,95 @@
-# Deploy Sala de Máquinas a Cloudflare Pages
+# Deploy Sala de Máquinas a Cloudflare Workers (Vinext + D1)
 
 ## Requisitos
-- Cloudflare account (gratis)
-- Dominio gym.tonwa.cl en Cloudflare (ya configurado)
-- `wrangler` CLI autenticado
+- Cuenta de Cloudflare (tier gratuito compatible)
+- Dominio `gym.tonwa.cl` gestionado en Cloudflare DNS
+- `wrangler` CLI autenticado (`npx wrangler login`) o deploy automático vía GitHub → Cloudflare Workers
+- Node.js y dependencias instaladas (`npm install` en `tonwa_cl/`)
 
-## Pasos
+## Arquitectura (Single Worker)
+- **Worker**: `tonwa-gym` (`wrangler.toml` y `cloudflare.config.ts`)
+- **Base de datos D1**: `tonwa-gym-db` (binding `DB`)
+- **Sin service binding externo**: No usa `response-store` separado ni Workers "Hello World"
 
-### 1. Autenticarse con Cloudflare
+---
+
+## Pasos de Despliegue
+
+### 1. Autenticarse con Cloudflare (si despliegas vía CLI)
 ```bash
-wrangler login
+npx wrangler login
 ```
 
-### 2. Crear D1 Database en Cloudflare (Remote)
+### 2. Crear la base de datos D1 en Cloudflare
 ```bash
-wrangler d1 create tonwa --remote
-# Guardará el ID en wrangler.toml
+npx wrangler d1 create tonwa-gym-db
 ```
+Copiar el `database_id` generado por Cloudflare y actualizar:
+- `tonwa_cl/wrangler.toml`:
+  ```toml
+  [[d1_databases]]
+  binding = "DB"
+  database_name = "tonwa-gym-db"
+  database_id = "<YOUR_D1_DATABASE_ID>"
+  migrations_dir = "migrations"
+  ```
+- (Opcional si se requiere UUID explícito en `cf`) `tonwa_cl/cloudflare.config.ts`:
+  ```ts
+  DB: bindings.d1({ name: "tonwa-gym-db", id: "<YOUR_D1_DATABASE_ID>" })
+  ```
 
-### 3. Ejecutar migrations en D1
+### 3. Ejecutar migraciones en D1 (remoto)
 ```bash
-wrangler d1 execute tonwa --remote --file=migrations/0001_init.sql
+npx wrangler d1 execute tonwa-gym-db --remote --file=migrations/0001_init.sql
 ```
 
-### 4. Actualizar wrangler.toml con ID de BD
-```toml
-[[env.production.d1_databases]]
-binding = "DB"
-database_name = "tonwa"
-id = "<ID_DE_CLOUDFLARE>"
-```
+### 4. Configurar Variables de Ambiente en Cloudflare Workers
+En **Cloudflare Dashboard → Workers & Pages → `tonwa-gym` → Settings → Variables and Secrets**:
+- `ADMIN_USER`: `admin` (o usuario definido)
+- `ADMIN_PASSWORD`: contraseña fuerte (mínimo 12 caracteres, distinta a `admin`)
+- `NODE_ENV`: `production`
 
-### 5. Build
+*(Nota: `.env.local` contiene solo valores no secretos para desarrollo local.)*
+
+### 5. Build local de verificación
 ```bash
 npm run build
 ```
 
-### 6. Deploy a Cloudflare Pages
+### 6. Desplegar Worker `tonwa-gym`
+
+**Opción A — CLI (`vinext` + Cloudflare Workers):**
 ```bash
-wrangler pages deploy .next/static --project-name=tonwa-gym
+npm run deploy:vinext
 ```
 
-### 7. Configurar dominio en Cloudflare Dashboard
-- Ir a: Cloudflare Dashboard → Pages
-- Proyecto: tonwa-gym
-- Ir a Settings → Domain
-- Custom domain: gym.tonwa.cl
-- Verifier CNAME en DNS de Cloudflare
+**Opción B — Cloudflare Dashboard (GitHub auto-deploy):**
+1. **Workers & Pages → Create application → Connect to Git** (`dondecarlos/tonwa-cl`, rama `main`).
+2. **Project name**: `tonwa-gym`
+3. **Root directory**: `tonwa_cl`
+4. **Build command**: `npm run build`
+5. **Deploy command**: `npm run deploy:vinext`
 
-## Post-Deploy
+### 7. Configurar Dominio Custom (`gym.tonwa.cl`)
+1. Ir a **Cloudflare Dashboard → Workers & Pages → `tonwa-gym` → Settings → Domains & Routes**.
+2. Agregar Custom Domain: `gym.tonwa.cl`.
+3. Verificar que el registro DNS en `tonwa.cl` apunte correctamente (Cloudflare gestiona el registro automáticamente al añadir el Custom Domain).
 
-**URL Live:**
-```
-https://gym.tonwa.cl
-```
+---
 
-**Credenciales Demo:**
-- Usuario: admin
-- Password: admin
+## Verificación Post-Deploy
 
-**Features Operativas:**
-✓ Login
-✓ Dashboard con tabla de asistentes
-✓ Registro de alumnos nuevos
-✓ DB SQLite (D1) sincronizada
-✓ ABM (edit/delete asistencias)
-
-## Limpieza Local
 ```bash
-rm tonwa.db migrations/  # Optional
+curl https://gym.tonwa.cl/api/asistentes
+# Debe devolver JSON válido, nunca "Hello world"
+
+curl -I https://gym.tonwa.cl/
+# Debe responder HTTP 200 con HTML de la aplicación
 ```
+
+**Features operativas esperadas:**
+- Login protegido con `ADMIN_USER` / `ADMIN_PASSWORD`
+- Dashboard con tabla de asistentes y cupos por turno
+- Validación de RUT chileno y registro de alumnos nuevos
+- Persistencia remota en Cloudflare D1 (`tonwa-gym-db` vía binding `DB`)
+- Edición y eliminación de asistencias
