@@ -143,6 +143,12 @@ function parseTimeToMinutes(timeStr: string): number {
   return h * 60 + m;
 }
 
+function minutesToHHMM(totalMinutes: number): string {
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 function formatHourLabel(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`;
 }
@@ -282,6 +288,11 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     horaFin?: string;
     profesor?: string;
   } | null>(null);
+
+  // Drag & Drop state (Día & Semana)
+  const [draggedBloque, setDraggedBloque] = useState<BloqueCalendario | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ diaSemana: number; hora: string } | null>(null);
+  const [movingBloqueId, setMovingBloqueId] = useState<number | null>(null);
 
   // Update live clock every 30s
   useEffect(() => {
@@ -647,6 +658,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     }
   };
 
+  const openConflictFromResponse = useCallback((data: Record<string, unknown>) => {
+    const conflicto = data?.conflicto as Record<string, unknown> | undefined;
+    setConflictAlert({
+      message:
+        typeof data?.error === 'string' && data.error
+          ? data.error
+          : 'La sala ya se encuentra utilizada en ese horario. Selecciona otro horario disponible.',
+      espacio: typeof conflicto?.espacio_nombre === 'string' ? conflicto.espacio_nombre : undefined,
+      horaInicio: typeof conflicto?.hora_inicio === 'string' ? conflicto.hora_inicio : undefined,
+      horaFin: typeof conflicto?.hora_fin === 'string' ? conflicto.hora_fin : undefined,
+      profesor: typeof conflicto?.profesor_nombre === 'string' ? conflicto.profesor_nombre : undefined,
+    });
+  }, []);
+
   const handleGuardarBloque = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!blkEspacioId || !blkProfesor.trim()) return;
@@ -676,16 +701,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 409) {
-          const conflicto = data?.conflicto as Record<string, unknown> | undefined;
-          setConflictAlert({
-            message:
-              data.error ||
-              'La sala ya se encuentra utilizada en ese horario. Selecciona otro horario disponible.',
-            espacio: typeof conflicto?.espacio_nombre === 'string' ? conflicto.espacio_nombre : undefined,
-            horaInicio: typeof conflicto?.hora_inicio === 'string' ? conflicto.hora_inicio : undefined,
-            horaFin: typeof conflicto?.hora_fin === 'string' ? conflicto.hora_fin : undefined,
-            profesor: typeof conflicto?.profesor_nombre === 'string' ? conflicto.profesor_nombre : undefined,
-          });
+          openConflictFromResponse(data as Record<string, unknown>);
           return;
         }
         setFeedback({
@@ -707,6 +723,102 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       setFeedback({ type: 'error', message: 'Error de conexión al guardar bloque' });
     } finally {
       setSavingBloque(false);
+    }
+  };
+
+  const handleDropOnSlot = async (targetDiaSemana: number, targetHoraInicio: string) => {
+    const item = draggedBloque;
+    setDraggedBloque(null);
+    setDropTarget(null);
+    if (!canManage || !item) return;
+
+    if (item.diaSemana === targetDiaSemana && item.horaInicio === targetHoraInicio) {
+      return;
+    }
+
+    const rawDuration = parseTimeToMinutes(item.horaFin) - parseTimeToMinutes(item.horaInicio);
+    const durationMin = Math.max(30, Math.round(rawDuration / 30) * 30);
+    const endMinutes = parseTimeToMinutes(targetHoraInicio) + durationMin;
+
+    if (endMinutes > END_HOUR * 60) {
+      setFeedback({
+        type: 'error',
+        message: `El bloque de ${durationMin} min no cabe en ${targetHoraInicio} (supera las ${formatHourLabel(END_HOUR)})`,
+      });
+      return;
+    }
+
+    const newHoraFin = minutesToHHMM(endMinutes);
+    setMovingBloqueId(item.id);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/calendario/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          espacio_id: item.espacioId,
+          profesor_nombre: item.profesor,
+          dia_semana: targetDiaSemana,
+          hora_inicio: targetHoraInicio,
+          hora_fin: newHoraFin,
+          capacidad_clase: item.capacidad,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409) {
+          openConflictFromResponse(data as Record<string, unknown>);
+          return;
+        }
+        setFeedback({
+          type: 'error',
+          message: data.error || 'No se pudo mover el horario',
+        });
+        return;
+      }
+      await cargarDatos();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al mover el horario' });
+    } finally {
+      setMovingBloqueId(null);
+    }
+  };
+
+  const handleCardDragStart = (e: React.DragEvent<HTMLDivElement>, bloque: BloqueCalendario) => {
+    if (!canManage) return;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(bloque.id));
+    setDraggedBloque(bloque);
+  };
+
+  const handleCardDragEnd = () => {
+    setDraggedBloque(null);
+    setDropTarget(null);
+  };
+
+  const handleSlotDragOver = (
+    e: React.DragEvent<HTMLDivElement>,
+    diaSemana: number,
+    hora: string
+  ) => {
+    if (!canManage || !draggedBloque) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dropTarget?.diaSemana !== diaSemana || dropTarget?.hora !== hora) {
+      setDropTarget({ diaSemana, hora });
+    }
+  };
+
+  const handleSlotDragLeave = (
+    e: React.DragEvent<HTMLDivElement>,
+    diaSemana: number,
+    hora: string
+  ) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setDropTarget((prev) =>
+        prev?.diaSemana === diaSemana && prev?.hora === hora ? null : prev
+      );
     }
   };
 
@@ -1046,21 +1158,40 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   isSelectedToday ? 'bg-zinc-50/35 dark:bg-zinc-800/15' : ''
                 }`}
               >
-                {HOURS.slice(0, -1).map((hour) => (
-                  <div
-                    key={hour}
-                    onClick={() => handleSlotClick(selectedDiaNum, hour)}
-                    className={`border-b border-zinc-200/70 dark:border-zinc-800/80 ${
-                      canManage ? 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 cursor-pointer' : ''
-                    } transition-colors`}
-                    style={{ height: HOUR_HEIGHT }}
-                    title={
-                      canManage
-                        ? `Agregar horario ${selectedDiaInfo.label} ${formatHourLabel(hour)}`
-                        : undefined
-                    }
-                  />
-                ))}
+                {HOURS.slice(0, -1).map((hour) => {
+                  const horaLabel = formatHourLabel(hour);
+                  const isDropTarget =
+                    canManage &&
+                    draggedBloque !== null &&
+                    dropTarget?.diaSemana === selectedDiaNum &&
+                    dropTarget?.hora === horaLabel;
+
+                  return (
+                    <div
+                      key={hour}
+                      onClick={() => handleSlotClick(selectedDiaNum, hour)}
+                      onDragOver={(e) => handleSlotDragOver(e, selectedDiaNum, horaLabel)}
+                      onDragLeave={(e) => handleSlotDragLeave(e, selectedDiaNum, horaLabel)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropOnSlot(selectedDiaNum, horaLabel);
+                      }}
+                      className={`border-b border-zinc-200/70 dark:border-zinc-800/80 ${
+                        canManage ? 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 cursor-pointer' : ''
+                      } ${
+                        isDropTarget
+                          ? 'ring-2 ring-inset ring-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                          : ''
+                      } transition-colors`}
+                      style={{ height: HOUR_HEIGHT }}
+                      title={
+                        canManage
+                          ? `Agregar horario ${selectedDiaInfo.label} ${horaLabel}`
+                          : undefined
+                      }
+                    />
+                  );
+                })}
 
                 {/* Rich Event Cards */}
                 {layoutDayBloques(selectedDayBloques).map(({ bloque, top, height, col, totalCols }) => {
@@ -1070,15 +1201,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                   const widthPct = 100 / totalCols;
                   const leftPct = col * widthPct;
                   const isCompact = height < 56;
+                  const isDraggingThis = draggedBloque?.id === bloque.id;
+                  const isMovingThis = movingBloqueId === bloque.id;
 
                   return (
                     <div
                       key={bloque.id}
+                      draggable={canManage}
+                      onDragStart={(e) => handleCardDragStart(e, bloque)}
+                      onDragEnd={handleCardDragEnd}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (canManage) openEditBloqueModal(bloque);
                       }}
-                      title={canManage ? 'Clic para editar o eliminar este horario' : undefined}
+                      title={canManage ? 'Arrastra para mover o clic para editar' : undefined}
                       style={{
                         top: `${top + 1}px`,
                         height: `${height}px`,
@@ -1086,8 +1222,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         width: `calc(${widthPct}% - 12px)`,
                       }}
                       className={`absolute z-10 rounded-xl border px-3 py-2 overflow-hidden transition group shadow-2xs ${palette.card} ${
-                        canManage ? 'cursor-pointer' : ''
-                      }`}
+                        canManage ? 'cursor-grab active:cursor-grabbing' : ''
+                      } ${isDraggingThis ? 'opacity-45 scale-[0.99]' : ''} ${
+                        isMovingThis ? 'opacity-60' : ''
+                      } ${draggedBloque ? 'pointer-events-none' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
@@ -1347,17 +1485,36 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                       }`}
                     >
                       {/* Hour Slots Background */}
-                      {HOURS.slice(0, -1).map((hour, idx) => (
-                        <div
-                          key={hour}
-                          onClick={() => handleSlotClick(dia.num, hour)}
-                          className={`border-b border-zinc-200/70 dark:border-zinc-800/80 ${
-                            canManage ? 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 cursor-pointer' : ''
-                          } transition-colors`}
-                          style={{ height: HOUR_HEIGHT }}
-                          title={canManage ? `Agregar horario ${dia.label} ${formatHourLabel(hour)}` : undefined}
-                        />
-                      ))}
+                      {HOURS.slice(0, -1).map((hour) => {
+                        const horaLabel = formatHourLabel(hour);
+                        const isDropTarget =
+                          canManage &&
+                          draggedBloque !== null &&
+                          dropTarget?.diaSemana === dia.num &&
+                          dropTarget?.hora === horaLabel;
+
+                        return (
+                          <div
+                            key={hour}
+                            onClick={() => handleSlotClick(dia.num, hour)}
+                            onDragOver={(e) => handleSlotDragOver(e, dia.num, horaLabel)}
+                            onDragLeave={(e) => handleSlotDragLeave(e, dia.num, horaLabel)}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              handleDropOnSlot(dia.num, horaLabel);
+                            }}
+                            className={`border-b border-zinc-200/70 dark:border-zinc-800/80 ${
+                              canManage ? 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 cursor-pointer' : ''
+                            } ${
+                              isDropTarget
+                                ? 'ring-2 ring-inset ring-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                                : ''
+                            } transition-colors`}
+                            style={{ height: HOUR_HEIGHT }}
+                            title={canManage ? `Agregar horario ${dia.label} ${horaLabel}` : undefined}
+                          />
+                        );
+                      })}
 
                       {/* Event Blocks */}
                       {positioned.map(({ bloque, top, height, col, totalCols }) => {
@@ -1367,15 +1524,20 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                         const widthPct = 100 / totalCols;
                         const leftPct = col * widthPct;
                         const isCompact = height < 54;
+                        const isDraggingThis = draggedBloque?.id === bloque.id;
+                        const isMovingThis = movingBloqueId === bloque.id;
 
                         return (
                           <div
                             key={bloque.id}
+                            draggable={canManage}
+                            onDragStart={(e) => handleCardDragStart(e, bloque)}
+                            onDragEnd={handleCardDragEnd}
                             onClick={(e) => {
                               e.stopPropagation();
                               if (canManage) openEditBloqueModal(bloque);
                             }}
-                            title={canManage ? 'Clic para editar o eliminar este horario' : undefined}
+                            title={canManage ? 'Arrastra para mover o clic para editar' : undefined}
                             style={{
                               top: `${top + 1}px`,
                               height: `${height}px`,
@@ -1383,8 +1545,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                               width: `calc(${widthPct}% - 6px)`,
                             }}
                             className={`absolute z-10 rounded-lg border p-1.5 sm:p-2 overflow-hidden transition group shadow-2xs ${palette.card} ${
-                              canManage ? 'cursor-pointer' : ''
-                            }`}
+                              canManage ? 'cursor-grab active:cursor-grabbing' : ''
+                            } ${isDraggingThis ? 'opacity-45 scale-[0.99]' : ''} ${
+                              isMovingThis ? 'opacity-60' : ''
+                            } ${draggedBloque ? 'pointer-events-none' : ''}`}
                           >
                             <div className="flex items-start justify-between gap-1">
                               <div className="flex items-center gap-1.5 min-w-0">
