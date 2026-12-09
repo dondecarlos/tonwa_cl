@@ -163,6 +163,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     canManageAttendance ? 'asistencia' : 'cupos'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
 
   // Sorting for Attendance table
   type AttendanceSortKey = 'rut' | 'nombre' | 'edad' | 'entrada' | 'salida' | 'estado';
@@ -471,10 +472,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         onLogout={onLogout}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        desktopHidden={sidebarHidden}
+        onToggleDesktop={() => setSidebarHidden((v) => !v)}
       />
 
       {/* Content wrapper shifted right on desktop */}
-      <div className="lg:pl-60 flex flex-col min-h-screen min-w-0">
+      <div className={`${sidebarHidden ? '' : 'lg:pl-60 '}flex flex-col min-h-screen min-w-0`}>
         {/* Top Bar */}
         <header className="bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 backdrop-blur-xs sticky top-0 z-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex items-center justify-between gap-3">
@@ -489,6 +492,18 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   <line x1="3" y1="6" x2="21" y2="6" />
                   <line x1="3" y1="12" x2="21" y2="12" />
                   <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarHidden((v) => !v)}
+                aria-label={sidebarHidden ? 'Mostrar menú lateral' : 'Ocultar menú lateral'}
+                title={sidebarHidden ? 'Mostrar menú lateral' : 'Ocultar menú lateral'}
+                className="hidden lg:inline-flex p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0 transition cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <line x1="9" y1="3" x2="9" y2="21" />
                 </svg>
               </button>
               <div className="min-w-0">
