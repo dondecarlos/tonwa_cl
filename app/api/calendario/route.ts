@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   crearHorario,
+  HorarioSolapadoError,
   listarHorarios,
   registrarAuditoria,
 } from '@/lib/espacios';
 
-const TIME_RE = /^\d{2}:\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const HALF_HOUR_RE = /^([01]\d|2[0-3]):(00|30)$/;
 
 export async function GET(req: NextRequest) {
   try {
@@ -27,6 +29,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, horarios }, { status: 200 });
   } catch (error) {
+    if (error instanceof HorarioSolapadoError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
@@ -72,7 +80,19 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    if (!TIME_RE.test(hora_inicio) || !TIME_RE.test(hora_fin) || hora_inicio >= hora_fin) {
+    if (!TIME_RE.test(hora_inicio) || !TIME_RE.test(hora_fin)) {
+      return NextResponse.json(
+        { error: 'hora_inicio y hora_fin deben tener formato HH:mm con inicio < fin' },
+        { status: 400 }
+      );
+    }
+    if (!HALF_HOUR_RE.test(hora_inicio) || !HALF_HOUR_RE.test(hora_fin)) {
+      return NextResponse.json(
+        { error: 'Los horarios solo permiten bloques de 30 minutos o 1 hora (:00 o :30)' },
+        { status: 400 }
+      );
+    }
+    if (hora_inicio >= hora_fin) {
       return NextResponse.json(
         { error: 'hora_inicio y hora_fin deben tener formato HH:mm con inicio < fin' },
         { status: 400 }
@@ -108,6 +128,12 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof HorarioSolapadoError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }

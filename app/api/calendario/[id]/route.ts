@@ -3,10 +3,13 @@ import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   actualizarHorario,
   eliminarHorario,
+  HorarioInvalidoError,
+  HorarioSolapadoError,
   registrarAuditoria,
 } from '@/lib/espacios';
 
-const TIME_RE = /^\d{2}:\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const HALF_HOUR_RE = /^([01]\d|2[0-3]):(00|30)$/;
 
 export async function PUT(
   req: NextRequest,
@@ -73,12 +76,24 @@ export async function PUT(
       if (!TIME_RE.test(h)) {
         return NextResponse.json({ error: 'hora_inicio debe tener formato HH:mm' }, { status: 400 });
       }
+      if (!HALF_HOUR_RE.test(h)) {
+        return NextResponse.json(
+          { error: 'Los horarios solo permiten bloques de 30 minutos o 1 hora (:00 o :30)' },
+          { status: 400 }
+        );
+      }
       updates.hora_inicio = h;
     }
     if (body?.hora_fin !== undefined) {
       const h = typeof body.hora_fin === 'string' ? body.hora_fin.trim() : '';
       if (!TIME_RE.test(h)) {
         return NextResponse.json({ error: 'hora_fin debe tener formato HH:mm' }, { status: 400 });
+      }
+      if (!HALF_HOUR_RE.test(h)) {
+        return NextResponse.json(
+          { error: 'Los horarios solo permiten bloques de 30 minutos o 1 hora (:00 o :30)' },
+          { status: 400 }
+        );
       }
       updates.hora_fin = h;
     }
@@ -114,6 +129,15 @@ export async function PUT(
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof HorarioSolapadoError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
+    if (error instanceof HorarioInvalidoError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
@@ -159,6 +183,15 @@ export async function DELETE(
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof HorarioSolapadoError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
+    if (error instanceof HorarioInvalidoError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
