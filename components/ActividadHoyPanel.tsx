@@ -29,6 +29,13 @@ interface ActividadEspacioItem {
 }
 
 interface ActividadHoyResumen {
+  totalGeneralHoy: number;
+  totalMaquinasHoy: number;
+  totalCanchasHoy: number;
+  canchasBloquesHoy: number;
+  totalOtrasSalasHoy: number;
+  otrasSalasBloquesHoy: number;
+  nuevosRegistrosHoy: number;
   totalParticipantes: number;
   bloquesConPublico: number;
   bloquesSinPublico: number;
@@ -287,12 +294,33 @@ function parseActividadHoyPayload(raw: Record<string, unknown>): ActividadHoySta
     resumenObj.total_canchas_salas ??
     resumenObj.totalCanchasSalas;
 
+  const totalGeneralHoy = Number(
+    resumenObj.total_general_hoy ?? computedTotalParticipantes
+  );
+  const totalMaquinasHoy = Number(
+    resumenObj.total_maquinas_hoy ??
+      resumenObj.total_participantes_maquinas ??
+      computedParticipantesMaquinas
+  );
+  const totalCanchasHoy = Number(resumenObj.total_canchas_hoy ?? 0);
+  const canchasBloquesHoy = Number(resumenObj.canchas_bloques_hoy ?? 0);
+  const totalOtrasSalasHoy = Number(resumenObj.total_otras_salas_hoy ?? 0);
+  const otrasSalasBloquesHoy = Number(resumenObj.otras_salas_bloques_hoy ?? 0);
+  const nuevosRegistrosHoy = Number(resumenObj.nuevos_registros_hoy ?? 0);
+
   return {
     horaChile,
     horaApertura,
     bloquesMaquinas,
     canchasSalas,
     resumen: {
+      totalGeneralHoy,
+      totalMaquinasHoy,
+      totalCanchasHoy,
+      canchasBloquesHoy,
+      totalOtrasSalasHoy,
+      otrasSalasBloquesHoy,
+      nuevosRegistrosHoy,
       totalParticipantes:
         totalParticipantesRaw !== undefined && totalParticipantesRaw !== null
           ? Number(totalParticipantesRaw)
@@ -325,6 +353,13 @@ export default function ActividadHoyPanel() {
     bloquesMaquinas: [],
     canchasSalas: [],
     resumen: {
+      totalGeneralHoy: 0,
+      totalMaquinasHoy: 0,
+      totalCanchasHoy: 0,
+      canchasBloquesHoy: 0,
+      totalOtrasSalasHoy: 0,
+      otrasSalasBloquesHoy: 0,
+      nuevosRegistrosHoy: 0,
       totalParticipantes: 0,
       bloquesConPublico: 0,
       bloquesSinPublico: 0,
@@ -552,40 +587,61 @@ export default function ActividadHoyPanel() {
           })}
         </div>
 
-        {/* KPIs Resumen */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Total participantes hoy
+        {/* KPIs Generales del Día (Total, Máquinas, Canchas, Otras Salas, Registrados Hoy) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              Total General Hoy
             </p>
-            <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalParticipantes}
+            <p className="text-2xl font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-1">
+              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalGeneralHoy}
             </p>
-          </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Bloques con público
-            </p>
-            <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.bloquesConPublico}
+            <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+              Personas / cupos activos hoy
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
             <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Bloques sin público (0)
+              Sala de Máquinas (Hoy)
             </p>
-            <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5">
-              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.bloquesSinPublico}
+            <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
+              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalMaquinasHoy}
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+              {actividadHoy.resumen.bloquesConPublico} con público · {actividadHoy.resumen.bloquesSinPublico} en 0
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
             <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Actividades en Canchas/Salas
+              Canchas / Vóleibol (Hoy)
             </p>
-            <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5">
-              {loading && !actividadHoy.disponible
-                ? '—'
-                : actividadHoy.resumen.actividadesCanchasSalas}
+            <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
+              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalCanchasHoy}
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+              {actividadHoy.resumen.canchasBloquesHoy} actividades hoy
+            </p>
+          </div>
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Otras Salas / Clases
+            </p>
+            <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
+              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.totalOtrasSalasHoy}
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+              {actividadHoy.resumen.otrasSalasBloquesHoy} actividades hoy
+            </p>
+          </div>
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Registrados Hoy (Nuevos)
+            </p>
+            <p className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
+              {loading && !actividadHoy.disponible ? '—' : actividadHoy.resumen.nuevosRegistrosHoy}
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Nuevos alumnos ingresados hoy
             </p>
           </div>
         </div>
