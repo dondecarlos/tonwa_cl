@@ -6,7 +6,7 @@ import {
   crearAlumno,
   registrarAsistencia,
   obtenerAsistenciasPorTurno,
-  obtenerOCrearTurnoActual,
+  resolverTurnoActualChile,
   contarPresentesEnTurno,
 } from '@/lib/db-local';
 
@@ -20,15 +20,48 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const horaInicio = searchParams.get('turno') || '07:00';
+    const turnoParam = searchParams.get('turno');
+    const horaInicioSolicitada =
+      turnoParam && /^\d{2}:\d{2}$/.test(turnoParam) ? turnoParam : null;
 
-    const turno = await obtenerOCrearTurnoActual(horaInicio);
+    const evaluacion = await resolverTurnoActualChile(horaInicioSolicitada);
+
+    if (evaluacion.sinTurnosDisponibles || !evaluacion.turno) {
+      return NextResponse.json(
+        {
+          success: true,
+          sinTurnosDisponibles: true,
+          cierreAnticipadoMin: evaluacion.cierreAnticipadoMin,
+          horaLimiteIngreso: null,
+          ingresoCerrado: true,
+          horaActualChile: evaluacion.horaActualChile,
+          fechaChile: evaluacion.fechaChile,
+          turno: null,
+          asistencias: [],
+        },
+        { status: 200 }
+      );
+    }
+
+    const { turno } = evaluacion;
     const asistencias = await obtenerAsistenciasPorTurno(turno.id);
     const presentes = asistencias.filter((a) => a.estado === 'presente').length;
+    const estadoTurno =
+      turno.estado === 'cerrado'
+        ? 'cerrado'
+        : presentes >= turno.capacidadMax
+          ? 'lleno'
+          : 'abierto';
 
     return NextResponse.json(
       {
         success: true,
+        sinTurnosDisponibles: false,
+        cierreAnticipadoMin: evaluacion.cierreAnticipadoMin,
+        horaLimiteIngreso: evaluacion.horaLimiteIngreso,
+        ingresoCerrado: evaluacion.ingresoCerrado,
+        horaActualChile: evaluacion.horaActualChile,
+        fechaChile: evaluacion.fechaChile,
         turno: {
           id: turno.id,
           fecha: turno.fecha,
@@ -36,7 +69,10 @@ export async function GET(req: NextRequest) {
           horaFin: turno.horaFin,
           presente: presentes,
           maximo: turno.capacidadMax,
-          estado: presentes >= turno.capacidadMax ? 'lleno' : 'abierto',
+          estado: estadoTurno,
+          cierreAnticipadoMin: evaluacion.cierreAnticipadoMin,
+          horaLimiteIngreso: evaluacion.horaLimiteIngreso,
+          ingresoCerrado: evaluacion.ingresoCerrado,
         },
         asistencias,
       },
@@ -76,9 +112,34 @@ export async function POST(req: NextRequest) {
     }
 
     const rutLimpio = validacion.rutLimpio;
-    const turno = await obtenerOCrearTurnoActual(
-      typeof horaInicio === 'string' && /^\d{2}:\d{2}$/.test(horaInicio) ? horaInicio : '07:00'
-    );
+    const horaInicioSolicitada =
+      typeof horaInicio === 'string' && /^\d{2}:\d{2}$/.test(horaInicio) ? horaInicio : null;
+    const evaluacion = await resolverTurnoActualChile(horaInicioSolicitada);
+
+    if (evaluacion.sinTurnosDisponibles || !evaluacion.turno) {
+      return NextResponse.json(
+        { error: 'La jornada ha finalizado. No hay turnos disponibles para hoy.' },
+        { status: 409 }
+      );
+    }
+
+    const { turno } = evaluacion;
+
+    if (turno.estado === 'cerrado') {
+      return NextResponse.json(
+        { error: `El turno ${turno.horaInicio}–${turno.horaFin} ya se encuentra cerrado.` },
+        { status: 409 }
+      );
+    }
+
+    if (evaluacion.ingresoCerrado) {
+      return NextResponse.json(
+        {
+          error: `El ingreso para el turno ${turno.horaInicio}–${turno.horaFin} cerró a las ${evaluacion.horaLimiteIngreso} (${evaluacion.cierreAnticipadoMin} minutos antes del fin de turno).`,
+        },
+        { status: 409 }
+      );
+    }
 
     // Verificar capacidad máxima (25 presentes por turno)
     const presentesActuales = await contarPresentesEnTurno(turno.id);

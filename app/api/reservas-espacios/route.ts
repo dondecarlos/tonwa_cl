@@ -5,6 +5,7 @@ import {
   ESTADOS_RESERVA_ESPACIO,
   listarReservasEspacios,
   registrarAuditoria,
+  ReservaSolapadaError,
   type EstadoReservaEspacio,
 } from '@/lib/espacios';
 
@@ -31,6 +32,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, reservas }, { status: 200 });
   } catch (error) {
+    if (error instanceof ReservaSolapadaError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
@@ -115,6 +122,12 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof ReservaSolapadaError) {
+      return NextResponse.json(
+        { error: error.message, conflicto: error.conflicto },
+        { status: 409 }
+      );
+    }
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }

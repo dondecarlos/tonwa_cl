@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import {
   auditoria,
@@ -490,6 +490,79 @@ export async function eliminarHorario(
 
 // ==================== RESERVAS DE ESPACIOS ====================
 
+export class ReservaSolapadaError extends Error {
+  public readonly status = 409;
+  public readonly conflicto: ReservaEspacioRecord;
+
+  constructor(message: string, conflicto: ReservaEspacioRecord) {
+    super(message);
+    this.name = 'ReservaSolapadaError';
+    this.conflicto = conflicto;
+  }
+}
+
+export async function verificarSolapamientoReserva(
+  params: {
+    espacio_id: number;
+    fecha: string;
+    hora_inicio: string;
+    hora_fin: string;
+    excludeId?: number;
+  },
+  env?: Record<string, unknown>
+): Promise<void> {
+  const { espacio_id, fecha, hora_inicio, hora_fin, excludeId } = params;
+  const db = await resolveDb(env);
+
+  let existentes: ReservaEspacioRecord[] = [];
+  if (db) {
+    const rows = await db
+      .select({
+        reserva: reservasEspacios,
+        espacioNombre: espacios.nombre,
+      })
+      .from(reservasEspacios)
+      .leftJoin(espacios, eq(reservasEspacios.espacio_id, espacios.id))
+      .where(
+        and(
+          eq(reservasEspacios.espacio_id, espacio_id),
+          eq(reservasEspacios.fecha, fecha),
+          ne(reservasEspacios.estado, 'cancelada')
+        )
+      )
+      .orderBy(asc(reservasEspacios.hora_inicio));
+
+    existentes = rows.map((r) => mapReserva(r.reserva, r.espacioNombre ?? undefined));
+  } else {
+    const store = getMemoryStore();
+    const espacioMap = new Map(store.espacios.map((e) => [e.id, e.nombre]));
+    existentes = store.reservas
+      .filter(
+        (r) =>
+          r.espacio_id === espacio_id &&
+          r.fecha === fecha &&
+          r.estado !== 'cancelada'
+      )
+      .map((r) => ({ ...r, espacio_nombre: espacioMap.get(r.espacio_id) }));
+  }
+
+  for (const existente of existentes) {
+    if (excludeId !== undefined && existente.id === excludeId) continue;
+    // Solapamiento estricto de intervalos: nuevaInicio < existenteFin && nuevaFin > existenteInicio
+    if (hora_inicio < existente.hora_fin && hora_fin > existente.hora_inicio) {
+      let espacioNombre = existente.espacio_nombre;
+      if (!espacioNombre) {
+        const esp = await obtenerEspacioPorId(espacio_id, env);
+        espacioNombre = esp?.nombre ?? `Espacio #${espacio_id}`;
+      }
+      const existInicio = existente.hora_inicio;
+      const existFin = existente.hora_fin;
+      const message = `No es posible confirmar esta reserva. ${espacioNombre} ya está ocupada entre ${existInicio} y ${existFin}. Seleccione otro horario disponible.`;
+      throw new ReservaSolapadaError(message, existente);
+    }
+  }
+}
+
 export async function listarReservasEspacios(
   filters?: { espacioId?: number; fecha?: string; estado?: string },
   env?: Record<string, unknown>
@@ -555,6 +628,19 @@ export async function crearReservaEspacio(
 ): Promise<ReservaEspacioRecord> {
   const tipo_uso = input.tipo_uso || 'entrenamiento';
   const estado = input.estado || 'confirmada';
+
+  if (estado !== 'cancelada') {
+    await verificarSolapamientoReserva(
+      {
+        espacio_id: input.espacio_id,
+        fecha: input.fecha,
+        hora_inicio: input.hora_inicio,
+        hora_fin: input.hora_fin,
+      },
+      env
+    );
+  }
+
   const db = await resolveDb(env);
   if (db) {
     const [inserted] = await db
@@ -623,6 +709,20 @@ export async function actualizarReservaEspacio(
       return mapReserva(existing[0], esp?.nombre);
     }
 
+    const nextEstado = (updates.estado ?? existing[0].estado) as EstadoReservaEspacio;
+    if (nextEstado !== 'cancelada') {
+      await verificarSolapamientoReserva(
+        {
+          espacio_id: updates.espacio_id ?? existing[0].espacio_id,
+          fecha: updates.fecha ?? existing[0].fecha,
+          hora_inicio: updates.hora_inicio ?? existing[0].hora_inicio,
+          hora_fin: updates.hora_fin ?? existing[0].hora_fin,
+          excludeId: id,
+        },
+        env
+      );
+    }
+
     const [updated] = await db
       .update(reservasEspacios)
       .set(updates)
@@ -636,9 +736,30 @@ export async function actualizarReservaEspacio(
   const store = getMemoryStore();
   const idx = store.reservas.findIndex((r) => r.id === id);
   if (idx === -1) return null;
-  store.reservas[idx] = { ...store.reservas[idx], ...updates };
+  const current = store.reservas[idx];
+  const nextEstado = updates.estado ?? current.estado;
+  if (nextEstado !== 'cancelada') {
+    await verificarSolapamientoReserva(
+      {
+        espacio_id: updates.espacio_id ?? current.espacio_id,
+        fecha: updates.fecha ?? current.fecha,
+        hora_inicio: updates.hora_inicio ?? current.hora_inicio,
+        hora_fin: updates.hora_fin ?? current.hora_fin,
+        excludeId: id,
+      },
+      env
+    );
+  }
+  store.reservas[idx] = { ...current, ...updates };
   const esp = store.espacios.find((e) => e.id === store.reservas[idx].espacio_id);
   return { ...store.reservas[idx], espacio_nombre: esp?.nombre };
+}
+
+export async function cancelarReservaEspacio(
+  id: number,
+  env?: Record<string, unknown>
+): Promise<ReservaEspacioRecord | null> {
+  return actualizarReservaEspacio(id, { estado: 'cancelada' }, env);
 }
 
 export async function eliminarReservaEspacio(

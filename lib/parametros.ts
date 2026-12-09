@@ -1,6 +1,15 @@
 import { asc, eq } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import { parametros, turnos } from './schema';
+import { obtenerFechaChileHoy } from './chile-time';
+
+export interface ConfigHorarios {
+  capacidadMaxima: number;
+  horaApertura: string;
+  horaCierre: string;
+  duracionTurnoMin: number;
+  cierreAnticipadoMin: number;
+}
 
 export interface ParametroRecord {
   id: number;
@@ -15,6 +24,11 @@ const DEFAULT_PARAMETROS: Omit<ParametroRecord, 'id' | 'updated_at'>[] = [
   { clave: 'hora_apertura', valor: '07:00', descripcion: 'Horario de apertura de la sala' },
   { clave: 'hora_cierre', valor: '22:00', descripcion: 'Horario de cierre de la sala' },
   { clave: 'duracion_turno_min', valor: '60', descripcion: 'Duración de cada turno en minutos' },
+  {
+    clave: 'cierre_anticipado_min',
+    valor: '10',
+    descripcion: 'Minutos de cierre anticipado antes del fin de turno',
+  },
 ];
 
 async function getD1(): Promise<DB | null> {
@@ -104,6 +118,44 @@ export async function obtenerCapacidadMaxima(): Promise<number> {
   return 25;
 }
 
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export async function obtenerConfigHorarios(): Promise<ConfigHorarios> {
+  const defaults: ConfigHorarios = {
+    capacidadMaxima: 25,
+    horaApertura: '07:00',
+    horaCierre: '22:00',
+    duracionTurnoMin: 60,
+    cierreAnticipadoMin: 10,
+  };
+
+  try {
+    const lista = await listarParametros();
+    const map = new Map(lista.map((p) => [p.clave, p.valor]));
+
+    const cap = parseInt(map.get('capacidad_maxima') ?? '', 10);
+    if (Number.isInteger(cap) && cap > 0) defaults.capacidadMaxima = cap;
+
+    const apertura = (map.get('hora_apertura') ?? '').trim();
+    if (TIME_HHMM_RE.test(apertura)) defaults.horaApertura = apertura;
+
+    const cierre = (map.get('hora_cierre') ?? '').trim();
+    if (TIME_HHMM_RE.test(cierre)) defaults.horaCierre = cierre;
+
+    const duracion = parseInt(map.get('duracion_turno_min') ?? '', 10);
+    if (Number.isInteger(duracion) && duracion > 0) defaults.duracionTurnoMin = duracion;
+
+    const anticipado = parseInt(map.get('cierre_anticipado_min') ?? '', 10);
+    if (Number.isInteger(anticipado) && anticipado >= 0) {
+      defaults.cierreAnticipadoMin = anticipado;
+    }
+  } catch {
+    // Usar valores por defecto ante error transitorio
+  }
+
+  return defaults;
+}
+
 export async function actualizarParametros(
   updates: Record<string, string>
 ): Promise<ParametroRecord[]> {
@@ -139,7 +191,7 @@ export async function actualizarParametros(
     if (updates.capacidad_maxima !== undefined) {
       const nuevaCapacidad = parseInt(updates.capacidad_maxima, 10);
       if (Number.isInteger(nuevaCapacidad) && nuevaCapacidad > 0) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = obtenerFechaChileHoy();
         const turnosHoy = await db
           .select()
           .from(turnos)
@@ -147,11 +199,17 @@ export async function actualizarParametros(
 
         for (const t of turnosHoy) {
           const actual = t.capacidadActual ?? 0;
+          const nuevoEstado =
+            t.estado === 'cerrado'
+              ? 'cerrado'
+              : actual >= nuevaCapacidad
+                ? 'lleno'
+                : 'abierto';
           await db
             .update(turnos)
             .set({
               capacidadMax: nuevaCapacidad,
-              estado: actual >= nuevaCapacidad ? 'lleno' : 'abierto',
+              estado: nuevoEstado,
             })
             .where(eq(turnos.id, t.id));
         }
