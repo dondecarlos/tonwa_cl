@@ -13,6 +13,7 @@ import MonitoreoPanel from './MonitoreoPanel';
 import TurnosLaboralesPanel from './TurnosLaboralesPanel';
 import BitacoraPanel from './BitacoraPanel';
 import DashboardGeneralPanel from './DashboardGeneralPanel';
+import ActividadHoyPanel from './ActividadHoyPanel';
 import RolesPermisosPanel from './RolesPermisosPanel';
 import CorreoPanel from './CorreoPanel';
 import type { AuthUser } from '@/lib/auth';
@@ -618,6 +619,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               }}
               permisos={permisos}
             />
+          ) : effectiveActiveSection === 'actividad_hoy' && canViewSection('actividad_hoy') ? (
+            <ActividadHoyPanel />
           ) : effectiveActiveSection === 'kpis' && canViewSection('kpis') ? (
             <DashboardStatsPanel
               currentOccupancy={{ presentes: cuposUsados, maximo: cuposMax }}

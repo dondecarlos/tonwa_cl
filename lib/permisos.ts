@@ -2,6 +2,7 @@ import type { UserRole } from '@/lib/auth';
 
 export type NavSection =
   | 'dashboard_general'
+  | 'actividad_hoy'
   | 'asistencia'
   | 'cupos'
   | 'turnos_laborales'
@@ -46,7 +47,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'inicio',
     label: 'Inicio',
-    items: [{ id: 'dashboard_general', label: 'Dashboard General' }],
+    items: [
+      { id: 'dashboard_general', label: 'Dashboard General' },
+      { id: 'actividad_hoy', label: 'Actividad de Hoy' },
+    ],
   },
   {
     id: 'control_asistencia',
@@ -91,6 +95,7 @@ export const ALL_MODULES: NavSection[] = NAV_GROUPS.flatMap((g) => g.items.map((
 
 export const SECTION_TITLES: Record<NavSection, string> = {
   dashboard_general: 'Dashboard General',
+  actividad_hoy: 'Actividad de Hoy por Horario',
   asistencia: 'Control de Asistencia',
   cupos: 'Cupos en Curso',
   turnos_laborales: 'Turnos Laborales',
@@ -115,6 +120,7 @@ export function isLockedAdminPermission(rol: UserRole, modulo: NavSection): bool
 const DEFAULT_MATRIX: MatrizPermisos = {
   usuario: {
     dashboard_general: { puede_ver: true, puede_editar: false },
+    actividad_hoy: { puede_ver: true, puede_editar: false },
     asistencia: { puede_ver: false, puede_editar: false },
     cupos: { puede_ver: true, puede_editar: false },
     turnos_laborales: { puede_ver: false, puede_editar: false },
@@ -131,6 +137,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
   },
   digitador: {
     dashboard_general: { puede_ver: true, puede_editar: false },
+    actividad_hoy: { puede_ver: true, puede_editar: false },
     asistencia: { puede_ver: true, puede_editar: true },
     cupos: { puede_ver: true, puede_editar: false },
     turnos_laborales: { puede_ver: true, puede_editar: true },
@@ -147,6 +154,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
   },
   administrador: {
     dashboard_general: { puede_ver: true, puede_editar: true },
+    actividad_hoy: { puede_ver: true, puede_editar: true },
     asistencia: { puede_ver: true, puede_editar: true },
     cupos: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
