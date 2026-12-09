@@ -73,9 +73,16 @@ export const GET = withApi(async (req: NextRequest) => {
   let horaCierre = configHorarios.horaCierre || '22:00';
   let capacidadDefault = configHorarios.capacidadMaxima || 25;
 
-  const db = await getDbAsync();
+  let db: Awaited<ReturnType<typeof getDbAsync>> | null = null;
+  try {
+    db = await getDbAsync();
+  } catch {
+    db = null;
+  }
 
-  const paramRows = await db.select().from(parametros);
+  const paramRows = db
+    ? await db.select().from(parametros).catch(() => [])
+    : [];
   if (paramRows.length > 0) {
     const paramMap = new Map(paramRows.map((p) => [p.clave, p.valor]));
 
@@ -98,7 +105,8 @@ export const GET = withApi(async (req: NextRequest) => {
   }
 
   // 3. Bloques de Sala de Máquinas + actividad de Canchas y Salas en paralelo
-  const [turnosAsistenciasRows, reservasRows, clasesRows] = await Promise.all([
+  const [turnosAsistenciasRows, reservasRows, clasesRows] = db
+    ? await Promise.all([
     db
       .select({
         horaInicio: turnos.horaInicio,
@@ -154,7 +162,8 @@ export const GET = withApi(async (req: NextRequest) => {
       )
       .orderBy(asc(profesoresHorarios.hora_inicio))
       .catch(() => []),
-  ]);
+  ])
+    : [[], [], []];
 
   // Agregar participantes y capacidad_max por horaInicio
   const bloqueStatsMap = new Map<
@@ -261,11 +270,13 @@ export const GET = withApi(async (req: NextRequest) => {
   );
 
   // 5. Nuevos alumnos registrados hoy + Resumen General
-  const nuevosAlumnosRows = await db
-    .select({ id: alumnos.id })
-    .from(alumnos)
-    .where(like(alumnos.createdAt, `${fechaHoy}%`))
-    .catch(() => []);
+  const nuevosAlumnosRows = db
+    ? await db
+        .select({ id: alumnos.id })
+        .from(alumnos)
+        .where(like(alumnos.createdAt, `${fechaHoy}%`))
+        .catch(() => [])
+    : [];
   const nuevosRegistrosHoy = nuevosAlumnosRows.length;
 
   const bloquesConPublico = bloquesMaquinas.filter(
