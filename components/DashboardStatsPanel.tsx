@@ -58,6 +58,151 @@ function formatShortDay(ymd: string): string {
   return `${parts[2]}/${parts[1]}`;
 }
 
+interface SpeedometerGaugeProps {
+  title: string;
+  subtitle: string;
+  percentage: number;
+  valueLabel: string;
+  detailLabel: string;
+  tone: 'emerald' | 'amber' | 'red' | 'sky';
+}
+
+function SpeedometerGauge({
+  title,
+  subtitle,
+  percentage,
+  valueLabel,
+  detailLabel,
+  tone,
+}: SpeedometerGaugeProps) {
+  const clamped = Math.max(0, Math.min(100, percentage));
+  const r = 74;
+  const cx = 100;
+  const cy = 96;
+  const semiCircumference = Math.PI * r;
+  const dashOffset = semiCircumference * (1 - clamped / 100);
+  // Needle angle: -90deg (left, 0%) to +90deg (right, 100%)
+  const needleAngle = -90 + (clamped / 100) * 180;
+
+  const arcColorClass =
+    tone === 'red'
+      ? 'stroke-red-500'
+      : tone === 'amber'
+      ? 'stroke-amber-500'
+      : tone === 'sky'
+      ? 'stroke-sky-500'
+      : 'stroke-emerald-500';
+
+  const badgeClass =
+    tone === 'red'
+      ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
+      : tone === 'amber'
+      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'
+      : tone === 'sky'
+      ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60'
+      : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60';
+
+  return (
+    <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xs p-5 flex flex-col justify-between">
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+            {title}
+          </h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+            {subtitle}
+          </p>
+        </div>
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${badgeClass}`}
+        >
+          {clamped}%
+        </span>
+      </div>
+
+      <div className="flex flex-col items-center justify-center my-1">
+        <svg
+          viewBox="0 0 200 118"
+          className="w-full max-w-[230px] h-auto select-none"
+          role="img"
+          aria-label={`${title}: ${clamped}%`}
+        >
+          {/* Background semicircle track */}
+          <path
+            d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
+            fill="none"
+            className="stroke-zinc-100 dark:stroke-zinc-800"
+            strokeWidth={14}
+            strokeLinecap="round"
+          />
+          {/* Active semicircle arc */}
+          <path
+            d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
+            fill="none"
+            className={`${arcColorClass} transition-all duration-500`}
+            strokeWidth={14}
+            strokeLinecap="round"
+            strokeDasharray={semiCircumference}
+            strokeDashoffset={dashOffset}
+          />
+          {/* Scale labels */}
+          <text
+            x={cx - r}
+            y={cy + 16}
+            textAnchor="middle"
+            className="fill-zinc-400 dark:fill-zinc-500 text-[9px] font-mono"
+          >
+            0%
+          </text>
+          <text
+            x={cx}
+            y={cy - r - 8}
+            textAnchor="middle"
+            className="fill-zinc-400 dark:fill-zinc-500 text-[9px] font-mono"
+          >
+            50%
+          </text>
+          <text
+            x={cx + r}
+            y={cy + 16}
+            textAnchor="middle"
+            className="fill-zinc-400 dark:fill-zinc-500 text-[9px] font-mono"
+          >
+            100%
+          </text>
+
+          {/* Needle */}
+          <g
+            transform={`rotate(${needleAngle} ${cx} ${cy})`}
+            className="transition-transform duration-500"
+          >
+            <line
+              x1={cx}
+              y1={cy}
+              x2={cx}
+              y2={cy - r + 16}
+              className="stroke-zinc-800 dark:stroke-zinc-200"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+            />
+          </g>
+          <circle cx={cx} cy={cy} r={5} className="fill-zinc-900 dark:fill-zinc-100" />
+          <circle cx={cx} cy={cy} r={2} className="fill-white dark:fill-zinc-900" />
+        </svg>
+
+        <div className="text-center -mt-1">
+          <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+            {valueLabel}
+          </div>
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+            {detailLabel}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardStatsPanel({
   onNavigate,
   currentOccupancy,
@@ -161,6 +306,10 @@ export default function DashboardStatsPanel({
   const occupancyPct = maximo > 0 ? Math.min(100, Math.round((presentes / maximo) * 100)) : 0;
   const isFull = maximo > 0 && presentes >= maximo;
   const isHighOccupancy = occupancyPct >= 80 && !isFull;
+
+  const ingresosHoy = stats?.ingresosHoy ?? 0;
+  const metaDiaria = Math.max(maximo * 4, 100);
+  const ritmoDiarioPct = metaDiaria > 0 ? Math.min(100, Math.round((ingresosHoy / metaDiaria) * 100)) : 0;
 
   const dailyData = stats?.ingresosPorDia ?? [];
   const dailyMax = Math.max(5, ...dailyData.map((d) => d.total));
@@ -343,6 +492,34 @@ export default function DashboardStatsPanel({
             Salas y canchas habilitadas
           </div>
         </div>
+      </div>
+
+      {/* Gráficos de Velocidad (Speedometer Gauges) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <SpeedometerGauge
+          title="Ocupación de Sala (%)"
+          subtitle="Aforo en tiempo real del turno activo"
+          percentage={occupancyPct}
+          valueLabel={`${presentes} / ${maximo}`}
+          detailLabel={
+            isFull
+              ? 'Sala completa · Sin cupos disponibles'
+              : `${Math.max(0, maximo - presentes)} cupos disponibles ahora`
+          }
+          tone={isFull ? 'red' : isHighOccupancy ? 'amber' : 'emerald'}
+        />
+        <SpeedometerGauge
+          title="Ritmo Diario de Ingresos"
+          subtitle={`Avance diario frente a meta de ${metaDiaria} ingresos`}
+          percentage={ritmoDiarioPct}
+          valueLabel={`${ingresosHoy} / ${metaDiaria}`}
+          detailLabel={
+            ingresosHoy >= metaDiaria
+              ? 'Meta diaria alcanzada'
+              : `Faltan ${Math.max(0, metaDiaria - ingresosHoy)} ingresos para la meta`
+          }
+          tone={ritmoDiarioPct >= 85 ? 'emerald' : ritmoDiarioPct >= 45 ? 'sky' : 'amber'}
+        />
       </div>
 
       {/* Visual Ocupación Actual Progress Bar */}

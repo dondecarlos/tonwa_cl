@@ -240,7 +240,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   // Modal nuevo espacio
   const [espacioModalOpen, setEspacioModalOpen] = useState(false);
   const [espNombre, setEspNombre] = useState('');
-  const [espTipo, setEspTipo] = useState('sala');
+  const [espTipo, setEspTipo] = useState('sala_maquinas');
   const [espCapacidad, setEspCapacidad] = useState('25');
   const [espDesc, setEspDesc] = useState('');
   const [savingEspacio, setSavingEspacio] = useState(false);
@@ -270,7 +270,15 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       ]);
       if (resEsp.ok) {
         const dEsp = await resEsp.json();
-        const list: Espacio[] = Array.isArray(dEsp) ? dEsp : dEsp.espacios ?? dEsp.items ?? [];
+        const rawList = Array.isArray(dEsp) ? dEsp : dEsp.espacios ?? dEsp.items ?? [];
+        const list: Espacio[] = rawList.map((e: Record<string, unknown>) => ({
+          id: Number(e.id),
+          nombre: String(e.nombre ?? ''),
+          tipo: String(e.tipo ?? 'otro'),
+          capacidadMaxima: Number(e.capacidad_default ?? e.capacidadMaxima ?? 25),
+          descripcion: typeof e.descripcion === 'string' ? e.descripcion : null,
+          activo: e.activo !== undefined ? Boolean(e.activo) : true,
+        }));
         setEspacios(list);
         if (list.length > 0 && !blkEspacioId) {
           setBlkEspacioId(String(list[0].id));
@@ -278,9 +286,25 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
       }
       if (resCal.ok) {
         const dCal = await resCal.json();
-        const list: BloqueCalendario[] = Array.isArray(dCal)
+        const rawList = Array.isArray(dCal)
           ? dCal
-          : dCal.bloques ?? dCal.calendario ?? dCal.items ?? [];
+          : dCal.horarios ?? dCal.bloques ?? dCal.calendario ?? dCal.items ?? [];
+        const list: BloqueCalendario[] = rawList.map((h: Record<string, unknown>) => ({
+          id: Number(h.id),
+          espacioId: Number(h.espacio_id ?? h.espacioId ?? 0),
+          espacioNombre:
+            typeof h.espacio_nombre === 'string'
+              ? h.espacio_nombre
+              : typeof h.espacioNombre === 'string'
+              ? h.espacioNombre
+              : undefined,
+          diaSemana: Number(h.dia_semana ?? h.diaSemana ?? 1),
+          horaInicio: String(h.hora_inicio ?? h.horaInicio ?? '08:00'),
+          horaFin: String(h.hora_fin ?? h.horaFin ?? '09:00'),
+          profesor: String(h.profesor_nombre ?? h.profesor ?? ''),
+          actividad: typeof h.actividad === 'string' ? h.actividad : null,
+          capacidad: Number(h.capacidad_clase ?? h.capacidad ?? 25),
+        }));
         setBloques(list);
       }
     } catch {
@@ -397,8 +421,8 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         body: JSON.stringify({
           nombre: espNombre.trim(),
           tipo: espTipo,
-          capacidadMaxima: Number(espCapacidad) || 20,
-          descripcion: espDesc.trim() || null,
+          capacidad_default: Number(espCapacidad) || 25,
+          activo: 1,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -429,13 +453,13 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          espacioId: Number(blkEspacioId),
-          diaSemana: Number(blkDia),
-          horaInicio: blkInicio,
-          horaFin: blkFin,
-          profesor: blkProfesor.trim(),
-          actividad: blkActividad.trim() || null,
-          capacidad: Number(blkCapacidad) || 20,
+          espacio_id: Number(blkEspacioId),
+          dia_semana: Number(blkDia),
+          hora_inicio: blkInicio,
+          hora_fin: blkFin,
+          profesor_nombre: blkProfesor.trim(),
+          capacidad_clase: Number(blkCapacidad) || 20,
+          activo: 1,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -459,7 +483,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     if (!canManage) return;
     setFeedback(null);
     try {
-      const res = await fetch(`/api/calendario?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/calendario/${id}`, { method: 'DELETE' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({ type: 'error', message: data.error || 'No se pudo eliminar el bloque' });
@@ -864,9 +888,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
                     onChange={(e) => setEspTipo(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
                   >
-                    <option value="sala">Sala / Gimnasio</option>
-                    <option value="cancha">Cancha</option>
-                    <option value="multiuso">Multiuso</option>
+                    <option value="sala_maquinas">Sala de Máquinas</option>
+                    <option value="gimnasio">Gimnasio</option>
+                    <option value="cancha_voleibol">Cancha de Vóleibol</option>
+                    <option value="otro">Otro / Multiuso</option>
                   </select>
                 </div>
                 <div>

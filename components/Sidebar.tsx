@@ -123,9 +123,9 @@ export default function Sidebar({
 
   const navItems: { id: NavSection; label: string; roles: UserRole[] }[] = [
     {
-      id: 'resumen',
-      label: 'Resumen (KPIs)',
-      roles: ['usuario', 'digitador', 'administrador'],
+      id: 'asistencia',
+      label: 'Control de Asistencia',
+      roles: ['digitador', 'administrador'],
     },
     {
       id: 'cupos',
@@ -133,9 +133,9 @@ export default function Sidebar({
       roles: ['usuario', 'digitador', 'administrador'],
     },
     {
-      id: 'asistencia',
-      label: 'Control de Asistencia',
-      roles: ['digitador', 'administrador'],
+      id: 'reservas',
+      label: 'Reservas (Vóleibol / Salas)',
+      roles: ['usuario', 'digitador', 'administrador'],
     },
     {
       id: 'calendario',
@@ -143,8 +143,8 @@ export default function Sidebar({
       roles: ['usuario', 'digitador', 'administrador'],
     },
     {
-      id: 'reservas',
-      label: 'Reservas (Vóleibol / Salas)',
+      id: 'resumen',
+      label: 'Resumen General (KPIs)',
       roles: ['usuario', 'digitador', 'administrador'],
     },
     {
