@@ -8,6 +8,7 @@ import QuickEntryModal from './QuickEntryModal';
 import DashboardStatsPanel from './DashboardStatsPanel';
 import CalendarioPanel from './CalendarioPanel';
 import CalendarioModularPanel from './CalendarioModularPanel';
+import EspaciosPanel from './EspaciosPanel';
 import ReservasPanel from './ReservasPanel';
 import ReportesPanel from './ReportesPanel';
 import MonitoreoPanel from './MonitoreoPanel';
@@ -689,6 +690,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               etiquetaRecurso="Técnico"
               canEdit={canEditSection('calendario_mantenimiento')}
             />
+          ) : effectiveActiveSection === 'espacios' && canViewSection('espacios') ? (
+            <EspaciosPanel canEdit={canEditSection('espacios')} />
           ) : effectiveActiveSection === 'reservas' && canViewSection('reservas') ? (
             <ReservasPanel user={user} />
           ) : effectiveActiveSection === 'reportes' &&

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthUser } from '@/lib/auth';
 import { generarPdfInstitucional } from '@/lib/pdf-report';
 
@@ -73,12 +73,12 @@ const QUICK_INCIDENT_PRESETS: QuickPreset[] = [
   },
   {
     id: 'seguridad',
-    label: 'Llamado a Seguridad',
-    titulo: 'Llamado a Seguridad',
+    label: 'Llamado a Seguridad / Intrusión',
+    titulo: 'Llamado a Seguridad / Intrusión',
     categoria: 'seguridad',
     prioridad: 'alta',
     descripcion:
-      'Llamado a Seguridad: Situación de riesgo o incidente que requiere apoyo inmediato de seguridad.',
+      'Llamado a Seguridad / Intrusión: Situación de riesgo o ingreso no autorizado que requiere apoyo inmediato de seguridad.',
     acciones: 'Aviso cursado a personal de seguridad y control de acceso.',
   },
   {
@@ -260,14 +260,181 @@ function mapCategoriaToMantenimiento(
   return 'otro';
 }
 
+interface ParsedBitacoraDetalle {
+  personaInvolucrada: string | null;
+  areaAfectada: string | null;
+  detalle: string;
+}
+
+const PERSONA_TAG_RE = /\[Persona\s+que\s+ingres[oó]\s*:\s*([^\]]+)\]/i;
+const AREA_TAG_RE = /\[[ÁA]rea\s*\/\s*Sistema\s*:\s*([^\]]+)\]/i;
+const STRUCTURED_PREFIX_RE =
+  /^\s*(?:\[(?:Persona\s+que\s+ingres[oó]|[ÁA]rea\s*\/\s*Sistema)\s*:[^\]]*\]\s*(?:·\s*)?)+/i;
+
+function parseBitacoraDetalle(rawDescripcion: string): ParsedBitacoraDetalle {
+  const personaMatch = rawDescripcion.match(PERSONA_TAG_RE);
+  const areaMatch = rawDescripcion.match(AREA_TAG_RE);
+  const detalle = rawDescripcion.replace(STRUCTURED_PREFIX_RE, '').trim();
+
+  return {
+    personaInvolucrada: personaMatch?.[1]?.trim() || null,
+    areaAfectada: areaMatch?.[1]?.trim() || null,
+    detalle: detalle || rawDescripcion.trim(),
+  };
+}
+
+function sanitizeTagValue(value: string): string {
+  return value.trim().replace(/[\[\]]/g, '').replace(/\s+/g, ' ');
+}
+
+function isSecurityAlertItem(item: BitacoraItem, parsed: ParsedBitacoraDetalle): boolean {
+  if (item.tipo_registro === 'cierre_sin_novedades') return false;
+  if (item.categoria.trim().toLowerCase() === 'seguridad') return true;
+  if (parsed.personaInvolucrada) return true;
+  return /intrusi[oó]n|llamado a seguridad/i.test(item.descripcion);
+}
+
 function buildTicketTitle(item: BitacoraItem): string {
-  const clean = item.descripcion.trim().replace(/\s+/g, ' ');
+  const { detalle } = parseBitacoraDetalle(item.descripcion);
+  const clean = detalle.trim().replace(/\s+/g, ' ');
   if (!clean) return `Incidente #${item.id}`;
   const colonIdx = clean.indexOf(':');
   if (colonIdx > 3 && colonIdx <= 65) {
     return clean.slice(0, colonIdx).trim();
   }
   return clean.length > 90 ? `${clean.slice(0, 87).trim()}...` : clean;
+}
+
+function BitacoraAlertBadges({
+  isSeguridad,
+  parsed,
+  espacio,
+}: {
+  isSeguridad: boolean;
+  parsed: ParsedBitacoraDetalle;
+  espacio: string;
+}) {
+  if (isSeguridad) {
+    return (
+      <div className="mb-1.5 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/40 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-red-700 dark:text-red-300">
+          <svg
+            className="w-4 h-4 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span>Persona que ingresó: {parsed.personaInvolucrada || 'No declarada'}</span>
+        </span>
+        <span className="text-red-300 dark:text-red-800" aria-hidden="true">
+          ·
+        </span>
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/50 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+          Área/Sistema: {parsed.areaAfectada || espacio}
+        </span>
+      </div>
+    );
+  }
+
+  if (!parsed.personaInvolucrada && !parsed.areaAfectada) return null;
+
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+      {parsed.personaInvolucrada && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+          Involucrado: {parsed.personaInvolucrada}
+        </span>
+      )}
+      {parsed.areaAfectada && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+          Área/Sistema: {parsed.areaAfectada}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function BitacoraItemActions({
+  item,
+  isCierre,
+  isDerivado,
+  isDerivando,
+  isUpdating,
+  compactLabel,
+  onDerivar,
+  onEstadoChange,
+}: {
+  item: BitacoraItem;
+  isCierre: boolean;
+  isDerivado: boolean;
+  isDerivando: boolean;
+  isUpdating: boolean;
+  compactLabel?: boolean;
+  onDerivar: (item: BitacoraItem) => void;
+  onEstadoChange: (id: number, estado: EstadoBitacora) => void;
+}) {
+  return (
+    <div className="inline-flex items-center justify-end gap-2 flex-wrap">
+      {!isCierre &&
+        (isDerivado ? (
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+            <svg
+              className="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            Derivado
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={isDerivando}
+            onClick={() => onDerivar(item)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition cursor-pointer disabled:opacity-50"
+          >
+            <svg
+              className="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+            </svg>
+            {isDerivando ? 'Derivando...' : compactLabel ? 'Derivar' : 'Derivar a Mantenimiento'}
+          </button>
+        ))}
+
+      <select
+        aria-label={`Cambiar estado del registro ${item.id}`}
+        value={item.estado}
+        disabled={isUpdating}
+        onChange={(e) => onEstadoChange(item.id, e.target.value as EstadoBitacora)}
+        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-50"
+      >
+        {ESTADOS_BITACORA.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 export default function BitacoraPanel({ user }: BitacoraPanelProps) {
@@ -292,8 +459,12 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
   const [categoria, setCategoria] = useState<CategoriaBitacora>('infraestructura');
   const [prioridad, setPrioridad] = useState<Prioridad>('media');
   const [responsable, setResponsable] = useState(defaultResponsable);
+  const [personaInvolucrada, setPersonaInvolucrada] = useState('');
+  const [areaAfectada, setAreaAfectada] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [acciones, setAcciones] = useState('');
+  const personaInputRef = useRef<HTMLInputElement | null>(null);
+  const isSeguridadSelected = modo === 'incidente' && categoria === 'seguridad';
 
   // Table filters
   const [estadoFilter, setEstadoFilter] = useState<string>('todos');
@@ -396,19 +567,59 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
     setAcciones(preset.acciones);
     if (preset.espacioSugerido) {
       setEspacio(preset.espacioSugerido);
+      setAreaAfectada(preset.espacioSugerido);
     }
     setFeedback(null);
+    if (preset.categoria === 'seguridad') {
+      requestAnimationFrame(() => {
+        personaInputRef.current?.focus();
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const isCierre = modo === 'cierre_sin_novedades';
-    const descFinal = isCierre
+    const isSeguridad = !isCierre && categoria === 'seguridad';
+    const personaClean = sanitizeTagValue(personaInvolucrada);
+    const areaClean = sanitizeTagValue(areaAfectada);
+
+    if (isSeguridad && !personaClean) {
+      setFeedback({
+        type: 'error',
+        message:
+          'En alertas de Seguridad / Intrusión es obligatorio declarar la persona que ingresó o está involucrada.',
+      });
+      personaInputRef.current?.focus();
+      return;
+    }
+
+    const descBase = isCierre
       ? descripcion.trim() || 'Cierre operativo de jornada sin novedades.'
       : descripcion.trim();
 
-    if (!descFinal) {
+    if (!descBase) {
       setFeedback({ type: 'error', message: 'La descripción es obligatoria' });
+      return;
+    }
+
+    const areaFinal = areaClean || (isSeguridad ? sanitizeTagValue(espacio) || 'Recinto general' : '');
+    const prefixParts: string[] = [];
+    if (!isCierre && personaClean) {
+      prefixParts.push(`[Persona que ingresó: ${personaClean}]`);
+    }
+    if (!isCierre && areaFinal) {
+      prefixParts.push(`[Área/Sistema: ${areaFinal}]`);
+    }
+
+    const descFinal =
+      prefixParts.length > 0 ? `${prefixParts.join(' · ')} ${descBase}` : descBase;
+
+    if (descFinal.length > 1000) {
+      setFeedback({
+        type: 'error',
+        message: 'La descripción combinada supera el máximo de 1000 caracteres.',
+      });
       return;
     }
 
@@ -436,6 +647,8 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
       if (!res.ok) {
         throw new Error(data.error || 'No se pudo guardar el registro');
       }
+      setPersonaInvolucrada('');
+      setAreaAfectada('');
       setDescripcion('');
       setAcciones('');
       setActivePresetId(null);
@@ -789,6 +1002,121 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
           </div>
         </div>
 
+        {modo === 'incidente' && (
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl border p-3 transition ${
+              isSeguridadSelected
+                ? 'border-red-300 dark:border-red-900/70 bg-red-50/50 dark:bg-red-950/20'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40'
+            }`}
+          >
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor="bitacora-persona-involucrada"
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider ${
+                    isSeguridadSelected
+                      ? 'text-red-700 dark:text-red-300'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {isSeguridadSelected && (
+                    <svg
+                      className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                  )}
+                  <span>
+                    {isSeguridadSelected
+                      ? 'Persona que ingresó / Involucrada'
+                      : 'Persona involucrada / Quien ingresó'}
+                  </span>
+                </label>
+                {isSeguridadSelected && (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                    Obligatorio
+                  </span>
+                )}
+              </div>
+              <input
+                id="bitacora-persona-involucrada"
+                ref={personaInputRef}
+                type="text"
+                value={personaInvolucrada}
+                onChange={(e) => setPersonaInvolucrada(e.target.value)}
+                required={isSeguridadSelected}
+                aria-required={isSeguridadSelected}
+                placeholder="Ej. Nombre, RUT o descripción de quien ingresó al recinto / oficina / sistema"
+                className={`w-full px-3 py-2 rounded-lg text-xs text-zinc-900 dark:text-zinc-100 border focus:outline-none focus:ring-2 ${
+                  isSeguridadSelected
+                    ? 'bg-white dark:bg-zinc-950 border-red-300 dark:border-red-800 focus:ring-red-500/20 focus:border-red-500'
+                    : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 focus:ring-emerald-600/20 focus:border-emerald-600'
+                }`}
+              />
+              {isSeguridadSelected && (
+                <p className="mt-1 text-[11px] text-red-700 dark:text-red-300">
+                  Obligatorio en alertas de seguridad o intrusión para trazabilidad inmediata.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor="bitacora-area-afectada"
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider ${
+                    isSeguridadSelected
+                      ? 'text-amber-800 dark:text-amber-300'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {isSeguridadSelected && (
+                    <svg
+                      className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                  )}
+                  <span>Área / Sistema afectado</span>
+                </label>
+                {isSeguridadSelected && (
+                  <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Si queda vacío usa el Espacio
+                  </span>
+                )}
+              </div>
+              <input
+                id="bitacora-area-afectada"
+                type="text"
+                value={areaAfectada}
+                onChange={(e) => setAreaAfectada(e.target.value)}
+                placeholder="Ej. Oficina administración, Sala de Máquinas, Sistema web"
+                className={`w-full px-3 py-2 rounded-lg text-xs text-zinc-900 dark:text-zinc-100 border focus:outline-none focus:ring-2 ${
+                  isSeguridadSelected
+                    ? 'bg-white dark:bg-zinc-950 border-amber-300 dark:border-amber-800/70 focus:ring-amber-500/20 focus:border-amber-500'
+                    : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 focus:ring-emerald-600/20 focus:border-emerald-600'
+                }`}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
@@ -900,7 +1228,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div>
           {loading ? (
             <div className="p-6 text-xs text-zinc-500 dark:text-zinc-400">Cargando bitácora...</div>
           ) : filteredRegistros.length === 0 ? (
@@ -908,136 +1236,167 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               No se encontraron registros en la bitácora.
             </div>
           ) : (
-            <table className="w-full min-w-[840px]">
-              <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
-                <tr>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Fecha
-                  </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Espacio / Categoría
-                  </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Prioridad
-                  </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Detalle
-                  </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Responsable
-                  </th>
-                  <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Estado / Derivación
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
+            <>
+              {/* Mobile responsive cards */}
+              <div className="md:hidden divide-y divide-zinc-200 dark:divide-zinc-800">
                 {filteredRegistros.map((r) => {
                   const prio = PRIORIDAD_BADGE[r.prioridad] ?? PRIORIDAD_BADGE.media;
                   const isCierre = r.tipo_registro === 'cierre_sin_novedades';
                   const isDerivado = derivadosIds.has(r.id);
                   const isDerivando = derivandoId === r.id;
+                  const parsed = parseBitacoraDetalle(r.descripcion);
+                  const isSeguridad = isSecurityAlertItem(r, parsed);
 
                   return (
-                    <tr key={r.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 align-top">
-                      <td className="px-4 py-3 tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">
-                        <div>{r.fecha || r.created_at?.slice(0, 10) || '—'}</div>
-                        {r.hora && (
-                          <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                            {r.hora}
+                    <div key={r.id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                            {r.espacio}
                           </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-zinc-900 dark:text-zinc-100">
-                          {r.espacio}
+                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                            {r.fecha || r.created_at?.slice(0, 10) || '—'}
+                            {r.hora ? ` · ${r.hora}` : ''} ·{' '}
+                            {isCierre
+                              ? 'Cierre sin novedades'
+                              : CATEGORIA_LABELS[r.categoria] ?? r.categoria}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          {isCierre
-                            ? 'Cierre sin novedades'
-                            : CATEGORIA_LABELS[r.categoria] ?? r.categoria}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${prio.className}`}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border shrink-0 ${prio.className}`}
                         >
                           {prio.label}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 max-w-md">
-                        <div className="text-zinc-900 dark:text-zinc-100">{r.descripcion}</div>
-                        {r.acciones && (
-                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            Acción: {r.acciones}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {r.responsable}
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-2 flex-wrap">
-                          {!isCierre &&
-                            (isDerivado ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
-                                <svg
-                                  className="w-3.5 h-3.5 shrink-0"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth={2}
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                                Derivado
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isDerivando}
-                                onClick={() => handleDerivarMantenimiento(r)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition cursor-pointer disabled:opacity-50"
-                              >
-                                <svg
-                                  className="w-3.5 h-3.5 shrink-0"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth={1.75}
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                                </svg>
-                                {isDerivando ? 'Derivando...' : 'Derivar a Mantenimiento'}
-                              </button>
-                            ))}
+                      </div>
 
-                          <select
-                            aria-label={`Cambiar estado del registro ${r.id}`}
-                            value={r.estado}
-                            disabled={updatingId === r.id}
-                            onChange={(e) =>
-                              handleEstadoChange(r.id, e.target.value as EstadoBitacora)
-                            }
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-50"
-                          >
-                            {ESTADOS_BITACORA.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
+                      <BitacoraAlertBadges
+                        isSeguridad={isSeguridad}
+                        parsed={parsed}
+                        espacio={r.espacio}
+                      />
+
+                      <div className="text-zinc-900 dark:text-zinc-100">{parsed.detalle}</div>
+                      {r.acciones && (
+                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Acción: {r.acciones}
                         </div>
-                      </td>
-                    </tr>
+                      )}
+
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Resp.: <strong className="font-medium text-zinc-700 dark:text-zinc-300">{r.responsable}</strong>
+                        </span>
+                        <BitacoraItemActions
+                          item={r}
+                          isCierre={isCierre}
+                          isDerivado={isDerivado}
+                          isDerivando={isDerivando}
+                          isUpdating={updatingId === r.id}
+                          compactLabel
+                          onDerivar={handleDerivarMantenimiento}
+                          onEstadoChange={handleEstadoChange}
+                        />
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full min-w-[840px]">
+                  <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+                    <tr>
+                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Fecha
+                      </th>
+                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Espacio / Categoría
+                      </th>
+                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Prioridad
+                      </th>
+                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Detalle
+                      </th>
+                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Responsable
+                      </th>
+                      <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Estado / Derivación
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
+                    {filteredRegistros.map((r) => {
+                      const prio = PRIORIDAD_BADGE[r.prioridad] ?? PRIORIDAD_BADGE.media;
+                      const isCierre = r.tipo_registro === 'cierre_sin_novedades';
+                      const isDerivado = derivadosIds.has(r.id);
+                      const isDerivando = derivandoId === r.id;
+                      const parsed = parseBitacoraDetalle(r.descripcion);
+                      const isSeguridad = isSecurityAlertItem(r, parsed);
+
+                      return (
+                        <tr key={r.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 align-top">
+                          <td className="px-4 py-3 tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">
+                            <div>{r.fecha || r.created_at?.slice(0, 10) || '—'}</div>
+                            {r.hora && (
+                              <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                                {r.hora}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                              {r.espacio}
+                            </div>
+                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                              {isCierre
+                                ? 'Cierre sin novedades'
+                                : CATEGORIA_LABELS[r.categoria] ?? r.categoria}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${prio.className}`}
+                            >
+                              {prio.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 max-w-md">
+                            <BitacoraAlertBadges
+                              isSeguridad={isSeguridad}
+                              parsed={parsed}
+                              espacio={r.espacio}
+                            />
+                            <div className="text-zinc-900 dark:text-zinc-100">{parsed.detalle}</div>
+                            {r.acciones && (
+                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                Acción: {r.acciones}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                            {r.responsable}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <BitacoraItemActions
+                              item={r}
+                              isCierre={isCierre}
+                              isDerivado={isDerivado}
+                              isDerivando={isDerivando}
+                              isUpdating={updatingId === r.id}
+                              onDerivar={handleDerivarMantenimiento}
+                              onEstadoChange={handleEstadoChange}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>
