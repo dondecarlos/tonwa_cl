@@ -1,6 +1,6 @@
 # PROMPT MAESTRO DE CONTINUIDAD, ARQUITECTURA Y ORQUESTACIÓN MULTIAGENTE — TONWA GYM (`gym.tonwa.cl`)
 
-> **Versión:** 2026-12-10 · **Commit de referencia:** `97c6a36` (rama `main`)
+> **Versión:** 2026-12-10 · **Commit de referencia:** `b64fd20` (rama `main`)
 > **Propósito:** Documento 100% autocontenido para retomar el desarrollo con cualquier agente/modelo (Antigravity, Claude Code, Codex, OpenCode) sin perder contexto, arquitectura, estándares visuales, flujos de deploy ni criterios de verificación.
 
 ---
@@ -97,16 +97,19 @@ Acordeón exclusivo suave en modo expandido (`w-60`) + Rail compacto de iconos (
 3. **Espacios y Reservas**
    - `reservas` → **Reservar Espacio** (`ReservasPanel.tsx` → `/api/reservas-espacios`, selector de Responsables + modal **Llaves / Obs.** de inicio y término con `PATCH /api/reservas-espacios/[id]`)
    - `calendario` → **Calendario de Salas** (`CalendarioPanel.tsx` → `/api/calendario`, `/api/calendario/organizar`, vistas Día/Semana/Mes estilo Untitled UI, Drag & Drop, bloqueo de solapamiento 30/60 min, botón **Organizar**)
-4. **Monitoreo y Reportes**
+4. **Módulo Personal**
+   - `responsables` → **Mantenedor de Personal** (`ResponsablesPanel.tsx` → `/api/responsables`, pestañas unificadas: `Todos`, `Trabajadores / Encargados`, `Profesores`, `Clubes y Particulares`)
+   - `turnos_laborales` → **Turnos Laborales** (`TurnosLaboralesPanel.tsx` → `/api/turnos-laborales`, `/api/turnos-laborales/[id]`, **Calendario estilo Untitled UI** igual a Calendario de Salas con vistas `Día | Semana | Mes`, Drag & Drop, editar/eliminar/relevo + Vista Lista + Pendientes)
+5. **Módulo Inventario**
+   - `inventario` → **Inventario e Insumos** (`InventarioPanel.tsx` + `lib/pdf-inventario.ts` → `/api/inventario`, stock por estado: disponible/en uso/dañado/perdido/baja, calidad, entregas/devoluciones/bajas y **Acta PDF A4 imprimible con firmas**)
+6. **Módulo Mantenimiento**
+   - `mantenimiento` → **Mantenimiento Técnico** (`MantenimientoPanel.tsx` → `/api/mantenimiento`, tickets `pendiente` → `en_proceso` → `resuelto`)
+7. **Monitoreo y Reportes**
    - `monitoreo` → **Monitoreo Diario** (`MonitoreoPanel.tsx` → `/api/monitoreo-diario`)
    - `kpis` → **Resumen KPIs** (`DashboardStatsPanel.tsx` → `/api/dashboard-stats`, velocímetros SVG + barras)
    - `reportes` → **Reportes y Trazabilidad** (`ReportesPanel.tsx` + `lib/pdf-report.ts` → `/api/reportes`, `/api/auditoria`, exportación PDF A4 y Excel CSV UTF-8 BOM)
    - `bitacora` → **Bitácora e Incidentes** (`BitacoraPanel.tsx` → `/api/bitacora`, chips rápidos: Lesionado/Ambulancia, Seguridad, Corte Agua/Luz, Falta Papel/Sanitario, Red Rota + botón **Derivar a Mantenimiento**)
-5. **Administración**
-   - `responsables` → **Responsables y Profesores** (`ResponsablesPanel.tsx` → `/api/responsables`, tipos: `profesor`, `encargado_area`, `club`, `particular`)
-   - `turnos_laborales` → **Turnos Laborales** (`TurnosLaboralesPanel.tsx` → `/api/turnos-laborales`, **Vista Calendario Semanal** estilo Untitled UI con encargados de áreas deportivas + relevos/reemplazos + Vista Lista + Pendientes)
-   - `mantenimiento` → **Mantenimiento** (`MantenimientoPanel.tsx` → `/api/mantenimiento`, tickets `pendiente` → `en_proceso` → `resuelto`)
-   - `inventario` → **Inventario e Insumos** (`InventarioPanel.tsx` + `lib/pdf-inventario.ts` → `/api/inventario`, stock por estado: disponible/en uso/dañado/perdido/baja, calidad, entregas/devoluciones/bajas y **Acta PDF A4 imprimible con firmas**)
+8. **Administración** *(solo configuración del sistema)*
    - `usuarios` → **Usuarios y Perfiles** (`UsuariosPanel.tsx` → `/api/usuarios`, columna Estado `Habilitada`/`Deshabilitada` con toggle 1 clic + Modificar + Eliminar)
    - `roles_permisos` → **Roles y Permisos** (`RolesPermisosPanel.tsx` → `/api/roles-permisos`, matriz de 18 módulos × 3 roles con **casillas checkboxes** + `Marcar todo`/`Limpiar`)
    - `parametros` → **Parámetros** (`ParametrosPanel.tsx` → `/api/parametros`, `/api/dias-especiales`, incluye **Horario de Colación** `colacion_activa`/`colacion_inicio`/`colacion_fin` y **Días Especiales** con jornada)
@@ -203,6 +206,6 @@ El script de auditoría recorre el login y las **18 vistas** de `https://gym.ton
 ---
 
 ## 8. Estado Actual Verificado
-- **Producción:** `https://gym.tonwa.cl/` — Worker `tonwa-gym`, versión `452b9b6c-f273-4a45-9f4b-08aea8018eea`.
+- **Producción:** `https://gym.tonwa.cl/` — Worker `tonwa-gym`, versión `db96c02c-c7cc-4072-8610-e9d137aca387`.
 - **Auditoría Chrome real:** **18/18 vistas**, **`0` errores de consola/JS/UI**, **`0` errores de red (`>= 400`)**.
-- **Git local (`tonwa_cl/`):** limpio en rama `main`, commit `97c6a36` (pendiente `git push` solo cuando el usuario lo autorice).
+- **Git local (`tonwa_cl/`):** rama `main`, commit `b64fd20` (pendiente `git push` solo cuando el usuario lo autorice).
