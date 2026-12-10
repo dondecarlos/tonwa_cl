@@ -106,6 +106,67 @@ const TURNOS_SEMANA_SLOTS: {
   { jornada: 'Noche', rango: '19:00 – 22:00', horaApertura: '19:00' },
 ];
 
+const JORNADA_CARD_STYLES: Record<
+  Exclude<JornadaTurno, 'Completa'>,
+  {
+    card: string;
+    dot: string;
+  }
+> = {
+  Mañana: {
+    card: 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/50 border-l-emerald-500 dark:border-l-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-800/80',
+    dot: 'bg-emerald-500',
+  },
+  Tarde: {
+    card: 'bg-sky-50/60 dark:bg-sky-950/20 border-sky-200/80 dark:border-sky-900/50 border-l-sky-500 dark:border-l-sky-400 hover:border-sky-300 dark:hover:border-sky-800/80',
+    dot: 'bg-sky-500',
+  },
+  Noche: {
+    card: 'bg-violet-50/60 dark:bg-violet-950/20 border-violet-200/80 dark:border-violet-900/50 border-l-violet-500 dark:border-l-violet-400 hover:border-violet-300 dark:hover:border-violet-800/80',
+    dot: 'bg-violet-500',
+  },
+};
+
+const RELEVO_CARD_STYLE =
+  'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-900/50 border-l-amber-500 dark:border-l-amber-400 hover:border-amber-300 dark:hover:border-amber-800/80';
+
+const AVATAR_TONES = [
+  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+  'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
+  'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300',
+  'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+  'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+  'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300',
+];
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getAvatarTone(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  }
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+}
+
+function getTurnoAssignee(t: TurnoLaboral): string {
+  return t.trabajador_entrante?.trim() || t.trabajador_saliente?.trim() || '';
+}
+
+function isTurnoRelevo(t: TurnoLaboral): boolean {
+  const entrante = t.trabajador_entrante?.trim() || '';
+  const saliente = t.trabajador_saliente?.trim() || '';
+  if (!entrante) return false;
+  if (saliente && entrante.toLowerCase() !== saliente.toLowerCase()) return true;
+  const obs = (t.observaciones ?? '').toLowerCase();
+  return obs.includes('relevo') || obs.includes('reemplazo');
+}
+
 const JORNADA_HORA_MAP: Record<JornadaTurno, string> = {
   Mañana: '08:00',
   Tarde: '14:00',
@@ -166,6 +227,7 @@ export default function TurnosLaboralesPanel({ user }: TurnosLaboralesPanelProps
 
   const [viewMode, setViewMode] = useState<ViewMode>('calendario');
   const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedEncargado, setSelectedEncargado] = useState<string | null>(null);
 
   const [turnos, setTurnos] = useState<TurnoLaboral[]>([]);
   const [pendientes, setPendientes] = useState<PendienteOperativo[]>([]);
@@ -307,6 +369,8 @@ export default function TurnosLaboralesPanel({ user }: TurnosLaboralesPanelProps
       return {
         index: idx,
         label: DIAS_SEMANA_LABELS[idx],
+        dayNumber: d.getDate(),
+        monthLabel: d.toLocaleDateString('es-CL', { month: 'short' }),
         shortDate: formatShortDayMonth(d),
         ymd,
         isToday: ymd === todayYMD,
@@ -321,6 +385,37 @@ export default function TurnosLaboralesPanel({ user }: TurnosLaboralesPanelProps
     const year = last.ymd.slice(0, 4);
     return `${first.shortDate} – ${last.shortDate} ${year}`;
   }, [weekDays]);
+
+  const weekYmdSet = useMemo(() => new Set(weekDays.map((d) => d.ymd)), [weekDays]);
+
+  const weekTurnos = useMemo(
+    () => turnos.filter((t) => weekYmdSet.has(t.fecha)),
+    [turnos, weekYmdSet]
+  );
+
+  const weekStats = useMemo(() => {
+    const coveredSlots = new Set<string>();
+    const countByEncargado = new Map<string, number>();
+    let reemplazosCount = 0;
+
+    for (const t of weekTurnos) {
+      const slot = inferJornadaFromTurno(t);
+      coveredSlots.add(`${t.fecha}:${slot}`);
+      if (isTurnoRelevo(t)) {
+        reemplazosCount += 1;
+      }
+      const assigneeKey = getTurnoAssignee(t).toLowerCase();
+      if (assigneeKey) {
+        countByEncargado.set(assigneeKey, (countByEncargado.get(assigneeKey) ?? 0) + 1);
+      }
+    }
+
+    return {
+      coveredCount: coveredSlots.size,
+      reemplazosCount,
+      countByEncargado,
+    };
+  }, [weekTurnos]);
 
   const turnosByDayAndSlot = useMemo(() => {
     const map = new Map<string, TurnoLaboral[]>();
@@ -737,214 +832,405 @@ export default function TurnosLaboralesPanel({ user }: TurnosLaboralesPanelProps
         ))}
       </datalist>
 
-      {/* SECTION 1A: Vista Calendario (Weekly Grid Lunes a Domingo) */}
+      {/* SECTION 1A: Vista Calendario (Weekly Grid Lunes a Domingo × Jornadas) */}
       {viewMode === 'calendario' ? (
         <div className="space-y-4">
-          {/* Active Encargados de Áreas Deportivas + Week Nav */}
-          <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                  Encargados de Áreas Deportivas
-                </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
-                  Operación de recinto (distinto a profesores)
-                </span>
-              </div>
-              {encargadosArea.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {encargadosArea.map((enc) => (
-                    <span
-                      key={enc.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="font-medium">{enc.nombre}</span>
-                      {enc.especialidades && (
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          · {enc.especialidades}
-                        </span>
-                      )}
+          {/* Modern Week Toolbar + Encargados Filter Strip */}
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                    {weekRangeLabel}
+                  </h3>
+                  {weekOffset === 0 && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/60">
+                      Semana actual
                     </span>
-                  ))}
+                  )}
                 </div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  {weekStats.coveredCount}{' '}
+                  {weekStats.coveredCount === 1 ? 'turno cubierto' : 'turnos cubiertos'} ·{' '}
+                  {weekStats.reemplazosCount}{' '}
+                  {weekStats.reemplazosCount === 1 ? 'reemplazo' : 'reemplazos'}
+                </p>
+              </div>
+
+              <div
+                className="inline-flex items-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xs overflow-hidden divide-x divide-zinc-200 dark:divide-zinc-800 shrink-0"
+                role="group"
+                aria-label="Navegación semanal"
+              >
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((w) => w - 1)}
+                  aria-label="Semana anterior"
+                  className="inline-flex items-center justify-center px-2.5 py-2 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                >
+                  <svg
+                    className="w-4 h-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset(0)}
+                  className={`px-3.5 py-2 text-xs font-medium transition cursor-pointer ${
+                    weekOffset === 0
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400'
+                      : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  Hoy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((w) => w + 1)}
+                  aria-label="Semana siguiente"
+                  className="inline-flex items-center justify-center px-2.5 py-2 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                >
+                  <svg
+                    className="w-4 h-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Compact Filterable Encargados Strip */}
+            <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mr-1">
+                Encargados
+              </span>
+              {encargadosArea.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEncargado(null)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                      selectedEncargado === null
+                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 shadow-2xs'
+                        : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <span>Todos</span>
+                    <span
+                      className={`tabular-nums text-[11px] px-1.5 py-0.5 rounded-full ${
+                        selectedEncargado === null
+                          ? 'bg-white/15 dark:bg-zinc-900/15 text-white dark:text-zinc-900'
+                          : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      {weekTurnos.length}
+                    </span>
+                  </button>
+                  {encargadosArea.map((enc) => {
+                    const isSelected =
+                      selectedEncargado?.trim().toLowerCase() === enc.nombre.trim().toLowerCase();
+                    const shiftCount =
+                      weekStats.countByEncargado.get(enc.nombre.trim().toLowerCase()) ?? 0;
+
+                    return (
+                      <button
+                        key={enc.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedEncargado(isSelected ? null : enc.nombre)
+                        }
+                        aria-pressed={isSelected}
+                        className={`inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-xs border transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500/80 dark:border-emerald-500/60 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-500/25 shadow-2xs'
+                            : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                        }`}
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0 ${getAvatarTone(
+                            enc.nombre
+                          )}`}
+                        >
+                          {getInitials(enc.nombre)}
+                        </span>
+                        <span className="font-medium whitespace-nowrap">{enc.nombre}</span>
+                        <span
+                          className={`tabular-nums px-1.5 py-0.5 rounded-full text-[11px] font-medium ${
+                            isSelected
+                              ? 'bg-emerald-600/15 dark:bg-emerald-400/20 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                          }`}
+                        >
+                          {shiftCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
               ) : (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   No hay encargados de área activos registrados en Responsables.
                 </p>
               )}
             </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setWeekOffset((w) => w - 1)}
-                className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                onClick={() => setWeekOffset(0)}
-                className="px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-medium tabular-nums transition cursor-pointer"
-              >
-                {weekRangeLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => setWeekOffset((w) => w + 1)}
-                className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
-              >
-                Siguiente
-              </button>
-            </div>
           </div>
 
-          {/* Weekly 7-Day Grid (Lunes a Domingo) */}
+          {/* Weekly Grid (Lunes a Domingo × Jornadas Mañana / Tarde / Noche) */}
           {loading ? (
-            <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 text-xs text-zinc-500 dark:text-zinc-400">
               Cargando grilla semanal de turnos...
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-              {weekDays.map((day) => {
-                const defaultEncargado =
-                  encargadosArea.length > 0
-                    ? encargadosArea[day.index % encargadosArea.length]
-                    : null;
-
-                return (
-                  <div
-                    key={day.ymd}
-                    className={`rounded-xl border flex flex-col overflow-hidden bg-white dark:bg-zinc-900 shadow-xs ${
-                      day.isToday
-                        ? 'border-emerald-500/70 dark:border-emerald-500/50 ring-1 ring-emerald-500/20'
-                        : 'border-zinc-200 dark:border-zinc-800'
-                    }`}
-                  >
-                    {/* Day Column Header */}
-                    <div
-                      className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${
-                        day.isToday
-                          ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60'
-                          : 'bg-zinc-50 dark:bg-zinc-950/60 border-zinc-200 dark:border-zinc-800'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                          {day.label}
-                        </div>
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-                          {day.shortDate}
-                        </div>
-                      </div>
-                      {day.isToday && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider bg-emerald-600 text-white shrink-0">
-                          Hoy
-                        </span>
-                      )}
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <div className="min-w-[980px]">
+                  {/* Day Columns Header */}
+                  <div className="grid grid-cols-[136px_repeat(7,minmax(120px,1fr))] border-b border-zinc-200 dark:border-zinc-800">
+                    <div className="px-4 py-3 border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 flex items-center">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Jornada
+                      </span>
                     </div>
+                    {weekDays.map((day, dayIdx) => (
+                      <div
+                        key={day.ymd}
+                        className={`px-3 py-2.5 flex items-center justify-between gap-2 ${
+                          dayIdx < 6 ? 'border-r border-zinc-200 dark:border-zinc-800' : ''
+                        } ${
+                          day.isToday
+                            ? 'bg-emerald-50/30 dark:bg-emerald-950/10'
+                            : 'bg-zinc-50/70 dark:bg-zinc-950/60'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div
+                            className={`text-xs font-semibold truncate ${
+                              day.isToday
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-zinc-900 dark:text-zinc-100'
+                            }`}
+                          >
+                            {day.label}
+                          </div>
+                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 capitalize">
+                            {day.isToday ? 'Hoy' : day.monthLabel}
+                          </div>
+                        </div>
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold tabular-nums shrink-0 ${
+                            day.isToday
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-zinc-700 dark:text-zinc-300'
+                          }`}
+                        >
+                          {day.dayNumber}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
 
-                    {/* Shifts inside the day */}
-                    <div className="p-2.5 space-y-2.5 flex-1 flex flex-col justify-between">
-                      <div className="space-y-2.5">
-                        {TURNOS_SEMANA_SLOTS.map((slot) => {
+                  {/* Jornada Rows */}
+                  {TURNOS_SEMANA_SLOTS.map((slot, slotIdx) => {
+                    const slotStyle = JORNADA_CARD_STYLES[slot.jornada];
+
+                    return (
+                      <div
+                        key={slot.jornada}
+                        className={`grid grid-cols-[136px_repeat(7,minmax(120px,1fr))] ${
+                          slotIdx < TURNOS_SEMANA_SLOTS.length - 1
+                            ? 'border-b border-zinc-200/80 dark:border-zinc-800/80'
+                            : ''
+                        }`}
+                      >
+                        {/* Row Label Cell */}
+                        <div className="px-4 py-3 border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 flex flex-col justify-start gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${slotStyle.dot}`} />
+                            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                              {slot.jornada}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums pl-4">
+                            {slot.rango}
+                          </span>
+                        </div>
+
+                        {/* 7 Day Cells */}
+                        {weekDays.map((day, dayIdx) => {
+                          const defaultEncargado =
+                            encargadosArea.length > 0
+                              ? encargadosArea[day.index % encargadosArea.length]
+                              : null;
                           const slotTurnos =
                             turnosByDayAndSlot.get(`${day.ymd}:${slot.jornada}`) ?? [];
-                          const latestTurno = slotTurnos[0];
-                          const turnoMeta = latestTurno
-                            ? ESTADO_TURNO_STYLES[latestTurno.estado] ?? ESTADO_TURNO_STYLES.abierto
-                            : null;
-
-                          const encargadoNombre = latestTurno
-                            ? latestTurno.trabajador_entrante || latestTurno.trabajador_saliente
-                            : defaultEncargado?.nombre ?? 'Sin encargado asignado';
+                          const normalizedFilter = selectedEncargado?.trim().toLowerCase() ?? null;
+                          const visibleTurnos = normalizedFilter
+                            ? slotTurnos.filter(
+                                (t) =>
+                                  getTurnoAssignee(t).toLowerCase() === normalizedFilter
+                              )
+                            : slotTurnos;
 
                           return (
                             <div
-                              key={slot.jornada}
-                              className={`rounded-lg border p-2.5 space-y-1.5 ${
-                                latestTurno
-                                  ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/50'
-                                  : 'bg-zinc-50/80 dark:bg-zinc-950/50 border-zinc-200/90 dark:border-zinc-800'
+                              key={`${day.ymd}:${slot.jornada}`}
+                              className={`group/cell p-2 min-h-[110px] flex flex-col gap-1.5 transition-colors ${
+                                dayIdx < 6
+                                  ? 'border-r border-zinc-200/80 dark:border-zinc-800/80'
+                                  : ''
+                              } ${
+                                day.isToday
+                                  ? 'bg-emerald-50/30 dark:bg-emerald-950/10'
+                                  : 'bg-white dark:bg-zinc-900'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
-                                  {slot.jornada}
-                                </span>
-                                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-                                  {latestTurno?.hora_apertura || slot.horaApertura}
-                                </span>
-                              </div>
-
-                              <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 leading-snug">
-                                {encargadoNombre}
-                              </div>
-
-                              {latestTurno ? (
-                                <div className="space-y-1">
-                                  {latestTurno.trabajador_entrante && (
-                                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                                      Relevo: {latestTurno.trabajador_saliente} →{' '}
-                                      {latestTurno.trabajador_entrante}
-                                    </div>
-                                  )}
-                                  {turnoMeta && (
-                                    <span
-                                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${turnoMeta.badge}`}
+                              {slotTurnos.length === 0 ? (
+                                <div className="flex-1 flex items-center justify-center">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openRelevoModal({
+                                        fecha: day.ymd,
+                                        jornada: slot.jornada,
+                                        saliente: defaultEncargado?.nombre || defaultWorker,
+                                        entrante: selectedEncargado || '',
+                                        observaciones:
+                                          'Asignación de turno — Encargado de Área Deportiva',
+                                      })
+                                    }
+                                    className="opacity-70 sm:opacity-0 sm:group-hover/cell:opacity-100 focus-visible:opacity-100 transition-opacity inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/80 dark:bg-zinc-800/50 hover:border-emerald-500/70 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
+                                  >
+                                    <svg
+                                      className="w-4 h-4 shrink-0"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth={1.75}
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
                                     >
-                                      {turnoMeta.label}
-                                    </span>
-                                  )}
+                                      <line x1="12" y1="5" x2="12" y2="19" />
+                                      <line x1="5" y1="12" x2="19" y2="12" />
+                                    </svg>
+                                    <span>Asignar</span>
+                                  </button>
                                 </div>
                               ) : (
-                                defaultEncargado?.especialidades && (
-                                  <div className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
-                                    {defaultEncargado.especialidades}
-                                  </div>
-                                )
-                              )}
+                                visibleTurnos.map((turno) => {
+                                  const isRelevo = isTurnoRelevo(turno);
+                                  const assigneeName =
+                                    getTurnoAssignee(turno) || 'Sin asignar';
+                                  const turnoMeta =
+                                    ESTADO_TURNO_STYLES[turno.estado] ??
+                                    ESTADO_TURNO_STYLES.abierto;
+                                  const horaLabel =
+                                    (turno.hora_apertura ?? slot.horaApertura).slice(0, 5);
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openRelevoModal({
-                                    fecha: day.ymd,
-                                    jornada: slot.jornada,
-                                    saliente:
-                                      latestTurno?.trabajador_entrante ||
-                                      latestTurno?.trabajador_saliente ||
-                                      defaultEncargado?.nombre ||
-                                      defaultWorker,
-                                  })
-                                }
-                                className="w-full mt-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
-                              >
-                                <svg
-                                  className="w-3.5 h-3.5 shrink-0"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth={1.75}
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <polyline points="17 1 21 5 17 9" />
-                                  <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-                                  <polyline points="7 23 3 19 7 15" />
-                                  <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-                                </svg>
-                                <span>Cambio de Turno / Reemplazo</span>
-                              </button>
+                                  return (
+                                    <div
+                                      key={turno.id}
+                                      className={`group relative rounded-xl border border-l-2 p-2.5 transition-all ${
+                                        isRelevo ? RELEVO_CARD_STYLE : slotStyle.card
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between gap-1.5">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <span
+                                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0 ${getAvatarTone(
+                                              assigneeName
+                                            )}`}
+                                          >
+                                            {getInitials(assigneeName)}
+                                          </span>
+                                          <div className="min-w-0">
+                                            <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                                              {assigneeName}
+                                            </div>
+                                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                              {horaLabel}
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openRelevoModal({
+                                              fecha: day.ymd,
+                                              jornada: slot.jornada,
+                                              saliente: assigneeName,
+                                            })
+                                          }
+                                          title="Registrar relevo"
+                                          aria-label={`Registrar relevo para ${assigneeName} el ${day.label} (${slot.jornada})`}
+                                          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1 rounded-lg border border-zinc-200/80 dark:border-zinc-700/80 bg-white/95 dark:bg-zinc-900/95 text-zinc-500 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400 shadow-2xs shrink-0 cursor-pointer"
+                                        >
+                                          <svg
+                                            className="w-4 h-4 shrink-0"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth={1.75}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                          >
+                                            <polyline points="17 1 21 5 17 9" />
+                                            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                                            <polyline points="7 23 3 19 7 15" />
+                                            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                                          </svg>
+                                        </button>
+                                      </div>
+
+                                      {isRelevo && turno.trabajador_saliente && (
+                                        <div className="mt-1.5 text-[10px] text-amber-800/80 dark:text-amber-300/80 truncate">
+                                          {turno.trabajador_saliente} → {assigneeName}
+                                        </div>
+                                      )}
+
+                                      {(isRelevo || turno.estado !== 'abierto') && (
+                                        <div className="mt-1.5 flex items-center gap-1 flex-wrap">
+                                          {isRelevo && (
+                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100/90 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                                              Relevo
+                                            </span>
+                                          )}
+                                          {turno.estado !== 'abierto' && (
+                                            <span
+                                              className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${turnoMeta.badge}`}
+                                            >
+                                              {turnoMeta.label}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })
+                              )}
                             </div>
                           );
                         })}
                       </div>
-                    </div>
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>
