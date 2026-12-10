@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { UserRole } from '@/lib/auth';
 import {
+  ALL_MODULES,
   getDefaultPermisosMatriz,
   isLockedAdminPermission,
   NAV_GROUPS,
@@ -206,7 +207,7 @@ export default function RolesPermisosPanel({ onPermisosUpdated }: RolesPermisosP
           </div>
           <div>
             <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Matriz de Roles y Permisos (14 Módulos)
+              Matriz de Roles y Permisos ({ALL_MODULES.length} Módulos)
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Configura la visibilidad y edición por rol. Los accesos críticos de Administrador en Usuarios y Roles y Permisos permanecen bloqueados para evitar auto-bloqueo.

@@ -168,14 +168,22 @@ function toDatetimeLocal(iso: string | null): string {
 }
 
 export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
-  const canManageAttendance = user.rol === 'digitador' || user.rol === 'administrador';
-  const canManageUsers = user.rol === 'administrador';
-
-  const [activeSection, setActiveSection] = useState<NavSection>(
-    canManageAttendance ? 'asistencia' : 'cupos'
-  );
   const [permisos, setPermisos] = useState<PermisosPorModulo>(() =>
     getDefaultPermisosPorRol(user.rol)
+  );
+  const canViewSection = useCallback(
+    (section: NavSection) => Boolean(permisos[section]?.puede_ver),
+    [permisos]
+  );
+  const canEditSection = useCallback(
+    (section: NavSection) => Boolean(permisos[section]?.puede_ver && permisos[section]?.puede_editar),
+    [permisos]
+  );
+  const canManageAttendance = canEditSection('asistencia');
+  const canManageUsers = canViewSection('usuarios') || user.rol === 'administrador';
+
+  const [activeSection, setActiveSection] = useState<NavSection>(
+    user.rol === 'digitador' || user.rol === 'administrador' ? 'asistencia' : 'cupos'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -489,11 +497,6 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const occupancyPct = Math.min(100, cuposMax > 0 ? Math.round((cuposUsados / cuposMax) * 100) : 0);
   const showManagementControls = effectiveActiveSection === 'asistencia' && canManageAttendance;
 
-  const canViewSection = useCallback(
-    (section: NavSection) => Boolean(permisos[section]?.puede_ver),
-    [permisos]
-  );
-
   const sectionTitle = SECTION_TITLES[effectiveActiveSection] ?? 'Cupos en Curso';
 
   return (
@@ -629,27 +632,23 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'monitoreo' && canViewSection('monitoreo') ? (
             <MonitoreoPanel />
           ) : effectiveActiveSection === 'turnos_laborales' &&
-            canManageAttendance &&
             canViewSection('turnos_laborales') ? (
             <TurnosLaboralesPanel user={user} />
           ) : effectiveActiveSection === 'bitacora' &&
-            canManageAttendance &&
             canViewSection('bitacora') ? (
             <BitacoraPanel user={user} />
           ) : effectiveActiveSection === 'calendario' && canViewSection('calendario') ? (
             <CalendarioPanel
-              canManage={canManageAttendance || Boolean(permisos.calendario?.puede_editar)}
+              canManage={canEditSection('calendario')}
             />
           ) : effectiveActiveSection === 'reservas' && canViewSection('reservas') ? (
             <ReservasPanel user={user} />
           ) : effectiveActiveSection === 'reportes' &&
-            canManageAttendance &&
             canViewSection('reportes') ? (
             <ReportesPanel />
-          ) : effectiveActiveSection === 'usuarios' && canManageUsers && canViewSection('usuarios') ? (
+          ) : effectiveActiveSection === 'usuarios' && canViewSection('usuarios') ? (
             <UsuariosPanel />
           ) : effectiveActiveSection === 'roles_permisos' &&
-            canManageUsers &&
             canViewSection('roles_permisos') ? (
             <RolesPermisosPanel
               onPermisosUpdated={(matriz: MatrizPermisos) => {
@@ -657,14 +656,14 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               }}
             />
           ) : effectiveActiveSection === 'parametros' &&
-            canManageUsers &&
             canViewSection('parametros') ? (
             <ParametrosPanel />
           ) : effectiveActiveSection === 'correo' && canViewSection('correo') ? (
             <CorreoPanel
-              canEdit={canManageUsers && Boolean(permisos.correo?.puede_editar ?? true)}
+              canEdit={canEditSection('correo')}
             />
-          ) : (
+          ) : (effectiveActiveSection === 'asistencia' && canViewSection('asistencia')) ||
+            (effectiveActiveSection === 'cupos' && canViewSection('cupos')) ? (
             <>
               {/* Alertas */}
               {feedback && (
@@ -998,6 +997,15 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
               </div>
             </>
+          ) : (
+            <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-8 text-center space-y-2">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Acceso restringido por perfil
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Tu rol actual no tiene permiso para visualizar esta sección. Solicita acceso a un administrador en Roles y Permisos.
+              </p>
+            </div>
           )}
         </main>
       </div>
