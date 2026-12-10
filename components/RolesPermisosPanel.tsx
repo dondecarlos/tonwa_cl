@@ -33,29 +33,16 @@ interface ToggleSwitchProps {
 
 function ToggleSwitch({ checked, disabled = false, label, onChange }: ToggleSwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
+    <input
+      type="checkbox"
+      checked={checked}
       disabled={disabled}
-      onClick={onChange}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/30 ${
-        disabled
-          ? checked
-            ? 'bg-emerald-600/60 dark:bg-emerald-500/40 border-emerald-600/40 cursor-not-allowed opacity-75'
-            : 'bg-zinc-200 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 cursor-not-allowed opacity-60'
-          : checked
-          ? 'bg-emerald-600 dark:bg-emerald-500 border-emerald-600 dark:border-emerald-500 cursor-pointer'
-          : 'bg-zinc-200 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-700 cursor-pointer'
+      aria-label={label}
+      onChange={onChange}
+      className={`h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 transition ${
+        disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
       }`}
-    >
-      <span
-        className={`pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
-          checked ? 'translate-x-4' : 'translate-x-0.5'
-        }`}
-      />
-    </button>
+    />
   );
 }
 
@@ -109,6 +96,24 @@ export default function RolesPermisosPanel({ onPermisosUpdated }: RolesPermisosP
       active = false;
     };
   }, [fetchPermisos]);
+
+  const handleBulkRole = (rol: UserRole, mode: 'all' | 'none') => {
+    setMatriz((prev) => {
+      const nextRol = { ...prev[rol] };
+      for (const mod of ALL_MODULES) {
+        if (isLockedAdminPermission(rol, mod)) {
+          nextRol[mod] = { puede_ver: true, puede_editar: true };
+        } else if (mode === 'all') {
+          nextRol[mod] = { puede_ver: true, puede_editar: true };
+        } else {
+          nextRol[mod] = { puede_ver: false, puede_editar: false };
+        }
+      }
+      return { ...prev, [rol]: nextRol };
+    });
+    setDirty(true);
+    setFeedback(null);
+  };
 
   const handleToggle = (rol: UserRole, modulo: NavSection, field: keyof PermisoModulo) => {
     if (isLockedAdminPermission(rol, modulo)) return;
@@ -294,6 +299,22 @@ export default function RolesPermisosPanel({ onPermisosUpdated }: RolesPermisosP
                     </div>
                     <div className="text-[10px] font-normal normal-case tracking-normal text-zinc-400 dark:text-zinc-500 mt-0.5">
                       {col.description}
+                    </div>
+                    <div className="mt-2 flex items-center justify-center gap-1.5 normal-case tracking-normal">
+                      <button
+                        type="button"
+                        onClick={() => handleBulkRole(col.key, 'all')}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer"
+                      >
+                        Marcar todo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBulkRole(col.key, 'none')}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+                      >
+                        Limpiar
+                      </button>
                     </div>
                   </th>
                 ))}
