@@ -124,3 +124,86 @@ export const PUT = withApi(async (req: NextRequest) => {
     { status: 200 }
   );
 });
+
+export const POST = withApi(async (req: NextRequest) => {
+  const sessionUser = await requireSession(req, ['administrador']);
+  await apiRateLimiter(sessionUser.usuario);
+
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const rows = await listarParametrosPorPrefijo('correo_');
+  const estadoCorreo = buildCorreoEstado(rows);
+
+  const from = estadoCorreo.correo_sistema || 'carlos@tonwa.cl';
+  const to = estadoCorreo.correo_destino || 'cdiaz.sentra@gmail.com';
+  const asunto =
+    typeof body.asunto === 'string' && body.asunto.trim()
+      ? body.asunto.trim()
+      : 'Prueba de correo saliente — Tonwa Gym (gym.tonwa.cl)';
+  const mensaje =
+    typeof body.mensaje === 'string' && body.mensaje.trim()
+      ? body.mensaje.trim()
+      : `Hola Carlos,\n\nEste es un correo real enviado desde Tonwa Gym (https://gym.tonwa.cl/) usando ${from} vía Cloudflare Email Routing.\n\nEnviado por: ${sessionUser.nombre} (@${sessionUser.usuario})\nFecha UTC: ${new Date().toISOString()}\n\nSaludos,\nTonwa Gym`;
+
+  const cfWorkersSpec = 'cloudflare:workers';
+  const cfEmailSpec = 'cloudflare:email';
+
+  let sendEmailBinding: { send: (msg: unknown) => Promise<void> } | null = null;
+  try {
+    const cfMod = (await import(/* @vite-ignore */ cfWorkersSpec)) as {
+      env?: { SEND_EMAIL?: { send: (msg: unknown) => Promise<void> } };
+    };
+    sendEmailBinding = cfMod?.env?.SEND_EMAIL ?? null;
+  } catch {
+    sendEmailBinding = null;
+  }
+
+  if (!sendEmailBinding) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          'El binding SEND_EMAIL solo está disponible en Cloudflare Workers (producción gym.tonwa.cl).',
+      },
+      { status: 503 }
+    );
+  }
+
+  const emailMod = (await import(/* @vite-ignore */ cfEmailSpec)) as {
+    EmailMessage: new (from: string, to: string, raw: string) => unknown;
+  };
+
+  const messageId = `<tonwa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@tonwa.cl>`;
+  const rawMime = [
+    `From: Tonwa Gym <${from}>`,
+    `To: ${to}`,
+    `Subject: ${asunto}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: ${messageId}`,
+    `MIME-Version: 1.0`,
+    `Content-Type: text/plain; charset=utf-8`,
+    ``,
+    mensaje,
+  ].join('\r\n');
+
+  const emailMessage = new emailMod.EmailMessage(from, to, rawMime);
+  await sendEmailBinding.send(emailMessage);
+
+  await registrarAuditoria({
+    usuario: sessionUser.usuario,
+    rol: sessionUser.rol,
+    accion: 'ENVIAR_CORREO_PRUEBA',
+    entidad: 'correo',
+    detalle: `Correo enviado desde ${from} hacia ${to} (${asunto})`,
+  });
+
+  return NextResponse.json(
+    {
+      success: true,
+      from,
+      to,
+      asunto,
+      message: `Correo enviado correctamente desde ${from} hacia ${to}`,
+    },
+    { status: 200 }
+  );
+});

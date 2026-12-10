@@ -21,3 +21,7 @@ binding = "DB"
 database_name = "tonwa-gym-db"
 database_id = "4982ed44-3843-4a1c-8c65-3f435146934e"
 migrations_dir = "migrations"
+
+[[send_email]]
+name = "SEND_EMAIL"
+destination_address = "cdiaz.sentra@gmail.com"
