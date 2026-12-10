@@ -124,31 +124,26 @@ Acordeón exclusivo suave en modo expandido (`w-60`) + Rail compacto de iconos (
 
 ---
 
-## 5. Modelo de Orquestación Multiagente (Flujo de Trabajo)
+## 5. Modelo de Orquestación Multiagente (Protocolo Diario del Orchestrator)
 
-Cuando el usuario solicita una nueva funcionalidad o módulo:
+### Roles y Ruteo de Modelos (Quota-Aware)
+- **Orquestador Principal (modelo primario):** diseña arquitectura, define contratos de API (`snake_case`), coordina subagentes en paralelo, aplica migraciones D1, ejecuta build/deploy y certifica en producción.
+- **Subagentes Constructores en Paralelo (`TypeName: "self"`, `Model: "flash"`):**
+  - **Agente Backend & D1:** crea migración SQL idempotente (`migrations/00XX_*.sql`), valida en `sqlite3 :memory:` ejecutándola 2 veces, implementa endpoints `app/api/**` con `withApi` + `requireSession` + `registrarAuditoria` + fallback local, y pasa `eslint` + `tsc --noEmit`.
+  - **Agente Frontend & UI:** registra módulo en `lib/permisos.ts`, `lib/roles-permisos.ts`, `Sidebar.tsx` y `DashboardPage.tsx`, construye componentes con estándar `zinc` + `emerald` (SVGs 16px, light/dark, `tabular-nums`), y pasa `eslint` + `tsc --noEmit`.
+- **Subagente Auditor Independiente (`TypeName: "research"`, `Model: "flash"` — solo lectura):** contrasta docs, contratos, migraciones, rutas y permisos contra el código real antes de cerrar tareas críticas.
+- **Agente / Gate Verificador (Chrome Real):** tras `wrangler deploy` + `sleep 5`, corre la auditoría real en Chromium (`audit_gym.mjs`) exigiendo **`Console/Page/UI Errors: 0`** y **`Network Errors (>=400): 0`** en todas las vistas.
 
-1. **Clasificación y Diseño Breve**:
-   - Si es un requerimiento grande (múltiples módulos), dividirlo en **Fases** claras y confirmar el alcance antes de codificar.
-   - Definir el contrato exacto de API (`GET/POST/PUT/PATCH/DELETE` y nombres de campos `snake_case`) antes de lanzar agentes en paralelo.
-2. **Ejecución en Paralelo (Ahorro de cuota y tiempo)**:
-   - **Subagente 1 — Backend & D1 (`Model: "flash"`)**:
-     - Crea migración SQL idempotente (`migrations/00XX_<nombre>.sql` usando `CREATE TABLE IF NOT EXISTS`, `INSERT OR IGNORE`, `WHERE NOT EXISTS`).
-     - Valida la migración en `sqlite3 :memory:` ejecutándola 2 veces consecutivas (idempotencia).
-     - Crea/actualiza endpoints en `app/api/` y ejecuta `npx eslint` + `npx tsc --noEmit`.
-   - **Subagente 2 — Frontend & UI (`Model: "flash"`)**:
-     - Registra el módulo en `lib/permisos.ts`, `lib/roles-permisos.ts`, `components/Sidebar.tsx` y `components/DashboardPage.tsx`.
-     - Construye los componentes respetando el contrato exacto del Backend y el estándar visual (`zinc` + `emerald`, SVGs 16px, light/dark).
-     - Ejecuta `npx eslint` + `npx tsc --noEmit`.
-3. **Integración, Migración y Deploy (Agente Principal)**:
-   - Aplica la migración en Cloudflare D1 remoto.
-   - Compila en modo producción y despliega a Cloudflare Workers.
-4. **Certificación Real en Navegador (Obligatoria)**:
-   - Espera 4–5 segundos para propagación del edge de Cloudflare.
-   - Ejecuta la auditoría automatizada en **Chrome real** recorriendo todas las vistas (actualmente 18/18) y exigiendo:
-     - `Console/Page/UI Errors: 0`
-     - `Network Errors (>=400): 0`
-   - Realiza `git commit` local con mensaje descriptivo (sin `git push` salvo orden explícita).
+### Principios Operativos Diarios
+- **Evidencia antes que suposiciones:** nunca validar una hipótesis ni declarar "listo" sin correr el comando real (D1, `curl`, `eslint`, `vite build`, Chrome real).
+- **Higiene de contexto:** agrupar comandos en un solo `run_command`, leer rangos acotados de líneas y delegar exploraciones amplias a `research` (`flash`).
+- **Seguridad Git:** `git commit` local tras verificación en verde; **nunca `git push`** sin confirmación explícita del usuario.
+
+### Flujo Paso a Paso por Requerimiento
+1. **Clasificación y Diseño Breve:** dividir requerimientos grandes en Fases y acordar contrato exacto de API antes de lanzar agentes.
+2. **Ejecución en Paralelo:** lanzar Backend/D1 + Frontend/UI simultáneamente sin mezclar archivos ni responsabilidades.
+3. **Integración, Migración y Deploy:** aplicar migración D1 remota, compilar con `NODE_ENV=production` y desplegar con `wrangler deploy`.
+4. **Certificación Real y Commit:** esperar 5s, correr Chrome real (`18/18` vistas, `0` errores) y hacer `git commit` local.
 
 ---
 
