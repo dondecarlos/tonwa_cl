@@ -1,17 +1,11 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# AGENTS.md — Reglas Obligatorias de Trabajo (Tonwa Gym)
 
-## This is NOT the Next.js you know
+**OBLIGATORIO antes de leer código, editar archivos o ejecutar comandos:**
+Lee completo **[PROMPT_MAESTRO_CONTINUIDAD_TONWA_GYM.md](./PROMPT_MAESTRO_CONTINUIDAD_TONWA_GYM.md)** — es el documento principal y fuente de verdad única del repositorio.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
+## Reglas Innegociables
+1. **Orquestación Multiagente:** Para cambios medianos/grandes, divide el trabajo en paralelo (Agente Backend/D1 + Agente Frontend/UI + Agente Verificador en Chrome real).
+2. **Build de Producción:** Compilar SIEMPRE con `NODE_ENV=production npx vite build --mode production` antes de `wrangler deploy`.
+3. **Verificación Real:** Nunca declarar una tarea lista sin desplegar a `https://gym.tonwa.cl/` y verificar HTTP `200` + `0` errores de consola y `0` errores de red (`>= 400`) en Chrome real.
+4. **Git:** `git commit` local permitido tras verificar; **PROHIBIDO `git push`** sin confirmación explícita del usuario.
+5. **Estándar Visual y Horario:** Paleta `zinc` + `emerald`, bordes `1px`, `tabular-nums`, SVGs inline 16px, sin emojis crudos, modo claro y oscuro, y hora oficial `America/Santiago` (`lib/chile-time.ts`).

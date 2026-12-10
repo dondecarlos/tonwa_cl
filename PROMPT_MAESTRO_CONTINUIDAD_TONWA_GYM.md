@@ -31,7 +31,7 @@ Mi siguiente requerimiento es: [ESCRIBE AQUÍ TU NUEVA TAREA]
 | Componente | Ruta local / Recurso | Producción / ID |
 |---|---|---|
 | **App Principal** | `/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/` | `https://gym.tonwa.cl/` (Worker `tonwa-gym`) |
-| **Landing Institucional** | `/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/landing/index.html` | `https://tonwa.cl/` y `https://www.tonwa.cl/` (Worker `tonwa-landing`) |
+| **Landing Institucional** | `/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/landing/public/index.html` *(servido por `landing/wrangler.toml`)* | `https://tonwa.cl/` y `https://www.tonwa.cl/` (Worker `tonwa-landing`) |
 | **Email Worker (Recepción)** | `/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/email-worker/` | Worker `tonwa-email-worker` |
 | **Base de Datos D1** | `migrations/0001_init.sql` … `0014_inventario_trazabilidad.sql` | `tonwa-gym-db` (`4982ed44-3843-4a1c-8c65-3f435146934e`, 21 tablas) |
 | **Cloudflare Account / Zone** | Wrangler OAuth (`cdiaz.sentra@gmail.com`) | Account `a09e6e441a0516f69ef51191647ee49e` · Zone `tonwa.cl` (`9f01ab4b35d70060c834ad80f7fec487`) |
@@ -39,12 +39,15 @@ Mi siguiente requerimiento es: [ESCRIBE AQUÍ TU NUEVA TAREA]
 | **Correo Entrante** | Cloudflare Email Routing → regla `4a46430181fa434cb2eaf743d578dc47` | `carlos@tonwa.cl` → `tonwa-email-worker` (guarda en D1 `correos_recibidos` + reenvía a `cdiaz.sentra@gmail.com`) |
 | **Chrome DevTools MCP** | `/Users/carlos.diaz/.nvm/versions/node/v24.19.0/bin/chrome-devtools-mcp` | Configurado globalmente en Antigravity |
 
-### Bindings activos en `wrangler.toml` (`tonwa-gym`)
+### Bindings y Variables de Entorno (`wrangler.toml` + Secrets + `.env.local`)
 - `env.DB` → D1 `tonwa-gym-db`
 - `env.ASSETS` → Assets estáticos (`dist-cf/assets`)
 - `env.SEND_EMAIL` → Cloudflare Send Email (`cdiaz.sentra@gmail.com`)
-- Secreto `RESEND_API_KEY` → API Key de Resend (envío a cualquier destinatario externo)
-- Secreto `ADMIN_PASSWORD` → Contraseña del usuario raíz `admin` (en `.env.local` siempre entre comillas dobles si contiene `#`)
+- `RESEND_API_KEY` → Secreto en Cloudflare Workers (no existe en `.env.local`)
+- `ADMIN_USER` / `ADMIN_PASSWORD` → Credenciales del usuario raíz `admin` (en `.env.local` siempre entre comillas dobles si contiene `#`)
+- `AUTH_SECRET` → Firma HMAC de sesión en `lib/auth.ts` (si no se define, deriva de `ADMIN_PASSWORD`)
+- **Cuentas demo en D1 (`0002_usuarios.sql`)**: `digitador` / `digitador123` y `usuario` / `usuario123`
+- **Puertos locales**: `npm run dev` (`next dev`) corre en `http://localhost:3000`; `npm run dev:vinext` (`vite dev --port 3001`) corre en `http://localhost:3001`
 
 ---
 
@@ -109,8 +112,12 @@ Acordeón exclusivo suave en modo expandido (`w-60`) + Rail compacto de iconos (
    - `parametros` → **Parámetros** (`ParametrosPanel.tsx` → `/api/parametros`, `/api/dias-especiales`, incluye **Horario de Colación** `colacion_activa`/`colacion_inicio`/`colacion_fin` y **Días Especiales** con jornada)
    - `correo` → **Correo (`carlos@tonwa.cl`)** (`CorreoPanel.tsx` → `/api/correo-estado`, `/api/correos-recibidos`, redactor vía Resend, botón **Responder**, alertas y **Bandeja de Entrada** en D1)
 
-### 21 Tablas en Cloudflare D1 (`tonwa-gym-db`)
-`alumnos`, `turnos`, `asistencias`, `usuarios`, `parametros`, `dias_especiales`, `espacios`, `profesores_horarios`, `reservas_espacios`, `auditoria`, `centros_costo`, `disciplinas`, `turnos_laborales`, `pendientes_turno`, `bitacora_incidentes`, `roles_permisos`, `correos_recibidos`, `responsables`, `mantenimientos`, `inventario_items`, `inventario_movimientos`.
+### 21 Tablas en Cloudflare D1 (`tonwa-gym-db`) y 38 APIs
+- **Tablas D1 (21):** `alumnos`, `turnos`, `asistencias`, `usuarios`, `parametros`, `dias_especiales`, `espacios`, `profesores_horarios`, `reservas_espacios`, `auditoria`, `centros_costo`, `disciplinas`, `turnos_laborales`, `pendientes_turno`, `bitacora_incidentes`, `roles_permisos`, `correos_recibidos`, `responsables`, `mantenimientos`, `inventario_items`, `inventario_movimientos`.
+  - *Nota de esquema:* `lib/schema.ts` declara 17 tablas Drizzle; las 4 más recientes (`correos_recibidos`, `mantenimientos`, `inventario_items`, `inventario_movimientos`) operan con SQL parametrizado directo sobre `env.DB`.
+- **Rutas API adicionales en `app/api/`:** `/api/auth/login`, `/api/auth/logout`, `/api/auth/status`, `/api/auth/register` (stub), `/api/alumnos/validate-rut`, `/api/alumnos/[rut]`, `/api/asistentes/[id]`, `/api/bitacora/[id]`, `/api/calendario/[id]`, `/api/dias-especiales/[id]`, `/api/espacios`, `/api/espacios/[id]`, `/api/turnos-laborales/[id]`, `/api/usuarios/[id]`, `/api/reservas` (legacy, usar `/api/reservas-espacios`), `/api/debug/env` *(pendiente de proteger o retirar antes de auditoría de seguridad)*.
+- **Scripts QA en el repo:** `qa/scripts/` (`run-e2e.sh`, `run-api.sh`, `run-production.sh`).
+- **Nota sobre `/panelesvarios`:** carpeta experimental untracked (`app/panelesvarios/page.tsx`) con fetch a `localhost:3000`; no forma parte del flujo productivo de `gym.tonwa.cl`.
 
 ---
 
