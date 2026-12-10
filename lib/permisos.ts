@@ -24,6 +24,9 @@ export type NavGroupId =
   | 'inicio'
   | 'control_asistencia'
   | 'reservas_salas'
+  | 'personal'
+  | 'inventario_mod'
+  | 'mantenimiento_mod'
   | 'monitoreo_reportes'
   | 'administracion';
 
@@ -72,6 +75,28 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     ],
   },
   {
+    id: 'personal',
+    label: 'Módulo Personal',
+    items: [
+      { id: 'responsables', label: 'Mantenedor de Personal' },
+      { id: 'turnos_laborales', label: 'Turnos Laborales' },
+    ],
+  },
+  {
+    id: 'inventario_mod',
+    label: 'Módulo Inventario',
+    items: [
+      { id: 'inventario', label: 'Inventario e Insumos' },
+    ],
+  },
+  {
+    id: 'mantenimiento_mod',
+    label: 'Módulo Mantenimiento',
+    items: [
+      { id: 'mantenimiento', label: 'Mantenimiento Técnico' },
+    ],
+  },
+  {
     id: 'monitoreo_reportes',
     label: 'Monitoreo y Reportes',
     items: [
@@ -85,10 +110,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'administracion',
     label: 'Administración',
     items: [
-      { id: 'responsables', label: 'Responsables y Profesores' },
-      { id: 'turnos_laborales', label: 'Turnos Laborales' },
-      { id: 'mantenimiento', label: 'Mantenimiento' },
-      { id: 'inventario', label: 'Inventario e Insumos' },
       { id: 'usuarios', label: 'Usuarios y Perfiles' },
       { id: 'roles_permisos', label: 'Roles y Permisos' },
       { id: 'parametros', label: 'Parámetros' },
@@ -104,9 +125,9 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   actividad_hoy: 'Actividad de Hoy por Horario',
   asistencia: 'Control de Asistencia',
   cupos: 'Cupos en Curso',
-  responsables: 'Responsables y Profesores',
+  responsables: 'Mantenedor General de Personal',
   turnos_laborales: 'Turnos Laborales',
-  mantenimiento: 'Mantenimiento e Infraestructura',
+  mantenimiento: 'Mantenimiento Técnico',
   inventario: 'Inventario e Insumos Deportivos',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',

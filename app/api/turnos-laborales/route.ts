@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUserFromRequest } from '@/lib/auth';
+import { requireSession, withApi, ValidationError } from '@/lib/api-errors';
+import { apiRateLimiter } from '@/middleware/rate-limit';
 import { registrarAuditoria } from '@/lib/espacios';
 import {
   abrirTurnoLaboral,
@@ -12,36 +13,23 @@ import {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
-export async function GET(req: NextRequest) {
-  try {
-    const sessionUser = await getSessionUserFromRequest(req);
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
-    }
+export const GET = withApi(async (req: NextRequest) => {
+    const sessionUser = await requireSession(req);
+    await apiRateLimiter(sessionUser.usuario);
 
     const fecha = req.nextUrl.searchParams.get('fecha')?.trim() || undefined;
     const estado = req.nextUrl.searchParams.get('estado')?.trim() || undefined;
     if (fecha && !DATE_RE.test(fecha)) {
-      return NextResponse.json(
-        { error: 'fecha debe tener formato YYYY-MM-DD' },
-        { status: 400 }
-      );
+      throw new ValidationError('fecha debe tener formato YYYY-MM-DD');
     }
 
     const turnos = await listarTurnosLaborales({ fecha, estado });
     return NextResponse.json({ success: true, turnos }, { status: 200 });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
-  }
-}
+});
 
-export async function POST(req: NextRequest) {
-  try {
-    const sessionUser = await getSessionUserFromRequest(req);
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
-    }
+export const POST = withApi(async (req: NextRequest) => {
+    const sessionUser = await requireSession(req);
+    await apiRateLimiter(sessionUser.usuario);
     if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
       return NextResponse.json(
         { error: 'Acceso denegado: se requiere rol administrador o digitador' },
@@ -67,25 +55,16 @@ export async function POST(req: NextRequest) {
           : null;
 
       if (!Number.isInteger(turno_laboral_id) || turno_laboral_id <= 0) {
-        return NextResponse.json(
-          { error: 'turno_laboral_id inválido' },
-          { status: 400 }
-        );
+        throw new ValidationError('turno_laboral_id inválido');
       }
       if (!descripcion || descripcion.length > 500) {
-        return NextResponse.json(
-          { error: 'descripcion es obligatoria (máximo 500 caracteres)' },
-          { status: 400 }
-        );
+        throw new ValidationError('descripcion es obligatoria (máximo 500 caracteres)');
       }
       if (!PRIORIDADES_OPERATIVAS.includes(rawPrioridad as PrioridadOperativa)) {
-        return NextResponse.json(
-          { error: 'prioridad inválida (use baja, media, alta o critica)' },
-          { status: 400 }
-        );
+        throw new ValidationError('prioridad inválida (use baja, media, alta o critica)');
       }
       if (espacio_id !== null && (!Number.isInteger(espacio_id) || espacio_id <= 0)) {
-        return NextResponse.json({ error: 'espacio_id inválido' }, { status: 400 });
+        throw new ValidationError('espacio_id inválido');
       }
 
       const pendiente = await crearPendienteTurno({
@@ -119,6 +98,10 @@ export async function POST(req: NextRequest) {
       typeof body?.hora_apertura === 'string' && body.hora_apertura.trim()
         ? body.hora_apertura.trim()
         : undefined;
+    const hora_entrega =
+      typeof body?.hora_entrega === 'string' && body.hora_entrega.trim()
+        ? body.hora_entrega.trim()
+        : null;
     const trabajador_saliente =
       typeof body?.trabajador_saliente === 'string' && body.trabajador_saliente.trim()
         ? body.trabajador_saliente.trim()
@@ -133,16 +116,13 @@ export async function POST(req: NextRequest) {
         : null;
 
     if (fecha && !DATE_RE.test(fecha)) {
-      return NextResponse.json(
-        { error: 'fecha debe tener formato YYYY-MM-DD' },
-        { status: 400 }
-      );
+      throw new ValidationError('fecha debe tener formato YYYY-MM-DD');
     }
     if (hora_apertura && !TIME_RE.test(hora_apertura)) {
-      return NextResponse.json(
-        { error: 'hora_apertura debe tener formato HH:mm' },
-        { status: 400 }
-      );
+      throw new ValidationError('hora_apertura debe tener formato HH:mm');
+    }
+    if (hora_entrega && !TIME_RE.test(hora_entrega)) {
+      throw new ValidationError('hora_entrega debe tener formato HH:mm');
     }
 
     const turno = await abrirTurnoLaboral({
@@ -150,6 +130,7 @@ export async function POST(req: NextRequest) {
       trabajador_saliente,
       trabajador_entrante,
       hora_apertura,
+      hora_entrega,
       observaciones,
     });
 
@@ -165,8 +146,4 @@ export async function POST(req: NextRequest) {
       { success: true, turno, message: 'Turno laboral abierto correctamente' },
       { status: 201 }
     );
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
-  }
-}
+});

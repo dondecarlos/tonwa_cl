@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export type TipoResponsable = 'profesor' | 'encargado_area' | 'club' | 'particular';
+type FiltroTipoResponsable = 'todos' | 'clubes_particulares' | TipoResponsable;
+type TabPersonalId = 'todos' | 'encargado_area' | 'profesor' | 'clubes_particulares';
 
 interface ResponsableItem {
   id: number;
@@ -117,7 +119,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
   );
 
   // Filter state
-  const [filtroTipo, setFiltroTipo] = useState<'todos' | TipoResponsable>('todos');
+  const [filtroTipo, setFiltroTipo] = useState<FiltroTipoResponsable>('todos');
 
   // Form state (create / edit)
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -292,13 +294,124 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
     }
   };
 
+  const tabCounts = useMemo(() => {
+    let encargadoArea = 0;
+    let profesor = 0;
+    let clubesParticulares = 0;
+    for (const r of responsables) {
+      if (r.tipo === 'encargado_area') encargadoArea += 1;
+      else if (r.tipo === 'profesor') profesor += 1;
+      else if (r.tipo === 'club' || r.tipo === 'particular') clubesParticulares += 1;
+    }
+    return {
+      todos: responsables.length,
+      encargado_area: encargadoArea,
+      profesor,
+      clubes_particulares: clubesParticulares,
+    };
+  }, [responsables]);
+
+  const activeTab: TabPersonalId =
+    filtroTipo === 'encargado_area'
+      ? 'encargado_area'
+      : filtroTipo === 'profesor'
+      ? 'profesor'
+      : filtroTipo === 'clubes_particulares' ||
+        filtroTipo === 'club' ||
+        filtroTipo === 'particular'
+      ? 'clubes_particulares'
+      : 'todos';
+
+  const personalTabs: { id: TabPersonalId; label: string; count: number }[] = [
+    { id: 'todos', label: 'Todos', count: tabCounts.todos },
+    {
+      id: 'encargado_area',
+      label: 'Trabajadores / Encargados',
+      count: tabCounts.encargado_area,
+    },
+    { id: 'profesor', label: 'Profesores', count: tabCounts.profesor },
+    {
+      id: 'clubes_particulares',
+      label: 'Clubes y Particulares',
+      count: tabCounts.clubes_particulares,
+    },
+  ];
+
   const filteredResponsables = useMemo(() => {
     if (filtroTipo === 'todos') return responsables;
+    if (filtroTipo === 'clubes_particulares') {
+      return responsables.filter((r) => r.tipo === 'club' || r.tipo === 'particular');
+    }
     return responsables.filter((r) => r.tipo === filtroTipo);
   }, [responsables, filtroTipo]);
 
   return (
     <div className="space-y-6">
+      {/* Encabezado y Pestañas del Mantenedor General de Personal */}
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
+            <svg
+              className="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+              Mantenedor General de Personal
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Centraliza trabajadores/encargados de áreas, profesores de clases, clubes y particulares en un solo lugar.
+            </p>
+          </div>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Categorías de personal"
+          className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80"
+        >
+          {personalTabs.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setFiltroTipo(tab.id)}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border ${
+                  isSelected
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
+                    isSelected
+                      ? 'bg-white/20 text-white'
+                      : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {feedback && (
         <div
           role="alert"
@@ -554,10 +667,11 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
             <select
               id="filtro-tipo-resp"
               value={filtroTipo}
-              onChange={(e) => setFiltroTipo(e.target.value as 'todos' | TipoResponsable)}
+              onChange={(e) => setFiltroTipo(e.target.value as FiltroTipoResponsable)}
               className="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
             >
               <option value="todos">Todos los tipos</option>
+              <option value="clubes_particulares">Clubes y Particulares</option>
               {TIPO_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
