@@ -546,7 +546,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
               type="button"
               onClick={() => void handleEnviarPrueba()}
               disabled={sendingTest}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium transition shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium transition shrink-0 cursor-pointer"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13" />
@@ -557,7 +557,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
           )}
 
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border self-start ${
+            className={`inline-flex items-center gap-2 px-3 py-1 rounded-md text-xs font-medium border self-start ${
               config.activo
                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
@@ -575,7 +575,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
         {/* Route Visualization */}
         <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Dirección Institucional
             </div>
             <div className="mt-1.5 text-sm font-mono font-semibold text-zinc-900 dark:text-zinc-100 break-all">
@@ -584,7 +584,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
           </div>
 
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Destino de Reenvío
             </div>
             <div className="mt-1.5 text-sm font-mono font-semibold text-emerald-700 dark:text-emerald-400 break-all">
@@ -593,13 +593,13 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
           </div>
 
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Servicio DNS / Routing
             </div>
             <div className="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {config.proveedor}
             </div>
-            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
               {activeAlertsCount} de 3 alertas habilitadas
             </div>
           </div>
@@ -672,7 +672,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                       {alerta.title}
                     </span>
                     <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider border ${
+                      className={`inline-flex items-center px-1.5 py-1 rounded text-xs font-medium uppercase tracking-wider border ${
                         enabled
                           ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                           : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
@@ -743,7 +743,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
             </div>
 
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border self-start sm:self-auto ${
+              className={`inline-flex items-center gap-2 px-3 py-1 rounded-md text-xs font-medium border self-start sm:self-auto ${
                 config.resendConfigurado
                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                   : 'bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
@@ -787,7 +787,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
               <div>
                 <label
                   htmlFor="compose-para"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2"
                 >
                   Para
                 </label>
@@ -805,7 +805,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
               <div>
                 <label
                   htmlFor="compose-asunto"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2"
                 >
                   Asunto
                 </label>
@@ -824,7 +824,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
             <div>
               <label
                 htmlFor="compose-mensaje"
-                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2"
               >
                 Mensaje
               </label>
@@ -844,7 +844,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
               <button
                 type="submit"
                 disabled={sendingCompose}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
               >
                 <svg
                   className="w-3.5 h-3.5"
@@ -873,7 +873,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
               Bandeja de Entrada (<span className="font-mono">carlos@tonwa.cl</span>)
             </h3>
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border tabular-nums ${
+              className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium border tabular-nums ${
                 sinLeer > 0
                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
@@ -888,7 +888,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
             type="button"
             onClick={() => void handleRefreshInbox()}
             disabled={loadingInbox || refreshingInbox}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800/70 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition self-start sm:self-auto cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800/70 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition self-start sm:self-auto cursor-pointer"
           >
             <svg
               className={`w-4 h-4 ${refreshingInbox ? 'animate-spin' : ''}`}
@@ -954,7 +954,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                   key={correo.id}
                   className="transition-colors hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30"
                 >
-                  <div className="flex items-center gap-2 px-5 py-3.5">
+                  <div className="flex items-center gap-2 px-5 py-3">
                     <button
                       type="button"
                       onClick={() => void handleToggleCorreo(correo)}
@@ -987,7 +987,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums hidden sm:inline">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums hidden sm:inline">
                           {formatFechaHora(correo.recibido_at)}
                         </span>
                         <svg
@@ -1034,7 +1034,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                   {isExpanded && (
                     <div className="px-5 pb-4 pt-1 sm:pl-10">
                       <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/70 dark:border-zinc-800 pb-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/70 dark:border-zinc-800 pb-2">
                           <span className="font-mono break-all">
                             De: <strong className="font-medium text-zinc-700 dark:text-zinc-300">{correo.remitente}</strong> → Para:{' '}
                             <strong className="font-medium text-zinc-700 dark:text-zinc-300">{correo.destinatario}</strong>
@@ -1051,7 +1051,7 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                             <button
                               type="button"
                               onClick={() => handleResponder(correo)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
                             >
                               <svg
                                 className="w-3.5 h-3.5"

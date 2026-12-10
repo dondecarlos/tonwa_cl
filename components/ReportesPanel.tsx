@@ -325,7 +325,7 @@ export default function ReportesPanel() {
               type="button"
               onClick={handleExportExcel}
               disabled={sortedRows.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
             >
               Exportar Excel (.csv)
             </button>
@@ -334,7 +334,7 @@ export default function ReportesPanel() {
             type="button"
             onClick={handleExportPDF}
             disabled={exportingPdf || (activeTab === 'reportes' ? loadingRep : loadingAudit)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition disabled:opacity-50 cursor-pointer"
           >
             {exportingPdf ? 'Generando PDF...' : 'Exportar PDF'}
           </button>
@@ -346,7 +346,7 @@ export default function ReportesPanel() {
           {/* Filters */}
           <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 flex flex-wrap items-end gap-3 shadow-xs print:hidden">
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Tipo de reporte
               </label>
               <select
@@ -363,7 +363,7 @@ export default function ReportesPanel() {
 
             {tipo === 'clase' && (
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Fecha
                 </label>
                 <input
@@ -378,7 +378,7 @@ export default function ReportesPanel() {
             {tipo === 'rango' && (
               <>
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Desde
                   </label>
                   <input
@@ -389,7 +389,7 @@ export default function ReportesPanel() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Hasta
                   </label>
                   <input
@@ -424,7 +424,7 @@ export default function ReportesPanel() {
           {summary && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="bg-white dark:bg-zinc-900 rounded-xl p-3.5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Total Registros
                 </div>
                 <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
@@ -432,7 +432,7 @@ export default function ReportesPanel() {
                 </div>
               </div>
               <div className="bg-white dark:bg-zinc-900 rounded-xl p-3.5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Asistencias Sala
                 </div>
                 <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
@@ -440,7 +440,7 @@ export default function ReportesPanel() {
                 </div>
               </div>
               <div className="bg-white dark:bg-zinc-900 rounded-xl p-3.5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Reservas Espacios
                 </div>
                 <div className="text-2xl font-semibold text-sky-600 dark:text-sky-400 tabular-nums mt-1">
@@ -448,7 +448,7 @@ export default function ReportesPanel() {
                 </div>
               </div>
               <div className="bg-white dark:bg-zinc-900 rounded-xl p-3.5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Promedio Diario
                 </div>
                 <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-1">
@@ -485,7 +485,7 @@ export default function ReportesPanel() {
                         ['origen', 'Origen'],
                       ] as [ReporteSortKey, string][]
                     ).map(([key, label]) => (
-                      <th key={key} className="px-4 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                      <th key={key} className="px-4 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                         <button
                           type="button"
                           onClick={() => toggleRepSort(key)}
@@ -532,13 +532,13 @@ export default function ReportesPanel() {
                           {r.rut}
                         </td>
                         <td className="px-4 py-3 text-sm whitespace-nowrap">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
+                          <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium uppercase tracking-wider border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
                             {r.estado}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md font-medium border ${
+                            className={`inline-flex items-center px-2 py-1 rounded-md font-medium border ${
                               r.origen === 'reserva_espacio'
                                 ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60'
                                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
@@ -596,7 +596,7 @@ export default function ReportesPanel() {
                       ['entidad', 'Entidad'],
                     ] as [AuditSortKey, string][]
                   ).map(([key, label]) => (
-                    <th key={key} className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                    <th key={key} className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                       <button
                         type="button"
                         onClick={() => toggleAuditSort(key)}
@@ -609,7 +609,7 @@ export default function ReportesPanel() {
                       </button>
                     </th>
                   ))}
-                  <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     Detalle
                   </th>
                 </tr>
