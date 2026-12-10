@@ -9,21 +9,39 @@ interface BitacoraPanelProps {
 }
 
 type Prioridad = 'baja' | 'media' | 'alta' | 'critica';
-type EstadoBitacora = 'registrado' | 'pendiente' | 'en_revision' | 'en_proceso' | 'resuelto';
-type TipoRegistro = 'incidente' | 'observacion' | 'cierre_sin_novedades';
+type EstadoBitacora = 'abierto' | 'en_proceso' | 'resuelto' | 'cerrado';
+type CategoriaBitacora =
+  | 'infraestructura'
+  | 'equipamiento'
+  | 'seguridad'
+  | 'operacional'
+  | 'convivencia'
+  | 'otro';
+type TipoRegistro = 'incidente' | 'cierre_sin_novedades';
+
+type CategoriaMantenimiento =
+  | 'infraestructura'
+  | 'servicios_basicos'
+  | 'equipamiento'
+  | 'seguridad'
+  | 'limpieza'
+  | 'otro';
 
 interface BitacoraItem {
   id: number;
   fecha: string;
+  hora?: string;
   tipo_registro: TipoRegistro;
   espacio: string;
+  espacio_id?: number | null;
   categoria: string;
   prioridad: Prioridad;
   responsable: string;
+  responsable_solucion?: string | null;
   descripcion: string;
   acciones?: string | null;
   estado: EstadoBitacora;
-  created_at?: string;
+  created_at?: string | null;
 }
 
 interface EspacioOption {
@@ -31,12 +49,95 @@ interface EspacioOption {
   nombre: string;
 }
 
+interface QuickPreset {
+  id: string;
+  label: string;
+  titulo: string;
+  categoria: CategoriaBitacora;
+  prioridad: Prioridad;
+  descripcion: string;
+  acciones: string;
+  espacioSugerido?: string;
+}
+
+const QUICK_INCIDENT_PRESETS: QuickPreset[] = [
+  {
+    id: 'lesionado',
+    label: 'Lesionado / Ambulancia',
+    titulo: 'Lesionado / Ambulancia',
+    categoria: 'seguridad',
+    prioridad: 'critica',
+    descripcion:
+      'Lesionado / Ambulancia: Usuario lesionado en el recinto; se requiere atención médica de urgencia.',
+    acciones: 'Primeros auxilios aplicados y solicitud de ambulancia / traslado.',
+  },
+  {
+    id: 'seguridad',
+    label: 'Llamado a Seguridad',
+    titulo: 'Llamado a Seguridad',
+    categoria: 'seguridad',
+    prioridad: 'alta',
+    descripcion:
+      'Llamado a Seguridad: Situación de riesgo o incidente que requiere apoyo inmediato de seguridad.',
+    acciones: 'Aviso cursado a personal de seguridad y control de acceso.',
+  },
+  {
+    id: 'agua_luz',
+    label: 'Corte de Agua / Luz',
+    titulo: 'Corte de Agua / Luz',
+    categoria: 'infraestructura',
+    prioridad: 'critica',
+    descripcion:
+      'Corte de Agua / Luz: Interrupción de suministro eléctrico o de agua potable en instalaciones.',
+    acciones: 'Revisión de tablero / válvulas y derivación urgente a mantención.',
+  },
+  {
+    id: 'papel_sanitario',
+    label: 'Falta Papel / Sanitario',
+    titulo: 'Falta Papel / Sanitario',
+    categoria: 'otro',
+    prioridad: 'media',
+    descripcion:
+      'Falta Papel / Sanitario: Desabastecimiento de papel higiénico, jabón o insumos en baños/camarines.',
+    acciones: 'Notificación a personal de aseo para reposición inmediata.',
+    espacioSugerido: 'Sanitarios / Camarines',
+  },
+  {
+    id: 'red_equipamiento',
+    label: 'Red / Equipamiento Roto',
+    titulo: 'Red / Equipamiento Roto',
+    categoria: 'equipamiento',
+    prioridad: 'alta',
+    descripcion:
+      'Red / Equipamiento Roto: Daño en red de cancha, aro o equipamiento deportivo que afecta el uso seguro.',
+    acciones: 'Elemento retirado o señalizado; se solicita reparación o reemplazo.',
+  },
+];
+
+const CATEGORIAS_OPCIONES: { value: CategoriaBitacora; label: string }[] = [
+  { value: 'infraestructura', label: 'Infraestructura' },
+  { value: 'equipamiento', label: 'Equipamiento' },
+  { value: 'seguridad', label: 'Seguridad' },
+  { value: 'operacional', label: 'Operación' },
+  { value: 'convivencia', label: 'Conducta / Usuarios' },
+  { value: 'otro', label: 'Aseo / Sanitario / Otro' },
+];
+
+const CATEGORIA_LABELS: Record<string, string> = {
+  infraestructura: 'Infraestructura',
+  equipamiento: 'Equipamiento',
+  seguridad: 'Seguridad',
+  operacional: 'Operación',
+  convivencia: 'Conducta / Usuarios',
+  cierre: 'Cierre operativo',
+  otro: 'Aseo / Otro',
+};
+
 const ESTADOS_BITACORA: { value: EstadoBitacora; label: string }[] = [
-  { value: 'registrado', label: 'Registrado' },
-  { value: 'pendiente', label: 'Pendiente' },
-  { value: 'en_revision', label: 'En revisión' },
+  { value: 'abierto', label: 'Abierto' },
   { value: 'en_proceso', label: 'En proceso' },
   { value: 'resuelto', label: 'Resuelto' },
+  { value: 'cerrado', label: 'Cerrado' },
 ];
 
 const PRIORIDAD_BADGE: Record<Prioridad, { label: string; className: string }> = {
@@ -70,6 +171,105 @@ function getTodayYMD(): string {
   return `${y}-${m}-${d}`;
 }
 
+function normalizeEstado(raw: unknown): EstadoBitacora {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  if (clean === 'en_proceso') return 'en_proceso';
+  if (clean === 'resuelto') return 'resuelto';
+  if (clean === 'cerrado') return 'cerrado';
+  return 'abierto';
+}
+
+function normalizeBitacoraItem(raw: Record<string, unknown>): BitacoraItem {
+  const espacioNombre =
+    typeof raw.espacio === 'string' && raw.espacio.trim()
+      ? raw.espacio.trim()
+      : typeof raw.espacio_nombre === 'string' && raw.espacio_nombre.trim()
+      ? raw.espacio_nombre.trim()
+      : 'General';
+
+  const responsable =
+    typeof raw.responsable === 'string' && raw.responsable.trim()
+      ? raw.responsable.trim()
+      : typeof raw.responsable_actividad === 'string' && raw.responsable_actividad.trim()
+      ? raw.responsable_actividad.trim()
+      : typeof raw.registrado_por === 'string' && raw.registrado_por.trim()
+      ? raw.registrado_por.trim()
+      : '—';
+
+  const rawPrioridad = String(raw.prioridad ?? 'media').trim().toLowerCase();
+  const prioridad: Prioridad =
+    rawPrioridad === 'baja' ||
+    rawPrioridad === 'media' ||
+    rawPrioridad === 'alta' ||
+    rawPrioridad === 'critica'
+      ? rawPrioridad
+      : 'media';
+
+  const tipo_registro: TipoRegistro =
+    raw.tipo_registro === 'cierre_sin_novedades' ? 'cierre_sin_novedades' : 'incidente';
+
+  return {
+    id: Number(raw.id),
+    fecha: typeof raw.fecha === 'string' ? raw.fecha : getTodayYMD(),
+    hora: typeof raw.hora === 'string' ? raw.hora : undefined,
+    tipo_registro,
+    espacio: espacioNombre,
+    espacio_id: typeof raw.espacio_id === 'number' ? raw.espacio_id : null,
+    categoria: typeof raw.categoria === 'string' ? raw.categoria : 'operacional',
+    prioridad,
+    responsable,
+    responsable_solucion:
+      typeof raw.responsable_solucion === 'string' ? raw.responsable_solucion : null,
+    descripcion: typeof raw.descripcion === 'string' ? raw.descripcion : '',
+    acciones: typeof raw.acciones === 'string' ? raw.acciones : null,
+    estado: normalizeEstado(raw.estado),
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : null,
+  };
+}
+
+function mapCategoriaToMantenimiento(
+  categoria: string,
+  descripcion: string
+): CategoriaMantenimiento {
+  const cat = categoria.trim().toLowerCase();
+  const desc = descripcion.toLowerCase();
+
+  if (
+    desc.includes('agua') ||
+    desc.includes('luz') ||
+    desc.includes('eléctric') ||
+    desc.includes('electric')
+  ) {
+    return 'servicios_basicos';
+  }
+  if (
+    desc.includes('papel') ||
+    desc.includes('sanitario') ||
+    desc.includes('baño') ||
+    desc.includes('aseo') ||
+    cat.includes('aseo') ||
+    cat.includes('limpieza')
+  ) {
+    return 'limpieza';
+  }
+  if (cat === 'equipamiento' || desc.includes('red') || desc.includes('equipamiento')) {
+    return 'equipamiento';
+  }
+  if (cat === 'seguridad') return 'seguridad';
+  if (cat === 'infraestructura') return 'infraestructura';
+  return 'otro';
+}
+
+function buildTicketTitle(item: BitacoraItem): string {
+  const clean = item.descripcion.trim().replace(/\s+/g, ' ');
+  if (!clean) return `Incidente #${item.id}`;
+  const colonIdx = clean.indexOf(':');
+  if (colonIdx > 3 && colonIdx <= 65) {
+    return clean.slice(0, colonIdx).trim();
+  }
+  return clean.length > 90 ? `${clean.slice(0, 87).trim()}...` : clean;
+}
+
 export default function BitacoraPanel({ user }: BitacoraPanelProps) {
   const defaultResponsable = user.nombre || user.usuario;
 
@@ -79,6 +279,9 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
   const [saving, setSaving] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [derivadosIds, setDerivadosIds] = useState<Set<number>>(() => new Set());
+  const [derivandoId, setDerivandoId] = useState<number | null>(null);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
     null
   );
@@ -86,7 +289,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
   // Form mode: incident/observation vs closing without incidents
   const [modo, setModo] = useState<'incidente' | 'cierre_sin_novedades'>('incidente');
   const [espacio, setEspacio] = useState('Sala de Máquinas');
-  const [categoria, setCategoria] = useState('Infraestructura');
+  const [categoria, setCategoria] = useState<CategoriaBitacora>('infraestructura');
   const [prioridad, setPrioridad] = useState<Prioridad>('media');
   const [responsable, setResponsable] = useState(defaultResponsable);
   const [descripcion, setDescripcion] = useState('');
@@ -97,38 +300,81 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
   const [prioridadFilter, setPrioridadFilter] = useState<string>('todas');
   const [search, setSearch] = useState('');
 
-  const cargarBitacora = useCallback(async () => {
+  const fetchBitacora = useCallback(async (): Promise<{
+    items: BitacoraItem[] | null;
+    error: string | null;
+  }> => {
     try {
       const res = await fetch('/api/bitacora', { cache: 'no-store' });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `Error HTTP ${res.status}`);
+        return {
+          items: null,
+          error: body.error || `Error HTTP ${res.status}`,
+        };
       }
       const data = await res.json();
-      const list = Array.isArray(data.registros)
+      const rawList = Array.isArray(data.registros)
         ? data.registros
         : Array.isArray(data.items)
         ? data.items
         : Array.isArray(data)
         ? data
         : [];
-      setRegistros(list);
+      return {
+        items: rawList.map((item: unknown) =>
+          normalizeBitacoraItem(item as Record<string, unknown>)
+        ),
+        error: null,
+      };
     } catch (err) {
-      setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'No se pudo cargar la bitácora',
-      });
-    } finally {
-      setLoading(false);
+      return {
+        items: null,
+        error: err instanceof Error ? err.message : 'No se pudo cargar la bitácora',
+      };
+    }
+  }, []);
+
+  const cargarBitacora = useCallback(async () => {
+    const { items, error } = await fetchBitacora();
+    if (items) setRegistros(items);
+    if (error) setFeedback({ type: 'error', message: error });
+    setLoading(false);
+  }, [fetchBitacora]);
+
+  const fetchDerivadosMantenimiento = useCallback(async (): Promise<Set<number> | null> => {
+    try {
+      const res = await fetch('/api/mantenimiento', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!Array.isArray(data.tickets)) return null;
+      const ids = new Set<number>();
+      for (const t of data.tickets as Array<{ incidente_id?: number | null }>) {
+        if (typeof t.incidente_id === 'number' && t.incidente_id > 0) {
+          ids.add(t.incidente_id);
+        }
+      }
+      return ids;
+    } catch {
+      return null;
     }
   }, []);
 
   useEffect(() => {
-    cargarBitacora();
+    let active = true;
+    void fetchBitacora().then(({ items, error }) => {
+      if (!active) return;
+      if (items) setRegistros(items);
+      if (error) setFeedback({ type: 'error', message: error });
+      setLoading(false);
+    });
+    void fetchDerivadosMantenimiento().then((ids) => {
+      if (active && ids) setDerivadosIds(ids);
+    });
     fetch('/api/espacios?activos=true', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && Array.isArray(data.espacios) && data.espacios.length > 0) {
+        if (active && data && Array.isArray(data.espacios) && data.espacios.length > 0) {
           setEspacios(data.espacios);
           setEspacio(data.espacios[0].nombre);
         }
@@ -136,7 +382,23 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
       .catch(() => {
         // keep default space options
       });
-  }, [cargarBitacora]);
+    return () => {
+      active = false;
+    };
+  }, [fetchBitacora, fetchDerivadosMantenimiento]);
+
+  const handleApplyQuickPreset = (preset: QuickPreset) => {
+    setModo('incidente');
+    setActivePresetId(preset.id);
+    setCategoria(preset.categoria);
+    setPrioridad(preset.prioridad);
+    setDescripcion(preset.descripcion);
+    setAcciones(preset.acciones);
+    if (preset.espacioSugerido) {
+      setEspacio(preset.espacioSugerido);
+    }
+    setFeedback(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +412,8 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
       return;
     }
 
+    const matchedEspacio = espacios.find((sp) => sp.nombre === espacio);
+
     setSaving(true);
     setFeedback(null);
     try {
@@ -159,13 +423,13 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
         body: JSON.stringify({
           fecha: getTodayYMD(),
           tipo_registro: isCierre ? 'cierre_sin_novedades' : 'incidente',
+          espacio_id: matchedEspacio ? matchedEspacio.id : null,
           espacio: espacio.trim() || 'General',
-          categoria: isCierre ? 'Cierre operativo' : categoria,
+          categoria: isCierre ? 'cierre' : categoria,
           prioridad: isCierre ? 'baja' : prioridad,
-          responsable: responsable.trim() || defaultResponsable,
+          responsable_actividad: responsable.trim() || defaultResponsable,
           descripcion: descFinal,
           acciones: isCierre ? 'Jornada cerrada sin incidentes' : acciones.trim() || null,
-          estado: isCierre ? 'resuelto' : 'registrado',
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -174,6 +438,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
       }
       setDescripcion('');
       setAcciones('');
+      setActivePresetId(null);
       setFeedback({
         type: 'success',
         message: isCierre
@@ -218,6 +483,55 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
     }
   };
 
+  const handleDerivarMantenimiento = async (item: BitacoraItem) => {
+    if (derivadosIds.has(item.id)) return;
+    setDerivandoId(item.id);
+    setFeedback(null);
+
+    const descripcionTicket = item.acciones
+      ? `${item.descripcion}\n\nAcciones en bitácora: ${item.acciones}`
+      : item.descripcion;
+
+    try {
+      const res = await fetch('/api/mantenimiento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          espacio_nombre: item.espacio || 'General',
+          titulo: buildTicketTitle(item),
+          categoria: mapCategoriaToMantenimiento(item.categoria, item.descripcion),
+          prioridad: item.prioridad,
+          asignado_a: item.responsable_solucion || '',
+          descripcion: descripcionTicket,
+          incidente_id: item.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo derivar el incidente a Mantenimiento');
+      }
+      setDerivadosIds((prev) => {
+        const next = new Set(prev);
+        next.add(item.id);
+        return next;
+      });
+      const ticketId = data?.ticket?.id;
+      setFeedback({
+        type: 'success',
+        message: ticketId
+          ? `Incidente #${item.id} derivado a Mantenimiento (Ticket #${ticketId})`
+          : `Incidente #${item.id} derivado a Mantenimiento`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Error al derivar a Mantenimiento',
+      });
+    } finally {
+      setDerivandoId(null);
+    }
+  };
+
   const filteredRegistros = useMemo(() => {
     const q = search.trim().toLowerCase();
     return registros.filter((r) => {
@@ -234,7 +548,9 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
   const handleExportPdf = async () => {
     setExportingPdf(true);
     try {
-      const resueltos = filteredRegistros.filter((r) => r.estado === 'resuelto').length;
+      const resueltos = filteredRegistros.filter(
+        (r) => r.estado === 'resuelto' || r.estado === 'cerrado'
+      ).length;
       const pendientes = filteredRegistros.length - resueltos;
       await generarPdfInstitucional({
         titulo: 'Bitácora Operativa e Incidentes',
@@ -261,7 +577,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
           r.fecha || r.created_at?.slice(0, 10) || '—',
           r.tipo_registro === 'cierre_sin_novedades' ? 'Cierre sin novedades' : 'Incidente / Obs.',
           r.espacio,
-          r.categoria,
+          CATEGORIA_LABELS[r.categoria] ?? r.categoria,
           r.prioridad.toUpperCase(),
           r.descripcion,
           r.responsable,
@@ -298,6 +614,57 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
         </div>
       )}
 
+      {/* Acceso rápido de incidente */}
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 px-5 py-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center gap-2">
+            <svg
+              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
+              Acceso rápido de incidente
+            </span>
+          </div>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Rellena título, categoría y severidad en 1 clic
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {QUICK_INCIDENT_PRESETS.map((preset) => {
+            const isSelected = activePresetId === preset.id && modo === 'incidente';
+            const prioMeta = PRIORIDAD_BADGE[preset.prioridad];
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handleApplyQuickPreset(preset)}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/60 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-zinc-50 dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-emerald-400 dark:hover:border-emerald-700 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20'
+                }`}
+              >
+                <span>{preset.label}</span>
+                <span
+                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider border ${prioMeta.className}`}
+                >
+                  {prioMeta.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Registration Form */}
       <form
         onSubmit={handleSubmit}
@@ -327,7 +694,10 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
             </button>
             <button
               type="button"
-              onClick={() => setModo('cierre_sin_novedades')}
+              onClick={() => {
+                setModo('cierre_sin_novedades');
+                setActivePresetId(null);
+              }}
               className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
                 modo === 'cierre_sin_novedades'
                   ? 'bg-emerald-600 text-white shadow-xs'
@@ -355,6 +725,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                     {e.nombre}
                   </option>
                 ))}
+                <option value="Sanitarios / Camarines">Sanitarios / Camarines</option>
                 <option value="General">General / Recinto completo</option>
               </select>
             ) : (
@@ -375,15 +746,14 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                 </label>
                 <select
                   value={categoria}
-                  onChange={(e) => setCategoria(e.target.value)}
+                  onChange={(e) => setCategoria(e.target.value as CategoriaBitacora)}
                   className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
                 >
-                  <option value="Infraestructura">Infraestructura</option>
-                  <option value="Equipamiento">Equipamiento</option>
-                  <option value="Seguridad">Seguridad</option>
-                  <option value="Aseo / Higiene">Aseo / Higiene</option>
-                  <option value="Conducta / Usuarios">Conducta / Usuarios</option>
-                  <option value="Operación">Operación</option>
+                  {CATEGORIAS_OPCIONES.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -538,7 +908,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               No se encontraron registros en la bitácora.
             </div>
           ) : (
-            <table className="w-full min-w-[780px]">
+            <table className="w-full min-w-[840px]">
               <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                 <tr>
                   <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -557,7 +927,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                     Responsable
                   </th>
                   <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Estado
+                    Estado / Derivación
                   </th>
                 </tr>
               </thead>
@@ -565,20 +935,30 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                 {filteredRegistros.map((r) => {
                   const prio = PRIORIDAD_BADGE[r.prioridad] ?? PRIORIDAD_BADGE.media;
                   const isCierre = r.tipo_registro === 'cierre_sin_novedades';
+                  const isDerivado = derivadosIds.has(r.id);
+                  const isDerivando = derivandoId === r.id;
+
                   return (
-                    <tr key={r.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30">
+                    <tr key={r.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 align-top">
                       <td className="px-4 py-3 tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">
-                        {r.fecha || r.created_at?.slice(0, 10) || '—'}
+                        <div>{r.fecha || r.created_at?.slice(0, 10) || '—'}</div>
+                        {r.hora && (
+                          <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                            {r.hora}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-zinc-900 dark:text-zinc-100">
                           {r.espacio}
                         </div>
                         <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          {isCierre ? 'Cierre sin novedades' : r.categoria}
+                          {isCierre
+                            ? 'Cierre sin novedades'
+                            : CATEGORIA_LABELS[r.categoria] ?? r.categoria}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${prio.className}`}
                         >
@@ -596,22 +976,62 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                       <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {r.responsable}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <select
-                          aria-label={`Cambiar estado del registro ${r.id}`}
-                          value={r.estado}
-                          disabled={updatingId === r.id}
-                          onChange={(e) =>
-                            handleEstadoChange(r.id, e.target.value as EstadoBitacora)
-                          }
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-50"
-                        >
-                          {ESTADOS_BITACORA.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2 flex-wrap">
+                          {!isCierre &&
+                            (isDerivado ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+                                <svg
+                                  className="w-3.5 h-3.5 shrink-0"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth={2}
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                                Derivado
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isDerivando}
+                                onClick={() => handleDerivarMantenimiento(r)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition cursor-pointer disabled:opacity-50"
+                              >
+                                <svg
+                                  className="w-3.5 h-3.5 shrink-0"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth={1.75}
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                                </svg>
+                                {isDerivando ? 'Derivando...' : 'Derivar a Mantenimiento'}
+                              </button>
+                            ))}
+
+                          <select
+                            aria-label={`Cambiar estado del registro ${r.id}`}
+                            value={r.estado}
+                            disabled={updatingId === r.id}
+                            onChange={(e) =>
+                              handleEstadoChange(r.id, e.target.value as EstadoBitacora)
+                            }
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-50"
+                          >
+                            {ESTADOS_BITACORA.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </td>
                     </tr>
                   );
