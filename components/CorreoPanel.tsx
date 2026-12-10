@@ -211,6 +211,46 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
     }
   };
 
+  const [sendingTest, setSendingTest] = useState(false);
+
+  const handleEnviarPrueba = async () => {
+    if (!canEdit || sendingTest) return;
+    setSendingTest(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/correo-estado', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message:
+            typeof data?.error === 'string'
+              ? data.error
+              : `No se pudo enviar el correo de prueba (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setFeedback({
+        type: 'success',
+        message:
+          typeof data?.message === 'string'
+            ? data.message
+            : `Correo enviado correctamente a ${config.destino}.`,
+      });
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Error de conexión al enviar correo de prueba.',
+      });
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
   const activeAlertsCount = Object.values(config.alertas).filter(Boolean).length;
 
   return (
@@ -230,10 +270,24 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                 Correo Institucional y Enrutamiento
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                {config.proveedor} configurado para alertas operativas y notificaciones del recinto.
+                Envío saliente y recepción activa vía Cloudflare Email Routing
               </p>
             </div>
           </div>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => void handleEnviarPrueba()}
+              disabled={sendingTest}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium transition shrink-0 cursor-pointer"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+              <span>{sendingTest ? 'Enviando...' : 'Enviar correo de prueba'}</span>
+            </button>
+          )}
 
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border self-start ${
