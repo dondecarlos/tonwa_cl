@@ -90,6 +90,37 @@ export default function UsuariosPanel() {
     }
   };
 
+  const handleToggleActivo = async (u: PublicUsuario) => {
+    const nuevoActivo = u.activo !== 0 ? 0 : 1;
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/usuarios/${u.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: u.nombre,
+          rol: u.rol,
+          activo: nuevoActivo,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message: data?.error || 'No se pudo cambiar el estado de la cuenta',
+        });
+        return;
+      }
+      setFeedback({
+        type: 'success',
+        message: `Cuenta @${u.usuario} ${nuevoActivo ? 'habilitada' : 'deshabilitada'} correctamente.`,
+      });
+      await cargarUsuarios();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al actualizar estado de la cuenta' });
+    }
+  };
+
   const abrirModalEditar = (u: PublicUsuario) => {
     setEditingUser(u);
     setEditNombre(u.nombre);
@@ -282,6 +313,9 @@ export default function UsuariosPanel() {
                 <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Rol
                 </th>
+                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Estado
+                </th>
                 <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Acciones
                 </th>
@@ -290,13 +324,13 @@ export default function UsuariosPanel() {
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                     Cargando usuarios...
                   </td>
                 </tr>
               ) : usuarios.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                     No hay usuarios registrados en la tabla.
                   </td>
                 </tr>
@@ -316,7 +350,34 @@ export default function UsuariosPanel() {
                         {u.rol}
                       </span>
                     </td>
+                    <td className="px-5 py-3.5 text-sm whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                          u.activo !== 0
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/70'
+                            : 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            u.activo !== 0 ? 'bg-emerald-500' : 'bg-red-500'
+                          }`}
+                        />
+                        {u.activo !== 0 ? 'Habilitada' : 'Deshabilitada'}
+                      </span>
+                    </td>
                     <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleActivo(u)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-medium text-xs transition cursor-pointer ${
+                          u.activo !== 0
+                            ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70'
+                            : 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/70'
+                        }`}
+                      >
+                        {u.activo !== 0 ? 'Deshabilitar' : 'Habilitar'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => abrirModalEditar(u)}
