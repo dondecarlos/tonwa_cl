@@ -7,6 +7,7 @@ import ParametrosPanel from './ParametrosPanel';
 import QuickEntryModal from './QuickEntryModal';
 import DashboardStatsPanel from './DashboardStatsPanel';
 import CalendarioPanel from './CalendarioPanel';
+import CalendarioModularPanel from './CalendarioModularPanel';
 import ReservasPanel from './ReservasPanel';
 import ReportesPanel from './ReportesPanel';
 import MonitoreoPanel from './MonitoreoPanel';
@@ -657,6 +658,36 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'calendario' && canViewSection('calendario') ? (
             <CalendarioPanel
               canManage={canEditSection('calendario')}
+            />
+          ) : effectiveActiveSection === 'calendario_personal' &&
+            canViewSection('calendario_personal') ? (
+            <CalendarioModularPanel
+              key="calendario_personal"
+              modulo="personal"
+              titulo="Calendario de Personal"
+              subtitulo="Programación de turnos, guardias y actividades del equipo"
+              etiquetaRecurso="Trabajador"
+              canEdit={canEditSection('calendario_personal')}
+            />
+          ) : effectiveActiveSection === 'calendario_inventario' &&
+            canViewSection('calendario_inventario') ? (
+            <CalendarioModularPanel
+              key="calendario_inventario"
+              modulo="inventario"
+              titulo="Calendario de Inventario"
+              subtitulo="Conteos, entregas, reposiciones y revisiones de stock"
+              etiquetaRecurso="Responsable"
+              canEdit={canEditSection('calendario_inventario')}
+            />
+          ) : effectiveActiveSection === 'calendario_mantenimiento' &&
+            canViewSection('calendario_mantenimiento') ? (
+            <CalendarioModularPanel
+              key="calendario_mantenimiento"
+              modulo="mantenimiento"
+              titulo="Calendario de Mantenimiento"
+              subtitulo="Mantenciones preventivas, correctivas y revisiones técnicas"
+              etiquetaRecurso="Técnico"
+              canEdit={canEditSection('calendario_mantenimiento')}
             />
           ) : effectiveActiveSection === 'reservas' && canViewSection('reservas') ? (
             <ReservasPanel user={user} />
