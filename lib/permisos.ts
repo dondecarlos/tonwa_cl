@@ -62,10 +62,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   },
   {
     id: 'reservas_salas',
-    label: 'Reservas y Salas',
+    label: 'Espacios y Reservas',
     items: [
-      { id: 'reservas', label: 'Reservas (Vóleibol / Salas)' },
-      { id: 'calendario', label: 'Calendario y Salas' },
+      { id: 'reservas', label: 'Reservar Espacio' },
+      { id: 'calendario', label: 'Calendario de Salas' },
     ],
   },
   {
@@ -99,8 +99,8 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   asistencia: 'Control de Asistencia',
   cupos: 'Cupos en Curso',
   turnos_laborales: 'Turnos Laborales',
-  reservas: 'Reservas (Vóleibol / Salas)',
-  calendario: 'Calendario y Salas',
+  reservas: 'Reservar Espacio',
+  calendario: 'Calendario de Salas',
   monitoreo: 'Monitoreo Diario',
   kpis: 'Resumen KPIs',
   reportes: 'Reportes y Trazabilidad',
