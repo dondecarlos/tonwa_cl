@@ -586,6 +586,7 @@ export async function abrirTurnoLaboral(
     trabajador_saliente: string;
     trabajador_entrante?: string | null;
     hora_apertura?: string;
+    hora_entrega?: string | null;
     observaciones?: string | null;
   },
   env?: Record<string, unknown>
@@ -603,6 +604,7 @@ export async function abrirTurnoLaboral(
         trabajador_saliente: input.trabajador_saliente,
         trabajador_entrante: input.trabajador_entrante ?? null,
         hora_apertura,
+        hora_entrega: input.hora_entrega ?? null,
         estado: 'abierto',
         observaciones: input.observaciones ?? null,
         created_at: chile.timestamp,
@@ -631,7 +633,7 @@ export async function abrirTurnoLaboral(
     trabajador_saliente: input.trabajador_saliente,
     trabajador_entrante: input.trabajador_entrante ?? null,
     hora_apertura,
-    hora_entrega: null,
+    hora_entrega: input.hora_entrega ?? null,
     hora_recepcion: null,
     estado: 'abierto',
     observaciones: input.observaciones ?? null,
@@ -704,9 +706,15 @@ export async function actualizarTurnoLaboral(
   id: number,
   input: {
     accion?: 'entregar' | 'recibir' | 'cerrar' | 'resolver_pendiente';
+    fecha?: string;
+    hora_apertura?: string;
+    hora_entrega?: string | null;
+    trabajador_saliente?: string;
     trabajador_entrante?: string | null;
     observaciones?: string | null;
+    estado?: EstadoTurnoLaboral;
     pendiente_id?: number;
+    pendiente_estado?: EstadoPendienteTurno;
     resuelto_por?: string;
   },
   env?: Record<string, unknown>
@@ -714,15 +722,23 @@ export async function actualizarTurnoLaboral(
   const chile = obtenerFechaHoraChile();
   const db = await resolveDb(env);
 
-  if (input.accion === 'resolver_pendiente' && input.pendiente_id) {
-    let resolvedPendiente: PendienteTurnoRecord | null = null;
+  if (
+    (input.accion === 'resolver_pendiente' || input.pendiente_estado !== undefined) &&
+    input.pendiente_id
+  ) {
+    const nextPendEstado: EstadoPendienteTurno =
+      input.accion === 'resolver_pendiente'
+        ? 'resuelto'
+        : input.pendiente_estado ?? 'pendiente';
+    let updatedPendiente: PendienteTurnoRecord | null = null;
     if (db) {
       const [updated] = await db
         .update(pendientesTurno)
         .set({
-          estado: 'resuelto',
-          resuelto_por: input.resuelto_por ?? null,
-          resuelto_at: chile.timestamp,
+          estado: nextPendEstado,
+          resuelto_por:
+            nextPendEstado === 'resuelto' ? input.resuelto_por ?? null : null,
+          resuelto_at: nextPendEstado === 'resuelto' ? chile.timestamp : null,
         })
         .where(
           and(
@@ -733,7 +749,7 @@ export async function actualizarTurnoLaboral(
         .returning();
 
       if (updated) {
-        resolvedPendiente = {
+        updatedPendiente = {
           id: updated.id,
           turno_laboral_id: updated.turno_laboral_id,
           espacio_id: updated.espacio_id ?? null,
@@ -752,39 +768,63 @@ export async function actualizarTurnoLaboral(
         (p) => p.id === input.pendiente_id && p.turno_laboral_id === id
       );
       if (target) {
-        target.estado = 'resuelto';
-        target.resuelto_por = input.resuelto_por ?? null;
-        target.resuelto_at = chile.timestamp;
-        resolvedPendiente = { ...target };
+        target.estado = nextPendEstado;
+        target.resuelto_por =
+          nextPendEstado === 'resuelto' ? input.resuelto_por ?? null : null;
+        target.resuelto_at =
+          nextPendEstado === 'resuelto' ? chile.timestamp : null;
+        updatedPendiente = { ...target };
       }
     }
 
     const shifts = await listarTurnosLaborales(undefined, env);
     return {
       turno: shifts.find((s) => s.id === id) ?? null,
-      pendiente: resolvedPendiente,
+      pendiente: updatedPendiente,
     };
   }
 
   const updateFields: Partial<typeof turnosLaborales.$inferInsert> = {};
+  if (input.fecha !== undefined) {
+    updateFields.fecha = input.fecha;
+  }
+  if (input.hora_apertura !== undefined) {
+    updateFields.hora_apertura = input.hora_apertura;
+  }
+  if (input.hora_entrega !== undefined) {
+    updateFields.hora_entrega = input.hora_entrega;
+  }
+  if (input.trabajador_saliente !== undefined) {
+    updateFields.trabajador_saliente = input.trabajador_saliente;
+  }
   if (input.trabajador_entrante !== undefined) {
     updateFields.trabajador_entrante = input.trabajador_entrante;
   }
   if (input.observaciones !== undefined) {
     updateFields.observaciones = input.observaciones;
   }
+  if (input.estado !== undefined) {
+    updateFields.estado = input.estado;
+  }
 
   if (input.accion === 'entregar') {
     updateFields.estado = 'entregado';
-    updateFields.hora_entrega = chile.hora;
+    if (updateFields.hora_entrega === undefined) {
+      updateFields.hora_entrega = chile.hora;
+    }
   } else if (input.accion === 'recibir') {
     updateFields.estado = 'recibido';
     updateFields.hora_recepcion = chile.hora;
   } else if (input.accion === 'cerrar') {
     updateFields.estado = 'cerrado';
-    if (!updateFields.hora_entrega) {
+    if (updateFields.hora_entrega === undefined) {
       updateFields.hora_entrega = chile.hora;
     }
+  }
+
+  if (Object.keys(updateFields).length === 0) {
+    const shifts = await listarTurnosLaborales(undefined, env);
+    return { turno: shifts.find((s) => s.id === id) ?? null };
   }
 
   if (db) {
@@ -801,6 +841,18 @@ export async function actualizarTurnoLaboral(
   const store = getMemoryStore();
   const target = store.turnosLaborales.find((s) => s.id === id);
   if (!target) return { turno: null };
+  if (updateFields.fecha !== undefined) {
+    target.fecha = updateFields.fecha;
+  }
+  if (updateFields.hora_apertura !== undefined) {
+    target.hora_apertura = updateFields.hora_apertura;
+  }
+  if (updateFields.hora_entrega !== undefined) {
+    target.hora_entrega = updateFields.hora_entrega ?? null;
+  }
+  if (updateFields.trabajador_saliente !== undefined) {
+    target.trabajador_saliente = updateFields.trabajador_saliente;
+  }
   if (updateFields.trabajador_entrante !== undefined) {
     target.trabajador_entrante = updateFields.trabajador_entrante ?? null;
   }
@@ -810,15 +862,40 @@ export async function actualizarTurnoLaboral(
   if (updateFields.estado) {
     target.estado = updateFields.estado as EstadoTurnoLaboral;
   }
-  if (updateFields.hora_entrega) {
-    target.hora_entrega = updateFields.hora_entrega;
-  }
   if (updateFields.hora_recepcion) {
     target.hora_recepcion = updateFields.hora_recepcion;
   }
 
   const shifts = await listarTurnosLaborales(undefined, env);
   return { turno: shifts.find((s) => s.id === id) ?? null };
+}
+
+export async function eliminarTurnoLaboral(
+  id: number,
+  env?: Record<string, unknown>
+): Promise<boolean> {
+  const db = await resolveDb(env);
+  if (db) {
+    const existing = await db
+      .select({ id: turnosLaborales.id })
+      .from(turnosLaborales)
+      .where(eq(turnosLaborales.id, id));
+    if (existing.length === 0) return false;
+
+    await db.delete(pendientesTurno).where(eq(pendientesTurno.turno_laboral_id, id));
+    const deleted = await db
+      .delete(turnosLaborales)
+      .where(eq(turnosLaborales.id, id))
+      .returning({ id: turnosLaborales.id });
+    return deleted.length > 0;
+  }
+
+  const store = getMemoryStore();
+  const idx = store.turnosLaborales.findIndex((s) => s.id === id);
+  if (idx === -1) return false;
+  store.turnosLaborales.splice(idx, 1);
+  store.pendientes = store.pendientes.filter((p) => p.turno_laboral_id !== id);
+  return true;
 }
 
 // ---------- Bitácora de Incidentes y Cierre (BIT-01 / CIE-01) ----------
