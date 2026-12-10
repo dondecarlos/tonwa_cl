@@ -7,8 +7,11 @@ export type NavSection =
   | 'cupos'
   | 'responsables'
   | 'turnos_laborales'
+  | 'calendario_personal'
   | 'mantenimiento'
+  | 'calendario_mantenimiento'
   | 'inventario'
+  | 'calendario_inventario'
   | 'reservas'
   | 'calendario'
   | 'monitoreo'
@@ -80,6 +83,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'responsables', label: 'Mantenedor de Personal' },
       { id: 'turnos_laborales', label: 'Turnos Laborales' },
+      { id: 'calendario_personal', label: 'Calendario de Personal' },
     ],
   },
   {
@@ -87,6 +91,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     label: 'Módulo Inventario',
     items: [
       { id: 'inventario', label: 'Inventario e Insumos' },
+      { id: 'calendario_inventario', label: 'Calendario de Inventario' },
     ],
   },
   {
@@ -94,6 +99,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     label: 'Módulo Mantenimiento',
     items: [
       { id: 'mantenimiento', label: 'Mantenimiento Técnico' },
+      { id: 'calendario_mantenimiento', label: 'Calendario de Mantenimiento' },
     ],
   },
   {
@@ -127,8 +133,11 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   cupos: 'Cupos en Curso',
   responsables: 'Mantenedor General de Personal',
   turnos_laborales: 'Turnos Laborales',
+  calendario_personal: 'Calendario de Personal',
   mantenimiento: 'Mantenimiento Técnico',
+  calendario_mantenimiento: 'Calendario de Mantenimiento',
   inventario: 'Inventario e Insumos Deportivos',
+  calendario_inventario: 'Calendario de Inventario',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',
   monitoreo: 'Monitoreo Diario',
@@ -155,8 +164,11 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     cupos: { puede_ver: true, puede_editar: false },
     responsables: { puede_ver: false, puede_editar: false },
     turnos_laborales: { puede_ver: false, puede_editar: false },
+    calendario_personal: { puede_ver: false, puede_editar: false },
     mantenimiento: { puede_ver: false, puede_editar: false },
+    calendario_mantenimiento: { puede_ver: false, puede_editar: false },
     inventario: { puede_ver: false, puede_editar: false },
+    calendario_inventario: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
     calendario: { puede_ver: true, puede_editar: false },
     monitoreo: { puede_ver: false, puede_editar: false },
@@ -175,8 +187,11 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     cupos: { puede_ver: true, puede_editar: false },
     responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
+    calendario_personal: { puede_ver: true, puede_editar: true },
     mantenimiento: { puede_ver: true, puede_editar: true },
+    calendario_mantenimiento: { puede_ver: true, puede_editar: true },
     inventario: { puede_ver: true, puede_editar: true },
+    calendario_inventario: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
@@ -195,8 +210,11 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     cupos: { puede_ver: true, puede_editar: true },
     responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
+    calendario_personal: { puede_ver: true, puede_editar: true },
     mantenimiento: { puede_ver: true, puede_editar: true },
+    calendario_mantenimiento: { puede_ver: true, puede_editar: true },
     inventario: { puede_ver: true, puede_editar: true },
+    calendario_inventario: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
