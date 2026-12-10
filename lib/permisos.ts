@@ -8,6 +8,7 @@ export type NavSection =
   | 'responsables'
   | 'turnos_laborales'
   | 'mantenimiento'
+  | 'inventario'
   | 'reservas'
   | 'calendario'
   | 'monitoreo'
@@ -87,6 +88,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'responsables', label: 'Responsables y Profesores' },
       { id: 'turnos_laborales', label: 'Turnos Laborales' },
       { id: 'mantenimiento', label: 'Mantenimiento' },
+      { id: 'inventario', label: 'Inventario e Insumos' },
       { id: 'usuarios', label: 'Usuarios y Perfiles' },
       { id: 'roles_permisos', label: 'Roles y Permisos' },
       { id: 'parametros', label: 'Parámetros' },
@@ -105,6 +107,7 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   responsables: 'Responsables y Profesores',
   turnos_laborales: 'Turnos Laborales',
   mantenimiento: 'Mantenimiento e Infraestructura',
+  inventario: 'Inventario e Insumos Deportivos',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',
   monitoreo: 'Monitoreo Diario',
@@ -132,6 +135,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     responsables: { puede_ver: false, puede_editar: false },
     turnos_laborales: { puede_ver: false, puede_editar: false },
     mantenimiento: { puede_ver: false, puede_editar: false },
+    inventario: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
     calendario: { puede_ver: true, puede_editar: false },
     monitoreo: { puede_ver: false, puede_editar: false },
@@ -151,6 +155,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
     mantenimiento: { puede_ver: true, puede_editar: true },
+    inventario: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
@@ -170,6 +175,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
     mantenimiento: { puede_ver: true, puede_editar: true },
+    inventario: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
