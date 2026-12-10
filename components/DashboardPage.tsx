@@ -12,6 +12,7 @@ import ReportesPanel from './ReportesPanel';
 import MonitoreoPanel from './MonitoreoPanel';
 import TurnosLaboralesPanel from './TurnosLaboralesPanel';
 import MantenimientoPanel from './MantenimientoPanel';
+import InventarioPanel from './InventarioPanel';
 import ResponsablesPanel from './ResponsablesPanel';
 import BitacoraPanel from './BitacoraPanel';
 import DashboardGeneralPanel from './DashboardGeneralPanel';
@@ -647,6 +648,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'mantenimiento' &&
             canViewSection('mantenimiento') ? (
             <MantenimientoPanel canEdit={canEditSection('mantenimiento')} />
+          ) : effectiveActiveSection === 'inventario' &&
+            canViewSection('inventario') ? (
+            <InventarioPanel user={user} canEdit={canEditSection('inventario')} />
           ) : effectiveActiveSection === 'bitacora' &&
             canViewSection('bitacora') ? (
             <BitacoraPanel user={user} />
