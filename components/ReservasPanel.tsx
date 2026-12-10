@@ -680,7 +680,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
             </p>
           </div>
           {selectedEspacio && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium tabular-nums bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-medium tabular-nums bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
               Capacidad máx.: {selectedEspacio.capacidad_default} personas
             </span>
           )}
@@ -688,7 +688,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
 
         <form onSubmit={handleReservar} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Espacio
             </label>
             <select
@@ -708,7 +708,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           <div>
             <label
               htmlFor="reserva-fecha-input"
-              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
             >
               Fecha
             </label>
@@ -727,7 +727,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           <div>
             <label
               htmlFor="reserva-hora-inicio-select"
-              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
             >
               Inicio (bloques 30m)
             </label>
@@ -755,7 +755,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           <div>
             <label
               htmlFor="reserva-hora-fin-select"
-              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
             >
               Fin (bloques 30m)
             </label>
@@ -781,7 +781,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Tipo de uso
             </label>
             <select
@@ -800,7 +800,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           <div className="sm:col-span-2">
             <label
               htmlFor="reserva-responsable-select"
-              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
             >
               Responsable registrado (selector rápido)
             </label>
@@ -820,7 +820,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Solicitante / Responsable
             </label>
             <input
@@ -837,7 +837,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               RUT (opcional)
             </label>
             <input
@@ -850,7 +850,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Notas / Actividad
             </label>
             <input
@@ -895,7 +895,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
             />
             <span>Mostrar canceladas</span>
             {canceladasCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[11px] font-semibold tabular-nums text-zinc-600 dark:text-zinc-400">
+              <span className="px-1.5 py-1 rounded bg-zinc-200/80 dark:bg-zinc-800 text-xs font-semibold tabular-nums text-zinc-600 dark:text-zinc-400">
                 {canceladasCount}
               </span>
             )}
@@ -916,7 +916,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                     ['estado', 'Estado'],
                   ] as [SortKey, string][]
                 ).map(([key, label]) => (
-                  <th key={key} className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  <th key={key} className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     <button
                       type="button"
                       onClick={() => toggleSort(key)}
@@ -928,7 +928,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                   </th>
                 ))}
                 {canManage && (
-                  <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  <th className="px-5 py-3 text-right text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     Acciones
                   </th>
                 )}
@@ -952,7 +952,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                   const esp = espacioMap.get(r.espacio_id);
                   return (
                     <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                      <td className="px-5 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      <td className="px-5 py-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">
                         <div>{r.espacio_nombre || esp?.nombre || `Espacio #${r.espacio_id}`}</div>
                         {r.notas && (
                           <div className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -960,13 +960,13 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                           </div>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                      <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {r.fecha}
                       </td>
-                      <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                      <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {r.hora_inicio} – {r.hora_fin}
                       </td>
-                      <td className="px-5 py-3.5 text-sm text-zinc-800 dark:text-zinc-200">
+                      <td className="px-5 py-3 text-sm text-zinc-800 dark:text-zinc-200">
                         <div>{r.solicitante}</div>
                         {r.rut && (
                           <div className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
@@ -974,13 +974,13 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                           </div>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap capitalize">
+                      <td className="px-5 py-3 text-xs font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap capitalize">
                         {r.tipo_uso.replace(/_/g, ' ')}
                       </td>
-                      <td className="px-5 py-3.5 text-sm whitespace-nowrap">
+                      <td className="px-5 py-3 text-sm whitespace-nowrap">
                         <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoBadgeClass(
+                            className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium uppercase tracking-wider border ${estadoBadgeClass(
                               r.estado
                             )}`}
                           >
@@ -990,13 +990,13 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                           {(r.llaves_entregadas || r.llaves_devueltas) && (
                             <div className="flex flex-wrap items-center gap-1">
                               {r.llaves_entregadas && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
                                   Llaves entregadas
                                   {r.hora_entrega_llaves ? ` · ${r.hora_entrega_llaves}` : ''}
                                 </span>
                               )}
                               {r.llaves_devueltas && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
                                   Devueltas
                                   {r.hora_devolucion_llaves ? ` · ${r.hora_devolucion_llaves}` : ''}
                                 </span>
@@ -1006,11 +1006,11 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                         </div>
                       </td>
                       {canManage && (
-                        <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                        <td className="px-5 py-3 text-sm text-right whitespace-nowrap space-x-1.5">
                           <button
                             type="button"
                             onClick={() => abrirModalLlaves(r)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
                           >
                             <svg
                               className="w-4 h-4 shrink-0"
@@ -1028,7 +1028,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                           <button
                             type="button"
                             onClick={() => handleEliminar(r.id)}
-                            className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
                           >
                             Eliminar
                           </button>
@@ -1116,7 +1116,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="modal-hora-entrega"
-                      className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                      className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                     >
                       Hora de entrega
                     </label>
@@ -1125,7 +1125,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                       type="time"
                       value={horaEntrega}
                       onChange={(e) => setHoraEntrega(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="px-3 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
                 </div>
@@ -1133,7 +1133,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                 <div>
                   <label
                     htmlFor="modal-obs-inicio"
-                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                    className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
                   >
                     Observaciones de inicio
                   </label>
@@ -1175,7 +1175,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="modal-hora-devolucion"
-                      className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                      className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                     >
                       Hora de devolución
                     </label>
@@ -1184,7 +1184,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                       type="time"
                       value={horaDevolucion}
                       onChange={(e) => setHoraDevolucion(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="px-3 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
                 </div>
@@ -1192,7 +1192,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                 <div>
                   <label
                     htmlFor="modal-obs-termino"
-                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                    className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
                   >
                     Observaciones de término
                   </label>

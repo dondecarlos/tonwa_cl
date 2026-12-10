@@ -410,13 +410,13 @@ export default function ParametrosPanel() {
             <table className="w-full min-w-[600px]">
               <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                 <tr>
-                  <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     Parámetro
                   </th>
-                  <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     Descripción
                   </th>
-                  <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     Valor
                   </th>
                 </tr>
@@ -442,7 +442,7 @@ export default function ParametrosPanel() {
                     };
                     return (
                       <tr key={p.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                        <td className="px-5 py-3.5">
+                        <td className="px-5 py-3">
                           <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                             {meta.label}
                           </div>
@@ -450,10 +450,10 @@ export default function ParametrosPanel() {
                             {p.clave}
                           </div>
                         </td>
-                        <td className="px-5 py-3.5 text-sm text-zinc-600 dark:text-zinc-400">
+                        <td className="px-5 py-3 text-sm text-zinc-600 dark:text-zinc-400">
                           {p.descripcion || '—'}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="px-5 py-3">
                           <div className="flex items-center gap-2">
                             <input
                               type={meta.type}
@@ -482,7 +482,7 @@ export default function ParametrosPanel() {
             </table>
           </div>
 
-          <div className="px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
+          <div className="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
             <button
               type="submit"
               disabled={saving || loading}
@@ -522,7 +522,7 @@ export default function ParametrosPanel() {
             </div>
 
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium border shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3 py-1 rounded-md text-xs font-medium border shrink-0 ${
                 colacionActiva
                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
@@ -558,7 +558,7 @@ export default function ParametrosPanel() {
             <div>
               <label
                 htmlFor="param-colacion-inicio"
-                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2"
               >
                 Inicio colación
               </label>
@@ -579,7 +579,7 @@ export default function ParametrosPanel() {
             <div>
               <label
                 htmlFor="param-colacion-fin"
-                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2"
               >
                 Término colación
               </label>
@@ -598,7 +598,7 @@ export default function ParametrosPanel() {
             </div>
           </div>
 
-          <div className="px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
+          <div className="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
             <button
               type="submit"
               disabled={saving || loading}
@@ -624,7 +624,7 @@ export default function ParametrosPanel() {
         <form onSubmit={handleCrearDiaEspecial} className="p-5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                 Fecha
               </label>
               <input
@@ -637,7 +637,7 @@ export default function ParametrosPanel() {
             </div>
 
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                 Tipo
               </label>
               <select
@@ -653,7 +653,7 @@ export default function ParametrosPanel() {
             </div>
 
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                 Jornada
               </label>
               <select
@@ -669,7 +669,7 @@ export default function ParametrosPanel() {
             </div>
 
             <div className="sm:col-span-2 lg:col-span-4">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                 Motivo / Descripción
               </label>
               <input
@@ -699,19 +699,19 @@ export default function ParametrosPanel() {
           <table className="w-full min-w-[680px]">
             <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
               <tr>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Fecha
                 </th>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Tipo
                 </th>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Jornada
                 </th>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                <th className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Motivo
                 </th>
-                <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                <th className="px-5 py-3 text-right text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Acciones
                 </th>
               </tr>
@@ -735,31 +735,31 @@ export default function ParametrosPanel() {
                   const jornadaMeta = JORNADA_META[item.jornada] ?? JORNADA_META.dia_completo;
                   return (
                     <tr key={item.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                      <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                      <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                         {formatFechaCL(item.fecha)}
                       </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="px-5 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${meta.badgeClass}`}
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${meta.badgeClass}`}
                         >
                           {meta.label}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="px-5 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${jornadaMeta.badgeClass}`}
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${jornadaMeta.badgeClass}`}
                         >
                           {jornadaMeta.label}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-sm text-zinc-700 dark:text-zinc-300">
+                      <td className="px-5 py-3 text-sm text-zinc-700 dark:text-zinc-300">
                         {item.motivo}
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+                      <td className="px-5 py-3 text-right whitespace-nowrap space-x-1.5">
                         <button
                           type="button"
                           onClick={() => abrirModalEditarDia(item)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
                         >
                           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -771,7 +771,7 @@ export default function ParametrosPanel() {
                           type="button"
                           disabled={deletingDiaId === item.id}
                           onClick={() => handleEliminarDiaEspecial(item)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium disabled:opacity-50 transition cursor-pointer"
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium disabled:opacity-50 transition cursor-pointer"
                         >
                           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6" />
@@ -804,7 +804,7 @@ export default function ParametrosPanel() {
 
             <form onSubmit={handleGuardarEdicionDia} className="mt-5 space-y-4">
               <div>
-                <label htmlFor="edit-dia-fecha" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                <label htmlFor="edit-dia-fecha" className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                   Fecha *
                 </label>
                 <input
@@ -818,7 +818,7 @@ export default function ParametrosPanel() {
               </div>
 
               <div>
-                <label htmlFor="edit-dia-tipo" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                <label htmlFor="edit-dia-tipo" className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                   Tipo *
                 </label>
                 <select
@@ -835,7 +835,7 @@ export default function ParametrosPanel() {
               </div>
 
               <div>
-                <label htmlFor="edit-dia-jornada" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                <label htmlFor="edit-dia-jornada" className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                   Jornada *
                 </label>
                 <select
@@ -851,7 +851,7 @@ export default function ParametrosPanel() {
               </div>
 
               <div>
-                <label htmlFor="edit-dia-motivo" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                <label htmlFor="edit-dia-motivo" className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                   Motivo / Descripción *
                 </label>
                 <input
