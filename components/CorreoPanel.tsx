@@ -21,6 +21,29 @@ interface CorreoEstadoConfig {
   updated_at?: string | null;
 }
 
+interface CorreoRecibido {
+  id: number;
+  remitente: string;
+  destinatario: string;
+  asunto: string;
+  cuerpo: string;
+  leido: number;
+  recibido_at: string | null;
+}
+
+function formatFechaHora(value: string | null): string {
+  if (!value) return 'Fecha desconocida';
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value.trim())
+    ? `${value.trim().replace(' ', 'T')}Z`
+    : value;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('es-CL', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+}
+
 const DEFAULT_CORREO_STATE: CorreoEstadoConfig = {
   alias: 'carlos@tonwa.cl',
   destino: 'cdiaz.sentra@gmail.com',
@@ -212,6 +235,146 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
   };
 
   const [sendingTest, setSendingTest] = useState(false);
+  const [correos, setCorreos] = useState<CorreoRecibido[]>([]);
+  const [sinLeer, setSinLeer] = useState(0);
+  const [loadingInbox, setLoadingInbox] = useState(true);
+  const [refreshingInbox, setRefreshingInbox] = useState(false);
+  const [inboxError, setInboxError] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const fetchCorreosRecibidos = useCallback(async (): Promise<{
+    correos: CorreoRecibido[];
+    sinLeer: number;
+    error: string | null;
+  }> => {
+    try {
+      const res = await fetch('/api/correos-recibidos', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          correos: [],
+          sinLeer: 0,
+          error:
+            typeof data?.error === 'string'
+              ? data.error
+              : `No se pudo cargar la bandeja de entrada (HTTP ${res.status}).`,
+        };
+      }
+
+      const list: CorreoRecibido[] = Array.isArray(data?.correos) ? data.correos : [];
+      const unreadCount =
+        typeof data?.sin_leer === 'number'
+          ? data.sin_leer
+          : list.filter((c) => Number(c.leido) === 0).length;
+
+      return { correos: list, sinLeer: unreadCount, error: null };
+    } catch {
+      return {
+        correos: [],
+        sinLeer: 0,
+        error: 'Error de conexión al consultar /api/correos-recibidos.',
+      };
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCorreosRecibidos().then((result) => {
+      if (!active) return;
+      if (result.error) {
+        setInboxError(result.error);
+      } else {
+        setCorreos(result.correos);
+        setSinLeer(result.sinLeer);
+        setInboxError(null);
+      }
+      setLoadingInbox(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchCorreosRecibidos]);
+
+  const handleRefreshInbox = async () => {
+    if (loadingInbox || refreshingInbox) return;
+    setRefreshingInbox(true);
+    setInboxError(null);
+    const result = await fetchCorreosRecibidos();
+    if (result.error) {
+      setInboxError(result.error);
+    } else {
+      setCorreos(result.correos);
+      setSinLeer(result.sinLeer);
+    }
+    setRefreshingInbox(false);
+  };
+
+  const handleToggleCorreo = async (correo: CorreoRecibido) => {
+    const isOpening = expandedId !== correo.id;
+    setExpandedId(isOpening ? correo.id : null);
+
+    if (!isOpening || !canEdit || Number(correo.leido) !== 0) {
+      return;
+    }
+
+    setCorreos((prev) =>
+      prev.map((item) => (item.id === correo.id ? { ...item, leido: 1 } : item))
+    );
+    setSinLeer((prev) => Math.max(0, prev - 1));
+
+    try {
+      const res = await fetch('/api/correos-recibidos', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: correo.id, leido: 1 }),
+      });
+      if (!res.ok) {
+        setCorreos((prev) =>
+          prev.map((item) => (item.id === correo.id ? { ...item, leido: 0 } : item))
+        );
+        setSinLeer((prev) => prev + 1);
+      }
+    } catch {
+      setCorreos((prev) =>
+        prev.map((item) => (item.id === correo.id ? { ...item, leido: 0 } : item))
+      );
+      setSinLeer((prev) => prev + 1);
+    }
+  };
+
+  const handleEliminarCorreo = async (correo: CorreoRecibido) => {
+    if (!canEdit || deletingId !== null) return;
+    setDeletingId(correo.id);
+    setInboxError(null);
+
+    try {
+      const res = await fetch(`/api/correos-recibidos?id=${correo.id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setInboxError(
+          typeof data?.error === 'string'
+            ? data.error
+            : `No se pudo eliminar el correo (HTTP ${res.status}).`
+        );
+        return;
+      }
+
+      setCorreos((prev) => prev.filter((item) => item.id !== correo.id));
+      if (Number(correo.leido) === 0) {
+        setSinLeer((prev) => Math.max(0, prev - 1));
+      }
+      if (expandedId === correo.id) {
+        setExpandedId(null);
+      }
+    } catch {
+      setInboxError('Error de conexión al eliminar el correo.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleEnviarPrueba = async () => {
     if (!canEdit || sendingTest) return;
@@ -446,6 +609,197 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
             );
           })}
         </div>
+      </div>
+
+      {/* Inbox: carlos@tonwa.cl */}
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+              Bandeja de Entrada (<span className="font-mono">carlos@tonwa.cl</span>)
+            </h3>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border tabular-nums ${
+                sinLeer > 0
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+              }`}
+            >
+              {sinLeer > 0 && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+              <span>{sinLeer} sin leer</span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleRefreshInbox()}
+            disabled={loadingInbox || refreshingInbox}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800/70 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition self-start sm:self-auto cursor-pointer"
+          >
+            <svg
+              className={`w-4 h-4 ${refreshingInbox ? 'animate-spin' : ''}`}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>{refreshingInbox ? 'Actualizando...' : 'Actualizar'}</span>
+          </button>
+        </div>
+
+        {inboxError && (
+          <div
+            role="alert"
+            className="mx-5 mt-4 px-3.5 py-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 text-xs font-medium"
+          >
+            {inboxError}
+          </div>
+        )}
+
+        {loadingInbox ? (
+          <div className="px-5 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            Cargando bandeja de entrada...
+          </div>
+        ) : correos.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <div className="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-zinc-500 dark:text-zinc-400 mx-auto">
+              <svg
+                className="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.75}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+                <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+              </svg>
+            </div>
+            <p className="mt-3 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+              No hay correos recibidos
+            </p>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Los mensajes enviados a <span className="font-mono">carlos@tonwa.cl</span> aparecerán aquí.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {correos.map((correo) => {
+              const unread = Number(correo.leido) === 0;
+              const isExpanded = expandedId === correo.id;
+              const isDeleting = deletingId === correo.id;
+
+              return (
+                <div
+                  key={correo.id}
+                  className="transition-colors hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30"
+                >
+                  <div className="flex items-center gap-2 px-5 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleCorreo(correo)}
+                      aria-expanded={isExpanded}
+                      className="flex-1 min-w-0 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          aria-label={unread ? 'Correo sin leer' : 'Correo leído'}
+                          className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                            unread ? 'bg-emerald-500' : 'bg-transparent'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`text-xs sm:text-sm truncate ${
+                                unread
+                                  ? 'font-semibold text-zinc-900 dark:text-zinc-50'
+                                  : 'font-medium text-zinc-700 dark:text-zinc-300'
+                              }`}
+                            >
+                              {correo.asunto || '(Sin asunto)'}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate font-mono">
+                            {correo.remitente}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums hidden sm:inline">
+                          {formatFechaHora(correo.recibido_at)}
+                        </span>
+                        <svg
+                          className={`w-4 h-4 text-zinc-400 dark:text-zinc-500 transition-transform ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.75}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </div>
+                    </button>
+
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => void handleEliminarCorreo(correo)}
+                        disabled={deletingId !== null}
+                        aria-label={`Eliminar correo ${correo.asunto || correo.id}`}
+                        title="Eliminar correo"
+                        className="p-1.5 rounded-lg border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 text-zinc-400 hover:text-red-600 dark:text-zinc-500 dark:hover:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 transition shrink-0 cursor-pointer"
+                      >
+                        <svg
+                          className={`w-4 h-4 ${isDeleting ? 'animate-pulse' : ''}`}
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.75}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="3 6 5 6 21 6" />
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+
+                  {isExpanded && (
+                    <div className="px-5 pb-4 pt-1 sm:pl-10">
+                      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/70 dark:border-zinc-800 pb-2">
+                          <span className="font-mono break-all">
+                            De: <strong className="font-medium text-zinc-700 dark:text-zinc-300">{correo.remitente}</strong> → Para:{' '}
+                            <strong className="font-medium text-zinc-700 dark:text-zinc-300">{correo.destinatario}</strong>
+                          </span>
+                          <span className="tabular-nums sm:hidden">
+                            {formatFechaHora(correo.recibido_at)}
+                          </span>
+                        </div>
+                        <pre className="whitespace-pre-wrap break-words font-sans text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                          {correo.cuerpo || '(Mensaje sin contenido)'}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
