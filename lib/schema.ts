@@ -94,6 +94,24 @@ export const reservasEspacios = sqliteTable('reservas_espacios', {
   tipo_uso: text('tipo_uso').notNull().default('entrenamiento'),
   estado: text('estado').notNull().default('confirmada'), // 'confirmada' | 'pendiente' | 'cancelada'
   notas: text('notas'),
+  llaves_entregadas: integer('llaves_entregadas').notNull().default(0),
+  hora_entrega_llaves: text('hora_entrega_llaves').default(''),
+  obs_inicio: text('obs_inicio').notNull().default(''),
+  llaves_devueltas: integer('llaves_devueltas').notNull().default(0),
+  hora_devolucion_llaves: text('hora_devolucion_llaves').default(''),
+  obs_fin: text('obs_fin').notNull().default(''),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const responsables = sqliteTable('responsables', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull(),
+  tipo: text('tipo').notNull(), // 'profesor' | 'encargado_area' | 'club' | 'particular'
+  rut: text('rut').notNull().default(''),
+  telefono: text('telefono').notNull().default(''),
+  correo: text('correo').notNull().default(''),
+  especialidades: text('especialidades').notNull().default(''),
+  activo: integer('activo').notNull().default(1),
   created_at: text('created_at').default('CURRENT_TIMESTAMP'),
 });
 

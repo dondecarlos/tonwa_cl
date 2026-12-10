@@ -176,3 +176,123 @@ export async function DELETE(
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
 }
+
+function parseLlaveFlag(
+  value: unknown,
+  field: string
+): { ok: true; value: 0 | 1 } | { ok: false; error: string } {
+  if (typeof value === 'boolean') return { ok: true, value: value ? 1 : 0 };
+  if (value === 1 || value === '1' || value === 'true') return { ok: true, value: 1 };
+  if (value === 0 || value === '0' || value === 'false') return { ok: true, value: 0 };
+  return { ok: false, error: `${field} debe ser booleano o 0/1` };
+}
+
+function parseLlaveTexto(
+  value: unknown,
+  field: string,
+  maxLen: number
+): { ok: true; value: string } | { ok: false; error: string } {
+  if (value === null) return { ok: true, value: '' };
+  if (typeof value !== 'string') {
+    return { ok: false, error: `${field} debe ser texto` };
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > maxLen) {
+    return { ok: false, error: `${field} supera el máximo de ${maxLen} caracteres` };
+  }
+  return { ok: true, value: trimmed };
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+    if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol administrador o digitador' },
+        { status: 403 }
+      );
+    }
+
+    const { id: rawId } = await context.params;
+    const id = parseInt(rawId, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+      return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
+    }
+
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const updates: {
+      llaves_entregadas?: number;
+      hora_entrega_llaves?: string;
+      obs_inicio?: string;
+      llaves_devueltas?: number;
+      hora_devolucion_llaves?: string;
+      obs_fin?: string;
+    } = {};
+
+    const flagFields = ['llaves_entregadas', 'llaves_devueltas'] as const;
+    for (const field of flagFields) {
+      if (body[field] === undefined) continue;
+      const parsed = parseLlaveFlag(body[field], field);
+      if (!parsed.ok) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      updates[field] = parsed.value;
+    }
+
+    const textFields: Array<{
+      key: 'hora_entrega_llaves' | 'obs_inicio' | 'hora_devolucion_llaves' | 'obs_fin';
+      maxLen: number;
+    }> = [
+      { key: 'hora_entrega_llaves', maxLen: 50 },
+      { key: 'obs_inicio', maxLen: 1000 },
+      { key: 'hora_devolucion_llaves', maxLen: 50 },
+      { key: 'obs_fin', maxLen: 1000 },
+    ];
+    for (const { key, maxLen } of textFields) {
+      if (body[key] === undefined) continue;
+      const parsed = parseLlaveTexto(body[key], key, maxLen);
+      if (!parsed.ok) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      updates[key] = parsed.value;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json(
+        { error: 'Debe proporcionar al menos un campo de llaves u observaciones' },
+        { status: 400 }
+      );
+    }
+
+    const updated = await actualizarReservaEspacio(id, updates);
+    if (!updated) {
+      return NextResponse.json({ error: 'Reserva no encontrada' }, { status: 404 });
+    }
+
+    await registrarAuditoria({
+      usuario: sessionUser.usuario,
+      rol: sessionUser.rol,
+      accion: 'ACTUALIZAR_LLAVES',
+      entidad: 'reservas_espacios',
+      detalle: `Reserva #${updated.id} (${updated.solicitante}): llaves_entregadas=${updated.llaves_entregadas} (${updated.hora_entrega_llaves || '-'}), llaves_devueltas=${updated.llaves_devueltas} (${updated.hora_devolucion_llaves || '-'})`,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        reserva: updated,
+        message: 'Control de llaves actualizado correctamente',
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
+  }
+}
