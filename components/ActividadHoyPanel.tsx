@@ -523,7 +523,7 @@ export default function ActividadHoyPanel() {
               type="button"
               onClick={cargarActividad}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer disabled:opacity-50"
             >
               <svg
                 className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
@@ -559,7 +559,7 @@ export default function ActividadHoyPanel() {
         )}
 
         {/* Pills de filtro interactivos */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtros de actividad">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros de actividad">
           {(
             [
               { id: 'todos', label: 'Todos' },
@@ -605,7 +605,7 @@ export default function ActividadHoyPanel() {
                 />
                 <div className="flex items-start justify-between gap-3 relative">
                   <div>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs text-[11px] font-medium tracking-wide">
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-medium tracking-wide">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse" />
                       Total General Hoy
                     </span>
@@ -623,7 +623,7 @@ export default function ActividadHoyPanel() {
                   </div>
                 </div>
                 <div className="mt-4 space-y-1.5 relative">
-                  <div className="flex items-center justify-between text-[11px] text-emerald-50/90">
+                  <div className="flex items-center justify-between text-xs text-emerald-50/90">
                     <span>Distribución de cupos activos hoy</span>
                     <span className="tabular-nums font-medium">100%</span>
                   </div>
@@ -650,7 +650,7 @@ export default function ActividadHoyPanel() {
                         <path d="M21 10v4" />
                       </svg>
                     </span>
-                    <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                    <span className="text-xs font-medium tabular-nums px-2 py-1 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                       {pctMaq}%
                     </span>
                   </div>
@@ -661,7 +661,7 @@ export default function ActividadHoyPanel() {
                     <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tabular-nums tracking-tight mt-0.5">
                       {isPending ? '—' : actividadHoy.resumen.totalMaquinasHoy}
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
                       {actividadHoy.resumen.bloquesConPublico} con público · {actividadHoy.resumen.bloquesSinPublico} en 0
                     </p>
                   </div>
@@ -677,7 +677,7 @@ export default function ActividadHoyPanel() {
                         <path d="M2 12h20" />
                       </svg>
                     </span>
-                    <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                    <span className="text-xs font-medium tabular-nums px-2 py-1 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                       {pctCan}%
                     </span>
                   </div>
@@ -688,7 +688,7 @@ export default function ActividadHoyPanel() {
                     <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tabular-nums tracking-tight mt-0.5">
                       {isPending ? '—' : actividadHoy.resumen.totalCanchasHoy}
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
                       {actividadHoy.resumen.canchasBloquesHoy}{' '}
                       {actividadHoy.resumen.canchasBloquesHoy === 1 ? 'actividad hoy' : 'actividades hoy'}
                     </p>
@@ -706,7 +706,7 @@ export default function ActividadHoyPanel() {
                         <line x1="3" y1="10" x2="21" y2="10" />
                       </svg>
                     </span>
-                    <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                    <span className="text-xs font-medium tabular-nums px-2 py-1 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                       {pctOtr}%
                     </span>
                   </div>
@@ -717,7 +717,7 @@ export default function ActividadHoyPanel() {
                     <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tabular-nums tracking-tight mt-0.5">
                       {isPending ? '—' : actividadHoy.resumen.totalOtrasSalasHoy}
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-1">
                       {actividadHoy.resumen.otrasSalasBloquesHoy}{' '}
                       {actividadHoy.resumen.otrasSalasBloquesHoy === 1 ? 'actividad hoy' : 'actividades hoy'}
                     </p>
@@ -735,7 +735,7 @@ export default function ActividadHoyPanel() {
                         <line x1="23" y1="11" x2="17" y2="11" />
                       </svg>
                     </span>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                    <span className="text-xs font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
                       KPI
                     </span>
                   </div>
@@ -746,7 +746,7 @@ export default function ActividadHoyPanel() {
                     <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums tracking-tight mt-0.5">
                       {isPending ? '—' : actividadHoy.resumen.nuevosRegistrosHoy}
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                       Alumnos nuevos hoy
                     </p>
                   </div>
@@ -782,7 +782,7 @@ export default function ActividadHoyPanel() {
                 Sala de Máquinas
               </h3>
             </div>
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
               {bloquesMaquinasFiltrados.length}{' '}
               {bloquesMaquinasFiltrados.length === 1 ? 'bloque' : 'bloques'}
             </span>
@@ -819,7 +819,7 @@ export default function ActividadHoyPanel() {
                         {bloque.horaInicio} – {bloque.horaFin}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${badge.className}`}
+                        className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium border ${badge.className}`}
                       >
                         {badge.pulse && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -850,7 +850,7 @@ export default function ActividadHoyPanel() {
                     </div>
 
                     {bloque.participantes === 0 && (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                      <p className="text-xs text-amber-700 dark:text-amber-300">
                         Sin asistentes registrados en este horario
                       </p>
                     )}
@@ -884,14 +884,14 @@ export default function ActividadHoyPanel() {
                 Canchas y Salas (Vóleibol, Salas, Clases)
               </h3>
             </div>
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
               {canchasSalasFiltradas.length}{' '}
               {canchasSalasFiltradas.length === 1 ? 'actividad' : 'actividades'}
             </span>
           </div>
 
           {canchasSalasFiltradas.length === 0 ? (
-            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40 px-4 py-6 flex flex-col items-center justify-center gap-1.5 text-center">
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40 px-4 py-6 flex flex-col items-center justify-center gap-2 text-center">
               <svg
                 className="w-4 h-4 text-zinc-400 dark:text-zinc-500"
                 viewBox="0 0 24 24"
@@ -913,7 +913,7 @@ export default function ActividadHoyPanel() {
                   ? 'No hay actividades sin asistencia en canchas o salas hoy.'
                   : 'Sin actividades registradas aún hoy en canchas y salas.'}
               </p>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Las reservas y clases iniciadas aparecerán aquí automáticamente según la hora de Chile.
               </p>
             </div>
@@ -938,7 +938,7 @@ export default function ActividadHoyPanel() {
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${
                             act.tipo === 'Clase'
                               ? 'bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                               : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
@@ -947,7 +947,7 @@ export default function ActividadHoyPanel() {
                           {act.tipo}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${badge.className}`}
+                          className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium border ${badge.className}`}
                         >
                           {badge.pulse && (
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -966,8 +966,8 @@ export default function ActividadHoyPanel() {
                       </div>
                     </div>
 
-                    <div className="pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex flex-col gap-1.5">
-                      <div className="flex items-center gap-1.5 text-xs text-zinc-700 dark:text-zinc-300 truncate">
+                    <div className="pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex flex-col gap-2">
+                      <div className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 truncate">
                         <svg
                           className="w-4 h-4 text-zinc-400 shrink-0"
                           viewBox="0 0 24 24"

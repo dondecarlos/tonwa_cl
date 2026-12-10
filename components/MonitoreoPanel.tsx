@@ -242,7 +242,7 @@ export default function MonitoreoPanel() {
           <button
             type="button"
             onClick={() => cargarMonitoreo(fecha, false)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
               <polyline points="23 4 23 10 17 10" />
@@ -256,7 +256,7 @@ export default function MonitoreoPanel() {
         {/* Filters Row */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Fecha de consulta
             </label>
             <input
@@ -268,7 +268,7 @@ export default function MonitoreoPanel() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Disciplina
             </label>
             <select
@@ -286,7 +286,7 @@ export default function MonitoreoPanel() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Ordenar por
             </label>
             <select
@@ -304,14 +304,14 @@ export default function MonitoreoPanel() {
 
         {/* Multi-space filter pills */}
         {espacios.length > 0 && (
-          <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mr-1">
+          <div className="pt-1 flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mr-1">
               Espacios:
             </span>
             <button
               type="button"
               onClick={() => setSelectedEspacios([])}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer ${
+              className={`px-3 py-1 rounded-md text-xs font-medium border transition cursor-pointer ${
                 selectedEspacios.length === 0
                   ? 'bg-emerald-600 text-white border-emerald-600'
                   : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -326,7 +326,7 @@ export default function MonitoreoPanel() {
                   key={e.id}
                   type="button"
                   onClick={() => toggleEspacio(e.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs font-medium border transition cursor-pointer ${
                     active
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
                       : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -343,7 +343,7 @@ export default function MonitoreoPanel() {
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Ingresos del Día
           </div>
           <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums mt-1.5">
@@ -351,7 +351,7 @@ export default function MonitoreoPanel() {
           </div>
         </div>
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Presencia Actual
           </div>
           <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums mt-1.5">
@@ -362,7 +362,7 @@ export default function MonitoreoPanel() {
           </div>
         </div>
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Ocupación Global
           </div>
           <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tracking-tight tabular-nums mt-1.5">
@@ -370,7 +370,7 @@ export default function MonitoreoPanel() {
           </div>
         </div>
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <div className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Incidentes Pendientes
           </div>
           <div
@@ -436,13 +436,13 @@ export default function MonitoreoPanel() {
                     <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate">
                       {esp.nombre}
                     </h3>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
                       {formatDisciplinaLabel(esp.disciplina)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${badge.className}`}
+                      className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium border ${badge.className}`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
                       {badge.label}
@@ -450,7 +450,7 @@ export default function MonitoreoPanel() {
                     {esp.incidentesPendientes > 0 && (
                       <span
                         title={`${esp.incidentesPendientes} incidente(s) pendiente(s)`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium tabular-nums border bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium tabular-nums border bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60"
                       >
                         <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                           <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
@@ -465,7 +465,7 @@ export default function MonitoreoPanel() {
 
                 {/* Occupancy Progress */}
                 <div>
-                  <div className="flex items-baseline justify-between text-xs mb-1.5 tabular-nums">
+                  <div className="flex items-baseline justify-between text-xs mb-2 tabular-nums">
                     <span className="text-zinc-500 dark:text-zinc-400">
                       Presencia{' '}
                       <strong className="text-zinc-900 dark:text-zinc-100 font-semibold">
@@ -488,7 +488,7 @@ export default function MonitoreoPanel() {
                 {/* Operational Metrics Grid */}
                 <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
                   <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-100 dark:border-zinc-800/80">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Ingresos Día
                     </div>
                     <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
@@ -496,7 +496,7 @@ export default function MonitoreoPanel() {
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-100 dark:border-zinc-800/80">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Personas Únicas
                     </div>
                     <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
@@ -504,7 +504,7 @@ export default function MonitoreoPanel() {
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-100 dark:border-zinc-800/80">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Cupos Libres
                     </div>
                     <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
@@ -512,7 +512,7 @@ export default function MonitoreoPanel() {
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-100 dark:border-zinc-800/80">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Reservas Prog.
                     </div>
                     <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
@@ -522,7 +522,7 @@ export default function MonitoreoPanel() {
                 </div>
 
                 {/* Shift footer */}
-                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                   <span>
                     Actual: <strong className="text-zinc-700 dark:text-zinc-300">{esp.turnoActual}</strong>
                   </span>

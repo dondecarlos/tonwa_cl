@@ -424,7 +424,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Pendientes
             </span>
             <svg className="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -435,14 +435,14 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
           <div className="text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
             {kpis.pendientes}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Por iniciar atención
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               En Proceso
             </span>
             <svg className="w-4 h-4 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -452,14 +452,14 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
           <div className="text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
             {kpis.enProceso}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             En ejecución técnica
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Alta / Crítica
             </span>
             <svg className="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -471,14 +471,14 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
           <div className="text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
             {kpis.altaCritica}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Tickets activos prioritarios
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Resueltos
             </span>
             <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -489,7 +489,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
           <div className="text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
             {kpis.resueltos}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Atenciones cerradas
           </div>
         </div>
@@ -519,7 +519,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Espacio / Área
               </label>
               <select
@@ -547,7 +547,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
             </div>
 
             <div className="sm:col-span-2 lg:col-span-2">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Título del problema
               </label>
               <input
@@ -562,7 +562,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Categoría
               </label>
               <select
@@ -579,7 +579,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Prioridad
               </label>
               <select
@@ -596,7 +596,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Asignado a
               </label>
               <input
@@ -617,7 +617,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Descripción
             </label>
             <textarea
@@ -680,7 +680,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                   key={val}
                   type="button"
                   onClick={() => setEstadoFilter(val)}
-                  className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                  className={`px-3 py-1 rounded-md font-medium transition cursor-pointer ${
                     estadoFilter === val
                       ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -706,23 +706,23 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
             <table className="w-full min-w-[820px]">
               <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                 <tr>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Ticket / Fecha
                   </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Espacio / Categoría
                   </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Problema
                   </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Prioridad
                   </th>
-                  <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Asignado / Estado
                   </th>
                   {canEdit && (
-                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Acciones
                     </th>
                   )}
@@ -741,11 +741,11 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                         <div className="font-mono font-medium text-zinc-900 dark:text-zinc-100">
                           #{t.id}
                         </div>
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {formatFechaCorta(t.created_at)}
                         </div>
                         {t.incidente_id && (
-                          <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+                          <span className="mt-1 inline-flex items-center px-1.5 py-1 rounded text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
                             Bitácora #{t.incidente_id}
                           </span>
                         )}
@@ -755,7 +755,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                         <div className="font-medium text-zinc-900 dark:text-zinc-100">
                           {t.espacio_nombre}
                         </div>
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {CATEGORIA_LABELS[t.categoria] ?? t.categoria}
                         </div>
                       </td>
@@ -771,7 +771,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                           {t.titulo}
                         </div>
                         {t.descripcion && (
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
                             {t.descripcion}
                           </p>
                         )}
@@ -779,7 +779,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
 
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${prio.badgeClass}`}
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium uppercase tracking-wider border ${prio.badgeClass}`}
                         >
                           {prio.label}
                         </span>
@@ -787,15 +787,15 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
 
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${est.badgeClass}`}
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${est.badgeClass}`}
                         >
                           {est.label}
                         </span>
-                        <div className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-1">
+                        <div className="text-xs text-zinc-600 dark:text-zinc-300 mt-1">
                           {t.asignado_a || 'Sin asignar'}
                         </div>
                         {t.reportado_por && (
-                          <div className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                          <div className="text-xs text-zinc-400 dark:text-zinc-500">
                             Por: {t.reportado_por}
                           </div>
                         )}
@@ -803,13 +803,13 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
 
                       {canEdit && (
                         <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                          <div className="inline-flex items-center justify-end gap-2 flex-wrap">
                             {t.estado === 'pendiente' && (
                               <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleEstadoChange(t, 'en_proceso')}
-                                className="px-2.5 py-1 rounded-md text-xs font-medium border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1 rounded-md text-xs font-medium border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition cursor-pointer disabled:opacity-50"
                               >
                                 Iniciar
                               </button>
@@ -820,7 +820,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleEstadoChange(t, 'resuelto')}
-                                className="px-2.5 py-1 rounded-md text-xs font-medium border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1 rounded-md text-xs font-medium border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer disabled:opacity-50"
                               >
                                 Resolver
                               </button>
@@ -829,7 +829,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleEstadoChange(t, 'pendiente')}
-                                className="px-2.5 py-1 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition cursor-pointer disabled:opacity-50"
                               >
                                 Reabrir
                               </button>
@@ -859,7 +859,7 @@ export default function MantenimientoPanel({ canEdit = true }: MantenimientoPane
                                 type="button"
                                 disabled={busy}
                                 onClick={() => setConfirmDeleteId(t.id)}
-                                className="px-2.5 py-1 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-red-700 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-red-700 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer disabled:opacity-50"
                               >
                                 Eliminar
                               </button>

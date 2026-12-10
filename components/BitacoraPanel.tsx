@@ -316,8 +316,8 @@ function BitacoraAlertBadges({
 }) {
   if (isSeguridad) {
     return (
-      <div className="mb-1.5 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/40 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-red-700 dark:text-red-300">
+      <div className="mb-2 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/40 text-xs">
+        <span className="inline-flex items-center gap-2 font-semibold text-red-700 dark:text-red-300">
           <svg
             className="w-4 h-4 shrink-0"
             viewBox="0 0 24 24"
@@ -336,7 +336,7 @@ function BitacoraAlertBadges({
         <span className="text-red-300 dark:text-red-800" aria-hidden="true">
           ·
         </span>
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/50 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+        <span className="inline-flex items-center px-1.5 py-1 rounded border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/50 text-xs font-medium text-amber-800 dark:text-amber-300">
           Área/Sistema: {parsed.areaAfectada || espacio}
         </span>
       </div>
@@ -346,14 +346,14 @@ function BitacoraAlertBadges({
   if (!parsed.personaInvolucrada && !parsed.areaAfectada) return null;
 
   return (
-    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+    <div className="mb-2 flex flex-wrap items-center gap-2">
       {parsed.personaInvolucrada && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+        <span className="inline-flex items-center px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Involucrado: {parsed.personaInvolucrada}
         </span>
       )}
       {parsed.areaAfectada && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+        <span className="inline-flex items-center px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Área/Sistema: {parsed.areaAfectada}
         </span>
       )}
@@ -384,7 +384,7 @@ function BitacoraItemActions({
     <div className="inline-flex items-center justify-end gap-2 flex-wrap">
       {!isCierre &&
         (isDerivado ? (
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
             <svg
               className="w-4 h-4 shrink-0"
               viewBox="0 0 24 24"
@@ -403,7 +403,7 @@ function BitacoraItemActions({
             type="button"
             disabled={isDerivando}
             onClick={() => onDerivar(item)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition cursor-pointer disabled:opacity-50"
           >
             <svg
               className="w-4 h-4 shrink-0"
@@ -425,7 +425,7 @@ function BitacoraItemActions({
         value={item.estado}
         disabled={isUpdating}
         onChange={(e) => onEstadoChange(item.id, e.target.value as EstadoBitacora)}
-        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-50"
+        className="px-3 py-1 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-50"
       >
         {ESTADOS_BITACORA.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -846,7 +846,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               Acceso rápido de incidente
             </span>
           </div>
-          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Rellena título, categoría y severidad en 1 clic
           </span>
         </div>
@@ -868,7 +868,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               >
                 <span>{preset.label}</span>
                 <span
-                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider border ${prioMeta.className}`}
+                  className={`inline-flex items-center px-1.5 py-1 rounded text-xs font-medium uppercase tracking-wider border ${prioMeta.className}`}
                 >
                   {prioMeta.label}
                 </span>
@@ -924,7 +924,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Espacio
             </label>
             {espacios.length > 0 ? (
@@ -954,7 +954,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
           {modo === 'incidente' && (
             <>
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Categoría
                 </label>
                 <select
@@ -971,7 +971,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Prioridad
                 </label>
                 <select
@@ -989,7 +989,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
           )}
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Responsable
             </label>
             <input
@@ -1014,7 +1014,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <label
                   htmlFor="bitacora-persona-involucrada"
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider ${
+                  className={`inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider ${
                     isSeguridadSelected
                       ? 'text-red-700 dark:text-red-300'
                       : 'text-zinc-500 dark:text-zinc-400'
@@ -1042,7 +1042,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                   </span>
                 </label>
                 {isSeguridadSelected && (
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                  <span className="inline-flex items-center px-1.5 py-1 rounded text-xs font-semibold uppercase tracking-wider border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
                     Obligatorio
                   </span>
                 )}
@@ -1063,7 +1063,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                 }`}
               />
               {isSeguridadSelected && (
-                <p className="mt-1 text-[11px] text-red-700 dark:text-red-300">
+                <p className="mt-1 text-xs text-red-700 dark:text-red-300">
                   Obligatorio en alertas de seguridad o intrusión para trazabilidad inmediata.
                 </p>
               )}
@@ -1073,7 +1073,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <label
                   htmlFor="bitacora-area-afectada"
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider ${
+                  className={`inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider ${
                     isSeguridadSelected
                       ? 'text-amber-800 dark:text-amber-300'
                       : 'text-zinc-500 dark:text-zinc-400'
@@ -1096,7 +1096,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                   <span>Área / Sistema afectado</span>
                 </label>
                 {isSeguridadSelected && (
-                  <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                     Si queda vacío usa el Espacio
                   </span>
                 )}
@@ -1119,7 +1119,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               {modo === 'cierre_sin_novedades' ? 'Nota de cierre (opcional)' : 'Descripción'}
             </label>
             <textarea
@@ -1138,7 +1138,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
 
           {modo === 'incidente' && (
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Acciones tomadas (opcional)
               </label>
               <textarea
@@ -1190,7 +1190,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
             <select
               value={estadoFilter}
               onChange={(e) => setEstadoFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 cursor-pointer"
             >
               <option value="todos">Todos los estados</option>
               {ESTADOS_BITACORA.map((e) => (
@@ -1202,7 +1202,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
             <select
               value={prioridadFilter}
               onChange={(e) => setPrioridadFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 cursor-pointer"
             >
               <option value="todas">Todas prioridades</option>
               <option value="baja">Baja</option>
@@ -1215,7 +1215,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
               type="button"
               onClick={handleExportPdf}
               disabled={exportingPdf}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-medium transition cursor-pointer disabled:opacity-50"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -1254,7 +1254,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                           <div className="font-medium text-zinc-900 dark:text-zinc-100">
                             {r.espacio}
                           </div>
-                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                          <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                             {r.fecha || r.created_at?.slice(0, 10) || '—'}
                             {r.hora ? ` · ${r.hora}` : ''} ·{' '}
                             {isCierre
@@ -1263,7 +1263,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                           </div>
                         </div>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border shrink-0 ${prio.className}`}
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium uppercase tracking-wider border shrink-0 ${prio.className}`}
                         >
                           {prio.label}
                         </span>
@@ -1277,13 +1277,13 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
 
                       <div className="text-zinc-900 dark:text-zinc-100">{parsed.detalle}</div>
                       {r.acciones && (
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
                           Acción: {r.acciones}
                         </div>
                       )}
 
                       <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
                           Resp.: <strong className="font-medium text-zinc-700 dark:text-zinc-300">{r.responsable}</strong>
                         </span>
                         <BitacoraItemActions
@@ -1307,22 +1307,22 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                 <table className="w-full min-w-[840px]">
                   <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                     <tr>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Fecha
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Espacio / Categoría
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Prioridad
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Detalle
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Responsable
                       </th>
-                      <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Estado / Derivación
                       </th>
                     </tr>
@@ -1341,7 +1341,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                           <td className="px-4 py-3 tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">
                             <div>{r.fecha || r.created_at?.slice(0, 10) || '—'}</div>
                             {r.hora && (
-                              <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                              <div className="text-xs text-zinc-400 dark:text-zinc-500">
                                 {r.hora}
                               </div>
                             )}
@@ -1350,7 +1350,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                             <div className="font-medium text-zinc-900 dark:text-zinc-100">
                               {r.espacio}
                             </div>
-                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <div className="text-xs text-zinc-500 dark:text-zinc-400">
                               {isCierre
                                 ? 'Cierre sin novedades'
                                 : CATEGORIA_LABELS[r.categoria] ?? r.categoria}
@@ -1358,7 +1358,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${prio.className}`}
+                              className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium uppercase tracking-wider border ${prio.className}`}
                             >
                               {prio.label}
                             </span>
@@ -1371,7 +1371,7 @@ export default function BitacoraPanel({ user }: BitacoraPanelProps) {
                             />
                             <div className="text-zinc-900 dark:text-zinc-100">{parsed.detalle}</div>
                             {r.acciones && (
-                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                                 Acción: {r.acciones}
                               </div>
                             )}

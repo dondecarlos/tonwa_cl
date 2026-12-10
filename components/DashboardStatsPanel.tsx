@@ -114,7 +114,7 @@ function SpeedometerGauge({
           </p>
         </div>
         <span
-          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${badgeClass}`}
+          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold tabular-nums border ${badgeClass}`}
         >
           {clamped}%
         </span>
@@ -360,12 +360,12 @@ export default function DashboardStatsPanel({
                 Turno en curso {stats?.turnoActualLabel ?? `${clock.currentShiftStart} – ${clock.currentShiftEnd}`}
               </span>
               {isFull && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-red-600 text-white">
+                <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold uppercase tracking-wider bg-red-600 text-white">
                   Capacidad llena ({presentes}/{maximo})
                 </span>
               )}
               {!isFull && clock.isWarning && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-amber-600 text-white">
+                <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold uppercase tracking-wider bg-amber-600 text-white">
                   Cambio próximo
                 </span>
               )}
@@ -382,7 +382,7 @@ export default function DashboardStatsPanel({
 
         <div className="flex items-center gap-4 shrink-0 self-end sm:self-center">
           <div className="text-right">
-            <div className="text-[10px] font-medium uppercase tracking-wider opacity-70">
+            <div className="text-xs font-medium uppercase tracking-wider opacity-70">
               Countdown 60 min
             </div>
             <div className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums tracking-tight">
@@ -412,7 +412,7 @@ export default function DashboardStatsPanel({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Total Alumnos
             </span>
             <span className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-400">
@@ -434,10 +434,10 @@ export default function DashboardStatsPanel({
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Ingresos Hoy
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
               Hoy
             </span>
           </div>
@@ -451,7 +451,7 @@ export default function DashboardStatsPanel({
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Ingresos Semana
             </span>
             <span className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-400">
@@ -473,7 +473,7 @@ export default function DashboardStatsPanel({
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Espacios Activos
             </span>
             <span className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-400">
@@ -535,7 +535,7 @@ export default function DashboardStatsPanel({
           </div>
           <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums border ${
+              className={`inline-flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-semibold tabular-nums border ${
                 isFull
                   ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
                   : isHighOccupancy
@@ -554,7 +554,7 @@ export default function DashboardStatsPanel({
               <button
                 type="button"
                 onClick={() => onNavigate('asistencia')}
-                className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
+                className="px-3 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
               >
                 Control de Sala
               </button>
@@ -592,7 +592,7 @@ export default function DashboardStatsPanel({
               <button
                 type="button"
                 onClick={() => onNavigate('calendario')}
-                className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
               >
                 Calendario
               </button>
@@ -633,7 +633,7 @@ export default function DashboardStatsPanel({
                         x={padLeft - 8}
                         y={y + 4}
                         textAnchor="end"
-                        className="fill-zinc-400 dark:fill-zinc-500 text-[10px] font-mono"
+                        className="fill-zinc-400 dark:fill-zinc-500 text-xs font-mono"
                       >
                         {val}
                       </text>
@@ -667,7 +667,7 @@ export default function DashboardStatsPanel({
                         x={x + barW / 2}
                         y={y - 6}
                         textAnchor="middle"
-                        className="fill-zinc-700 dark:fill-zinc-300 text-[10px] font-semibold font-mono"
+                        className="fill-zinc-700 dark:fill-zinc-300 text-xs font-semibold font-mono"
                       >
                         {d.total}
                       </text>
@@ -675,7 +675,7 @@ export default function DashboardStatsPanel({
                         x={x + barW / 2}
                         y={chartHeight - 10}
                         textAnchor="middle"
-                        className="fill-zinc-500 dark:fill-zinc-400 text-[10px] font-medium"
+                        className="fill-zinc-500 dark:fill-zinc-400 text-xs font-medium"
                       >
                         {d.label}
                       </text>
@@ -702,7 +702,7 @@ export default function DashboardStatsPanel({
               <button
                 type="button"
                 onClick={() => onNavigate('reportes')}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
               >
                 Ir a Reportes
               </button>
@@ -743,7 +743,7 @@ export default function DashboardStatsPanel({
                         x={padLeft - 8}
                         y={y + 4}
                         textAnchor="end"
-                        className="fill-zinc-400 dark:fill-zinc-500 text-[10px] font-mono"
+                        className="fill-zinc-400 dark:fill-zinc-500 text-xs font-mono"
                       >
                         {val}
                       </text>
@@ -777,7 +777,7 @@ export default function DashboardStatsPanel({
                         x={x + barW / 2}
                         y={y - 6}
                         textAnchor="middle"
-                        className="fill-zinc-700 dark:fill-zinc-300 text-[10px] font-semibold font-mono"
+                        className="fill-zinc-700 dark:fill-zinc-300 text-xs font-semibold font-mono"
                       >
                         {w.total}
                       </text>
@@ -785,7 +785,7 @@ export default function DashboardStatsPanel({
                         x={x + barW / 2}
                         y={chartHeight - 10}
                         textAnchor="middle"
-                        className="fill-zinc-500 dark:fill-zinc-400 text-[10px] font-medium"
+                        className="fill-zinc-500 dark:fill-zinc-400 text-xs font-medium"
                       >
                         {w.label}
                       </text>

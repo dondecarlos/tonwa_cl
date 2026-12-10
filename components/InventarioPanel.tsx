@@ -810,7 +810,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Total Unidades
             </span>
             <svg className="w-4 h-4 text-zinc-400 dark:text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -822,14 +822,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
           <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
             {resumen.total_unidades}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
             {items.length} ítem(s)
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Disponibles
             </span>
             <svg className="w-4 h-4 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -840,14 +840,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
           <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tracking-tight tabular-nums">
             {resumen.disponibles}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             En bodega listos
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               En Uso (Salas)
             </span>
             <svg className="w-4 h-4 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -860,14 +860,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
           <div className="text-2xl font-semibold text-sky-600 dark:text-sky-400 tracking-tight tabular-nums">
             {resumen.en_uso}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
             {resumen.prestamos_activos} préstamo(s)
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Dañados / Pinchados
             </span>
             <svg className="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -879,14 +879,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
           <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400 tracking-tight tabular-nums">
             {resumen.danados}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Requieren revisión
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Perdidos
             </span>
             <svg className="w-4 h-4 text-orange-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -898,14 +898,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
           <div className="text-2xl font-semibold text-orange-600 dark:text-orange-400 tracking-tight tabular-nums">
             {resumen.perdidos}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Extravíos reportados
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800 shadow-xs">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Dados de Baja
             </span>
             <svg className="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -917,7 +917,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
           <div className="text-2xl font-semibold text-red-600 dark:text-red-400 tracking-tight tabular-nums">
             {resumen.bajas}
           </div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Retiro definitivo
           </div>
         </div>
@@ -925,7 +925,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
       {/* Main Card with Internal Tabs */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
-        <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg text-xs">
             <button
               type="button"
@@ -942,7 +942,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 <path d="M12 22V12" />
               </svg>
               <span>Stock e Insumos</span>
-              <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-[10px] tabular-nums">
+              <span className="px-1.5 py-1 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
                 {items.length}
               </span>
             </button>
@@ -963,11 +963,11 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 <path d="M21 13v2a4 4 0 0 1-4 4H3" />
               </svg>
               <span>Movimientos y Préstamos</span>
-              <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-[10px] tabular-nums">
+              <span className="px-1.5 py-1 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
                 {movimientos.length}
               </span>
               {resumen.prestamos_activos > 0 && (
-                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-semibold tabular-nums">
+                <span className="px-1.5 py-1 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold tabular-nums">
                   {resumen.prestamos_activos} activos
                 </span>
               )}
@@ -980,7 +980,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 <button
                   type="button"
                   onClick={() => openMovementModal()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="17 1 21 5 17 9" />
@@ -994,7 +994,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
               <button
                 type="button"
                 onClick={openNewItemModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19" />
@@ -1025,7 +1025,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   onChange={(e) =>
                     setCategoriaFilter(e.target.value as 'todos' | CategoriaInsumo)
                   }
-                  className="px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="todos">Todas las categorías</option>
                   {CATEGORIA_OPTIONS.map((c) => (
@@ -1041,7 +1041,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   onChange={(e) =>
                     setCalidadFilter(e.target.value as 'todos' | CalidadInsumo)
                   }
-                  className="px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="todos">Todas las calidades</option>
                   {CALIDAD_OPTIONS.map((c) => (
@@ -1052,7 +1052,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </select>
               </div>
 
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+              <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                 Mostrando {filteredItems.length} de {items.length} insumo(s)
               </span>
             </div>
@@ -1070,23 +1070,23 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 <table className="w-full min-w-[940px]">
                   <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                     <tr>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Insumo / Código
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Categoría
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Calidad
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Desglose de Stock
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Ubicación / Salas
                       </th>
                       {canEdit && (
-                        <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                           Acciones
                         </th>
                       )}
@@ -1110,7 +1110,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2 flex-wrap">
                               {item.codigo && (
-                                <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-[10px] font-medium text-zinc-700 dark:text-zinc-300">
+                                <span className="px-1.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-mono text-xs font-medium text-zinc-700 dark:text-zinc-300">
                                   {item.codigo}
                                 </span>
                               )}
@@ -1119,28 +1119,28 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                               </span>
                             </div>
                             {item.notas && (
-                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 max-w-xs">
+                              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 max-w-xs">
                                 {item.notas}
                               </div>
                             )}
                           </td>
 
                           <td className="px-4 py-3 whitespace-nowrap">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+                            <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
                               {CATEGORIA_LABELS[item.categoria] ?? item.categoria}
                             </span>
                           </td>
 
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${calidad.badgeClass}`}
+                              className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${calidad.badgeClass}`}
                             >
                               {calidad.label}
                             </span>
                           </td>
 
                           <td className="px-4 py-3 min-w-[260px]">
-                            <div className="flex items-center justify-between text-[11px] mb-1.5 tabular-nums">
+                            <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
                               <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                                 Total: {item.stock_total}
                               </span>
@@ -1188,27 +1188,27 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                               )}
                             </div>
 
-                            <div className="flex flex-wrap gap-1.5 text-[10px] tabular-nums">
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/50">
+                            <div className="flex flex-wrap gap-2 text-xs tabular-nums">
+                              <span className="px-1.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/50">
                                 Disp: {item.stock_disponible}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200/80 dark:border-sky-900/50">
+                              <span className="px-1.5 py-1 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200/80 dark:border-sky-900/50">
                                 En uso: {item.stock_en_uso}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-900/50">
+                              <span className="px-1.5 py-1 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-900/50">
                                 Dañados: {item.stock_danado}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border border-orange-200/80 dark:border-orange-900/50">
+                              <span className="px-1.5 py-1 rounded bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border border-orange-200/80 dark:border-orange-900/50">
                                 Perdidos: {item.stock_perdido}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border border-red-200/80 dark:border-red-900/50">
+                              <span className="px-1.5 py-1 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border border-red-200/80 dark:border-red-900/50">
                                 Bajas: {item.stock_baja}
                               </span>
                             </div>
                           </td>
 
                           <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-2">
                               <svg className="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                                 <circle cx="12" cy="10" r="3" />
@@ -1219,7 +1219,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
                           {canEdit && (
                             <td className="px-4 py-3 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1228,7 +1228,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                                       tipo: 'entrega_prestamo',
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-600/25 text-[11px] font-medium transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-600/25 text-xs font-medium transition cursor-pointer"
                                   title="Registrar entrega, ingreso, daño o baja"
                                 >
                                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -1240,7 +1240,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                                 <button
                                   type="button"
                                   onClick={() => openEditItemModal(item)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
                                 >
                                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M12 20h9" />
@@ -1280,7 +1280,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   onChange={(e) =>
                     setMovTipoFilter(e.target.value as 'todos' | TipoMovimientoInventario)
                   }
-                  className="px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="todos">Todos los tipos</option>
                   {TIPO_MOVIMIENTO_OPTIONS.map((opt) => (
@@ -1296,7 +1296,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   onChange={(e) =>
                     setMovEstadoFilter(e.target.value as 'todos' | EstadoPrestamoInventario)
                   }
-                  className="px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="todos">Todos los estados</option>
                   <option value="activo">En préstamo</option>
@@ -1305,7 +1305,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </select>
               </div>
 
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+              <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                 {filteredMovimientos.length} de {movimientos.length} movimiento(s)
               </span>
             </div>
@@ -1323,31 +1323,31 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 <table className="w-full min-w-[1040px]">
                   <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
                     <tr>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Folio / Fecha
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Tipo
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Insumo
                       </th>
-                      <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Cant.
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Sala / Destino
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Responsable
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Autorizado por
                       </th>
-                      <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Estado
                       </th>
-                      <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Acciones
                       </th>
                     </tr>
@@ -1371,14 +1371,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                             <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                               {formatFolioActa(mov.id)}
                             </div>
-                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                               {formatFechaHora(mov.fecha || mov.created_at)}
                             </div>
                           </td>
 
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${tipoMeta.badgeClass}`}
+                              className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${tipoMeta.badgeClass}`}
                             >
                               {tipoMeta.label}
                             </span>
@@ -1389,12 +1389,12 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                               {mov.item_nombre}
                             </div>
                             {itemRef?.codigo && (
-                              <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
+                              <div className="text-xs font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
                                 {itemRef.codigo}
                               </div>
                             )}
                             {mov.motivo && (
-                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 max-w-[220px]">
+                              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 max-w-[220px]">
                                 {mov.motivo}
                               </div>
                             )}
@@ -1413,7 +1413,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                               {mov.responsable_nombre || '—'}
                             </div>
                             {mov.responsable_cargo && (
-                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                              <div className="text-xs text-zinc-500 dark:text-zinc-400">
                                 {mov.responsable_cargo}
                               </div>
                             )}
@@ -1425,14 +1425,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${estadoMeta.badgeClass}`}
+                              className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border ${estadoMeta.badgeClass}`}
                             >
                               {estadoMeta.label}
                             </span>
                           </td>
 
                           <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
+                            <div className="inline-flex items-center gap-2">
                               {canEdit && isPrestamoActivo && (
                                 <button
                                   type="button"
@@ -1442,7 +1442,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                                       origenMov: mov,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
                                 >
                                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                                     <polyline points="9 14 4 9 9 4" />
@@ -1456,7 +1456,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                                 type="button"
                                 disabled={printingId === mov.id}
                                 onClick={() => void handlePrintActa(mov)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium transition cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
                                 title="Generar y descargar Acta Oficial A4 en PDF"
                               >
                                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -1521,7 +1521,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Código
                   </label>
                   <input
@@ -1535,7 +1535,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Nombre del Insumo *
                   </label>
                   <input
@@ -1552,7 +1552,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Categoría
                   </label>
                   <select
@@ -1569,7 +1569,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Estado / Calidad
                   </label>
                   <select
@@ -1586,7 +1586,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Ubicación Base
                   </label>
                   <input
@@ -1608,11 +1608,11 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
               <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
                     Desglose de Stock (Unidades)
                   </span>
                   <span
-                    className={`text-[11px] font-medium tabular-nums ${
+                    className={`text-xs font-medium tabular-nums ${
                       stockBreakdownSum === parseNonNegInt(itemStockTotal)
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-amber-600 dark:text-amber-400'
@@ -1624,7 +1624,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                       Stock Total
                     </label>
                     <input
@@ -1642,12 +1642,12 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                           setItemStockBaja('0');
                         }
                       }}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
                       Disponibles
                     </label>
                     <input
@@ -1655,12 +1655,12 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                       min={0}
                       value={itemStockDisp}
                       onChange={(e) => setItemStockDisp(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">
                       En Uso (Salas)
                     </label>
                     <input
@@ -1668,12 +1668,12 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                       min={0}
                       value={itemStockUso}
                       onChange={(e) => setItemStockUso(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
                       Dañados
                     </label>
                     <input
@@ -1681,12 +1681,12 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                       min={0}
                       value={itemStockDanado}
                       onChange={(e) => setItemStockDanado(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400 mb-1">
                       Perdidos
                     </label>
                     <input
@@ -1694,12 +1694,12 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                       min={0}
                       value={itemStockPerdido}
                       onChange={(e) => setItemStockPerdido(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">
                       Dados de Baja
                     </label>
                     <input
@@ -1707,14 +1707,14 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                       min={0}
                       value={itemStockBaja}
                       onChange={(e) => setItemStockBaja(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Notas / Observaciones
                 </label>
                 <textarea
@@ -1826,7 +1826,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
               )}
 
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Insumo *
                 </label>
                 <select
@@ -1844,7 +1844,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   ))}
                 </select>
                 {selectedMovItem && (
-                  <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                     <span>Disponibles: {selectedMovItem.stock_disponible}</span>
                     <span>·</span>
                     <span>En uso: {selectedMovItem.stock_en_uso}</span>
@@ -1858,7 +1858,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Tipo de Movimiento *
                   </label>
                   <select
@@ -1876,7 +1876,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Cantidad *
                   </label>
                   <input
@@ -1891,7 +1891,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Espacio / Sala Destino *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1923,7 +1923,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Responsable / Receptor *
                   </label>
                   <select
@@ -1953,7 +1953,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                     Cargo
                   </label>
                   <input
@@ -1968,7 +1968,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Autorizado por
                 </label>
                 <input
@@ -1982,7 +1982,7 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                   Motivo / Observaciones
                 </label>
                 <textarea
