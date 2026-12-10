@@ -9,3 +9,4 @@ Lee completo **[PROMPT_MAESTRO_CONTINUIDAD_TONWA_GYM.md](./PROMPT_MAESTRO_CONTIN
 3. **Verificación Real:** Nunca declarar una tarea lista sin desplegar a `https://gym.tonwa.cl/` y verificar HTTP `200` + `0` errores de consola y `0` errores de red (`>= 400`) en Chrome real.
 4. **Git:** `git commit` local permitido tras verificar; **PROHIBIDO `git push`** sin confirmación explícita del usuario.
 5. **Estándar Visual y Horario:** Paleta `zinc` + `emerald`, bordes `1px`, `tabular-nums`, SVGs inline 16px, sin emojis crudos, modo claro y oscuro, y hora oficial `America/Santiago` (`lib/chile-time.ts`).
+6. **Mejora Continua y Responsividad Obligatoria (Mobile + Tablet + Desktop):** Trabajar siempre con mentalidad de mejora continua (elevar claridad visual, orden modular y UX en cada entrega). Toda vista, tabla, calendario, modal y formulario DEBE ser 100% responsivo (`sm:` / `md:` / `lg:` / `xl:`, sin desbordes horizontales en móvil ni controles inaccesibles al tacto).
