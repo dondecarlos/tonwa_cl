@@ -11,6 +11,14 @@ interface Espacio {
   activo?: number;
 }
 
+interface ResponsableOption {
+  id: number;
+  nombre: string;
+  tipo: string;
+  rut: string | null;
+  activo: number;
+}
+
 interface ReservaEspacio {
   id: number;
   espacio_id: number;
@@ -23,6 +31,12 @@ interface ReservaEspacio {
   tipo_uso: string;
   estado: 'confirmada' | 'pendiente' | 'cancelada' | string;
   notas?: string | null;
+  llaves_entregadas?: boolean;
+  hora_entrega_llaves?: string | null;
+  obs_inicio?: string | null;
+  llaves_devueltas?: boolean;
+  hora_devolucion_llaves?: string | null;
+  obs_termino?: string | null;
   created_at?: string;
 }
 
@@ -38,6 +52,27 @@ function getTodayYMD(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+function getCurrentHHMM(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+function formatTipoResponsableLabel(raw: string): string {
+  const clean = raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  if (clean === 'profesor') return 'Profesor';
+  if (clean === 'encargado_area' || clean === 'encargado de area' || clean === 'encargado') {
+    return 'Encargado de Área';
+  }
+  if (clean === 'club') return 'Club';
+  if (clean === 'particular') return 'Particular';
+  return raw || 'Responsable';
+}
+
 const TIPO_USO_OPTIONS = [
   { value: 'entrenamiento', label: 'Entrenamiento' },
   { value: 'partido', label: 'Partido / Vóleibol' },
@@ -47,10 +82,11 @@ const TIPO_USO_OPTIONS = [
 ];
 
 export default function ReservasPanel({ user }: ReservasPanelProps) {
-  const canDelete = user.rol === 'administrador' || user.rol === 'digitador';
+  const canManage = user.rol === 'administrador' || user.rol === 'digitador';
 
   const [espacios, setEspacios] = useState<Espacio[]>([]);
   const [reservas, setReservas] = useState<ReservaEspacio[]>([]);
+  const [responsables, setResponsables] = useState<ResponsableOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
@@ -59,47 +95,58 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const [fecha, setFecha] = useState(getTodayYMD);
   const [horaInicio, setHoraInicio] = useState('18:00');
   const [horaFin, setHoraFin] = useState('19:00');
+  const [selectedResponsableId, setSelectedResponsableId] = useState('');
   const [solicitante, setSolicitante] = useState(user.nombre || user.usuario);
   const [rut, setRut] = useState('');
   const [tipoUso, setTipoUso] = useState('entrenamiento');
   const [notas, setNotas] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Llaves / Observaciones modal state
+  const [llavesModalReserva, setLlavesModalReserva] = useState<ReservaEspacio | null>(null);
+  const [llavesEntregadas, setLlavesEntregadas] = useState(false);
+  const [horaEntrega, setHoraEntrega] = useState('');
+  const [obsInicio, setObsInicio] = useState('');
+  const [llavesDevueltas, setLlavesDevueltas] = useState(false);
+  const [horaDevolucion, setHoraDevolucion] = useState('');
+  const [obsTermino, setObsTermino] = useState('');
+  const [savingLlaves, setSavingLlaves] = useState(false);
+
   // Sorting state
   const [sortKey, setSortKey] = useState<SortKey>('fecha');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
-  const cargarDatos = useCallback(async () => {
+  const fetchDatos = useCallback(async (): Promise<{
+    espaciosList: Espacio[] | null;
+    reservasList: ReservaEspacio[] | null;
+    responsablesList: ResponsableOption[] | null;
+    error: string | null;
+  }> => {
     try {
-      const [resEsp, resRes] = await Promise.all([
+      const [resEsp, resRes, resResp] = await Promise.all([
         fetch('/api/espacios', { cache: 'no-store' }),
         fetch('/api/reservas-espacios', { cache: 'no-store' }),
+        fetch('/api/responsables', { cache: 'no-store' }).catch(() => null),
       ]);
+      let espaciosList: Espacio[] | null = null;
+      let reservasList: ReservaEspacio[] | null = null;
+      let responsablesList: ResponsableOption[] | null = null;
+
       if (resEsp.ok) {
         const dEsp = await resEsp.json();
         const rawList = Array.isArray(dEsp) ? dEsp : dEsp.espacios ?? dEsp.items ?? [];
-        const normalizedEspacios: Espacio[] = rawList.map((e: Record<string, unknown>) => ({
+        espaciosList = rawList.map((e: Record<string, unknown>) => ({
           id: Number(e.id),
           nombre: String(e.nombre ?? ''),
           tipo: String(e.tipo ?? ''),
           capacidad_default: Number(e.capacidad_default ?? e.capacidadMaxima ?? 20),
           activo: e.activo !== undefined ? Number(e.activo) : 1,
         }));
-        setEspacios(normalizedEspacios);
-        if (normalizedEspacios.length > 0 && !espacioId) {
-          const voleibol = normalizedEspacios.find(
-            (e) =>
-              e.nombre.toLowerCase().includes('vól') ||
-              e.nombre.toLowerCase().includes('vol') ||
-              e.tipo === 'cancha_voleibol'
-          );
-          setEspacioId(String((voleibol ?? normalizedEspacios[0]).id));
-        }
       }
       if (resRes.ok) {
         const dRes = await resRes.json();
         const rawList = Array.isArray(dRes) ? dRes : dRes.reservas ?? dRes.items ?? [];
-        const normalizedReservas: ReservaEspacio[] = rawList.map((r: Record<string, unknown>) => ({
+        reservasList = rawList.map((r: Record<string, unknown>) => ({
           id: Number(r.id),
           espacio_id: Number(r.espacio_id ?? r.espacioId ?? 0),
           espacio_nombre:
@@ -116,20 +163,122 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           tipo_uso: String(r.tipo_uso ?? r.tipoUso ?? 'entrenamiento'),
           estado: String(r.estado ?? 'confirmada'),
           notas: typeof r.notas === 'string' ? r.notas : typeof r.motivo === 'string' ? r.motivo : null,
+          llaves_entregadas: Boolean(r.llaves_entregadas ?? r.llavesEntregadas),
+          hora_entrega_llaves:
+            typeof r.hora_entrega_llaves === 'string'
+              ? r.hora_entrega_llaves
+              : typeof r.horaEntregaLlaves === 'string'
+              ? r.horaEntregaLlaves
+              : typeof r.hora_entrega === 'string'
+              ? r.hora_entrega
+              : null,
+          obs_inicio:
+            typeof r.obs_inicio === 'string'
+              ? r.obs_inicio
+              : typeof r.observaciones_inicio === 'string'
+              ? r.observaciones_inicio
+              : typeof r.obsInicio === 'string'
+              ? r.obsInicio
+              : null,
+          llaves_devueltas: Boolean(r.llaves_devueltas ?? r.llavesDevueltas),
+          hora_devolucion_llaves:
+            typeof r.hora_devolucion_llaves === 'string'
+              ? r.hora_devolucion_llaves
+              : typeof r.horaDevolucionLlaves === 'string'
+              ? r.horaDevolucionLlaves
+              : typeof r.hora_devolucion === 'string'
+              ? r.hora_devolucion
+              : null,
+          obs_termino:
+            typeof r.obs_termino === 'string'
+              ? r.obs_termino
+              : typeof r.observaciones_termino === 'string'
+              ? r.observaciones_termino
+              : typeof r.obsTermino === 'string'
+              ? r.obsTermino
+              : null,
           created_at: typeof r.created_at === 'string' ? r.created_at : undefined,
         }));
-        setReservas(normalizedReservas);
       }
+      if (resResp && resResp.ok) {
+        const dResp = await resResp.json().catch(() => ({}));
+        const rawResp = Array.isArray(dResp)
+          ? dResp
+          : dResp.responsables ?? dResp.items ?? dResp.data ?? [];
+        if (Array.isArray(rawResp)) {
+          responsablesList = rawResp
+            .map((item: Record<string, unknown>) => ({
+              id: Number(item.id),
+              nombre: String(item.nombre ?? ''),
+              tipo: String(item.tipo ?? 'profesor'),
+              rut: typeof item.rut === 'string' ? item.rut : null,
+              activo:
+                item.activo === undefined
+                  ? 1
+                  : item.activo === true || item.activo === 1 || item.activo === '1'
+                  ? 1
+                  : 0,
+            }))
+            .filter((r) => r.activo !== 0 && r.nombre);
+        }
+      }
+
+      return { espaciosList, reservasList, responsablesList, error: null };
     } catch {
-      setFeedback({ type: 'error', message: 'Error al cargar reservas de espacios' });
-    } finally {
-      setLoading(false);
+      return {
+        espaciosList: null,
+        reservasList: null,
+        responsablesList: null,
+        error: 'Error al cargar reservas de espacios',
+      };
     }
-  }, [espacioId]);
+  }, []);
+
+  const applyFetchedDatos = useCallback(
+    (result: {
+      espaciosList: Espacio[] | null;
+      reservasList: ReservaEspacio[] | null;
+      responsablesList: ResponsableOption[] | null;
+      error: string | null;
+    }) => {
+      if (result.espaciosList) {
+        setEspacios(result.espaciosList);
+        if (result.espaciosList.length > 0) {
+          setEspacioId((prev) => {
+            if (prev) return prev;
+            const voleibol = result.espaciosList!.find(
+              (e) =>
+                e.nombre.toLowerCase().includes('vól') ||
+                e.nombre.toLowerCase().includes('vol') ||
+                e.tipo === 'cancha_voleibol'
+            );
+            return String((voleibol ?? result.espaciosList![0]).id);
+          });
+        }
+      }
+      if (result.reservasList) setReservas(result.reservasList);
+      if (result.responsablesList) setResponsables(result.responsablesList);
+      if (result.error) setFeedback({ type: 'error', message: result.error });
+      setLoading(false);
+    },
+    []
+  );
+
+  const cargarDatos = useCallback(async () => {
+    const result = await fetchDatos();
+    applyFetchedDatos(result);
+  }, [fetchDatos, applyFetchedDatos]);
 
   useEffect(() => {
-    cargarDatos();
-  }, [cargarDatos]);
+    let active = true;
+    void fetchDatos().then((result) => {
+      if (!active) return;
+      applyFetchedDatos(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchDatos, applyFetchedDatos]);
 
   const espacioMap = useMemo(() => {
     const map = new Map<number, Espacio>();
@@ -216,12 +365,78 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
       }
       setNotas('');
       setRut('');
+      setSelectedResponsableId('');
       setFeedback({ type: 'success', message: 'Reserva registrada correctamente' });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al crear la reserva' });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSelectResponsable = (respId: string) => {
+    setSelectedResponsableId(respId);
+    if (!respId) return;
+    const found = responsables.find((r) => String(r.id) === respId);
+    if (found) {
+      setSolicitante(found.nombre);
+      if (found.rut) {
+        setRut(found.rut);
+      }
+    }
+  };
+
+  const abrirModalLlaves = (r: ReservaEspacio) => {
+    setLlavesModalReserva(r);
+    setLlavesEntregadas(Boolean(r.llaves_entregadas));
+    setHoraEntrega(r.hora_entrega_llaves ?? '');
+    setObsInicio(r.obs_inicio ?? '');
+    setLlavesDevueltas(Boolean(r.llaves_devueltas));
+    setHoraDevolucion(r.hora_devolucion_llaves ?? '');
+    setObsTermino(r.obs_termino ?? '');
+  };
+
+  const handleGuardarLlaves = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!llavesModalReserva) return;
+    setSavingLlaves(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/reservas-espacios/${llavesModalReserva.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          llaves_entregadas: llavesEntregadas,
+          hora_entrega_llaves: horaEntrega.trim() || null,
+          obs_inicio: obsInicio.trim() || null,
+          llaves_devueltas: llavesDevueltas,
+          hora_devolucion_llaves: horaDevolucion.trim() || null,
+          obs_termino: obsTermino.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message: data.error || 'No se pudo actualizar el registro de llaves y observaciones',
+        });
+        return;
+      }
+      setLlavesModalReserva(null);
+      setFeedback({
+        type: 'success',
+        message: 'Control de llaves y observaciones guardado correctamente',
+      });
+      await cargarDatos();
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Error de conexión al guardar llaves y observaciones',
+      });
+    } finally {
+      setSavingLlaves(false);
     }
   };
 
@@ -370,6 +585,28 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </div>
 
           <div className="sm:col-span-2">
+            <label
+              htmlFor="reserva-responsable-select"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+            >
+              Responsable registrado (selector rápido)
+            </label>
+            <select
+              id="reserva-responsable-select"
+              value={selectedResponsableId}
+              onChange={(e) => handleSelectResponsable(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+            >
+              <option value="">Seleccionar de la lista (o escribir manual)...</option>
+              {responsables.map((resp) => (
+                <option key={resp.id} value={resp.id}>
+                  {resp.nombre} ({formatTipoResponsableLabel(resp.tipo)})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
             <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
               Solicitante / Responsable
             </label>
@@ -377,7 +614,11 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
               type="text"
               required
               value={solicitante}
-              onChange={(e) => setSolicitante(e.target.value)}
+              onChange={(e) => {
+                setSolicitante(e.target.value);
+                if (selectedResponsableId) setSelectedResponsableId('');
+              }}
+              placeholder="Nombre de profesor, club o particular"
               className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
             />
           </div>
@@ -458,7 +699,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                     </button>
                   </th>
                 ))}
-                {canDelete && (
+                {canManage && (
                   <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                     Acciones
                   </th>
@@ -468,13 +709,13 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
               {loading ? (
                 <tr>
-                  <td colSpan={canDelete ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={canManage ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                     Cargando reservas...
                   </td>
                 </tr>
               ) : sortedReservas.length === 0 ? (
                 <tr>
-                  <td colSpan={canDelete ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={canManage ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
                     No hay reservas registradas.
                   </td>
                 </tr>
@@ -509,17 +750,53 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                         {r.tipo_uso.replace(/_/g, ' ')}
                       </td>
                       <td className="px-5 py-3.5 text-sm whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoBadgeClass(
-                            r.estado
-                          )}`}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                          {r.estado || 'confirmada'}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoBadgeClass(
+                              r.estado
+                            )}`}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                            {r.estado || 'confirmada'}
+                          </span>
+                          {(r.llaves_entregadas || r.llaves_devueltas) && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {r.llaves_entregadas && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
+                                  Llaves entregadas
+                                  {r.hora_entrega_llaves ? ` · ${r.hora_entrega_llaves}` : ''}
+                                </span>
+                              )}
+                              {r.llaves_devueltas && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+                                  Devueltas
+                                  {r.hora_devolucion_llaves ? ` · ${r.hora_devolucion_llaves}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </td>
-                      {canDelete && (
-                        <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap">
+                      {canManage && (
+                        <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => abrirModalLlaves(r)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
+                          >
+                            <svg
+                              className="w-4 h-4 shrink-0"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={1.75}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                            </svg>
+                            <span>Llaves / Obs.</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleEliminar(r.id)}
@@ -537,6 +814,192 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </table>
         </div>
       </div>
+
+      {/* Modal Control de Llaves y Observaciones */}
+      {llavesModalReserva && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-llaves-title"
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3
+                  id="modal-llaves-title"
+                  className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight"
+                >
+                  Control de Llaves y Observaciones
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  {llavesModalReserva.espacio_nombre ||
+                    espacioMap.get(llavesModalReserva.espacio_id)?.nombre ||
+                    `Espacio #${llavesModalReserva.espacio_id}`}{' '}
+                  · {llavesModalReserva.fecha} ({llavesModalReserva.hora_inicio}–
+                  {llavesModalReserva.hora_fin}) · {llavesModalReserva.solicitante}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLlavesModalReserva(null)}
+                aria-label="Cerrar modal"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarLlaves} className="mt-5 space-y-4">
+              {/* Inicio de actividad */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Inicio de actividad
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={llavesEntregadas}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setLlavesEntregadas(checked);
+                        if (checked && !horaEntrega) {
+                          setHoraEntrega(getCurrentHHMM());
+                        }
+                      }}
+                      className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+                    />
+                    <span>Llaves entregadas</span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="modal-hora-entrega"
+                      className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                    >
+                      Hora de entrega
+                    </label>
+                    <input
+                      id="modal-hora-entrega"
+                      type="time"
+                      value={horaEntrega}
+                      onChange={(e) => setHoraEntrega(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="modal-obs-inicio"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                  >
+                    Observaciones de inicio
+                  </label>
+                  <textarea
+                    id="modal-obs-inicio"
+                    rows={2}
+                    maxLength={500}
+                    value={obsInicio}
+                    onChange={(e) => setObsInicio(e.target.value)}
+                    placeholder="Estado de la sala, equipamiento entregado o notas al iniciar..."
+                    className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              {/* Término de actividad */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Término de actividad
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={llavesDevueltas}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setLlavesDevueltas(checked);
+                        if (checked && !horaDevolucion) {
+                          setHoraDevolucion(getCurrentHHMM());
+                        }
+                      }}
+                      className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+                    />
+                    <span>Llaves devueltas</span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="modal-hora-devolucion"
+                      className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                    >
+                      Hora de devolución
+                    </label>
+                    <input
+                      id="modal-hora-devolucion"
+                      type="time"
+                      value={horaDevolucion}
+                      onChange={(e) => setHoraDevolucion(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="modal-obs-termino"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                  >
+                    Observaciones de término
+                  </label>
+                  <textarea
+                    id="modal-obs-termino"
+                    rows={2}
+                    maxLength={500}
+                    value={obsTermino}
+                    onChange={(e) => setObsTermino(e.target.value)}
+                    placeholder="Novedades al finalizar, estado de luces/equipos o cierre..."
+                    className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLlavesModalReserva(null)}
+                  className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingLlaves}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium disabled:opacity-50 transition cursor-pointer"
+                >
+                  {savingLlaves ? 'Guardando...' : 'Guardar Registro'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

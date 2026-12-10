@@ -5,6 +5,7 @@ export type NavSection =
   | 'actividad_hoy'
   | 'asistencia'
   | 'cupos'
+  | 'responsables'
   | 'turnos_laborales'
   | 'reservas'
   | 'calendario'
@@ -82,6 +83,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'administracion',
     label: 'Administración',
     items: [
+      { id: 'responsables', label: 'Responsables y Profesores' },
       { id: 'turnos_laborales', label: 'Turnos Laborales' },
       { id: 'usuarios', label: 'Usuarios y Perfiles' },
       { id: 'roles_permisos', label: 'Roles y Permisos' },
@@ -98,6 +100,7 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   actividad_hoy: 'Actividad de Hoy por Horario',
   asistencia: 'Control de Asistencia',
   cupos: 'Cupos en Curso',
+  responsables: 'Responsables y Profesores',
   turnos_laborales: 'Turnos Laborales',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',
@@ -123,6 +126,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     actividad_hoy: { puede_ver: true, puede_editar: false },
     asistencia: { puede_ver: false, puede_editar: false },
     cupos: { puede_ver: true, puede_editar: false },
+    responsables: { puede_ver: false, puede_editar: false },
     turnos_laborales: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
     calendario: { puede_ver: true, puede_editar: false },
@@ -140,6 +144,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     actividad_hoy: { puede_ver: true, puede_editar: false },
     asistencia: { puede_ver: true, puede_editar: true },
     cupos: { puede_ver: true, puede_editar: false },
+    responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
@@ -157,6 +162,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     actividad_hoy: { puede_ver: true, puede_editar: true },
     asistencia: { puede_ver: true, puede_editar: true },
     cupos: { puede_ver: true, puede_editar: true },
+    responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },

@@ -57,6 +57,12 @@ export interface ReservaEspacioRecord {
   tipo_uso: string;
   estado: EstadoReservaEspacio;
   notas: string | null;
+  llaves_entregadas: number;
+  hora_entrega_llaves: string;
+  obs_inicio: string;
+  llaves_devueltas: number;
+  hora_devolucion_llaves: string;
+  obs_fin: string;
   created_at: string | null;
 }
 
@@ -129,8 +135,8 @@ function getMemoryStore(): EspaciosMemoryStore {
       ],
       reservasNextId: 3,
       reservas: [
-        { id: 1, espacio_id: 4, fecha: tomorrow, hora_inicio: '19:00', hora_fin: '20:30', solicitante: 'Selección Vóleibol Femenino', rut: '18.234.567-8', tipo_uso: 'entrenamiento', estado: 'confirmada', notas: 'Entrenamiento preparatorio torneo comunal', created_at: now },
-        { id: 2, espacio_id: 4, fecha: dayAfter, hora_inicio: '18:00', hora_fin: '19:30', solicitante: 'Club Deportivo Tonwa', rut: '16.543.210-K', tipo_uso: 'partido_amistoso', estado: 'confirmada', notas: 'Partido amistoso mixto', created_at: now },
+        { id: 1, espacio_id: 4, fecha: tomorrow, hora_inicio: '19:00', hora_fin: '20:30', solicitante: 'Selección Vóleibol Femenino', rut: '18.234.567-8', tipo_uso: 'entrenamiento', estado: 'confirmada', notas: 'Entrenamiento preparatorio torneo comunal', llaves_entregadas: 0, hora_entrega_llaves: '', obs_inicio: '', llaves_devueltas: 0, hora_devolucion_llaves: '', obs_fin: '', created_at: now },
+        { id: 2, espacio_id: 4, fecha: dayAfter, hora_inicio: '18:00', hora_fin: '19:30', solicitante: 'Club Deportivo Tonwa', rut: '16.543.210-K', tipo_uso: 'partido_amistoso', estado: 'confirmada', notas: 'Partido amistoso mixto', llaves_entregadas: 0, hora_entrega_llaves: '', obs_inicio: '', llaves_devueltas: 0, hora_devolucion_llaves: '', obs_fin: '', created_at: now },
       ],
       auditoriaNextId: 1,
       auditoria: [],
@@ -184,6 +190,12 @@ function mapReserva(
     tipo_uso: r.tipo_uso,
     estado: (r.estado as EstadoReservaEspacio) || 'confirmada',
     notas: r.notas ?? null,
+    llaves_entregadas: r.llaves_entregadas ?? 0,
+    hora_entrega_llaves: r.hora_entrega_llaves ?? '',
+    obs_inicio: r.obs_inicio ?? '',
+    llaves_devueltas: r.llaves_devueltas ?? 0,
+    hora_devolucion_llaves: r.hora_devolucion_llaves ?? '',
+    obs_fin: r.obs_fin ?? '',
     created_at: r.created_at ?? null,
   };
 }
@@ -806,6 +818,12 @@ export async function crearReservaEspacio(
     tipo_uso,
     estado,
     notas: input.notas ?? null,
+    llaves_entregadas: 0,
+    hora_entrega_llaves: '',
+    obs_inicio: '',
+    llaves_devueltas: 0,
+    hora_devolucion_llaves: '',
+    obs_fin: '',
     created_at: new Date().toISOString(),
   };
   store.reservas.push(record);
@@ -824,9 +842,22 @@ export async function actualizarReservaEspacio(
     tipo_uso?: string;
     estado?: EstadoReservaEspacio;
     notas?: string | null;
+    llaves_entregadas?: number;
+    hora_entrega_llaves?: string;
+    obs_inicio?: string;
+    llaves_devueltas?: number;
+    hora_devolucion_llaves?: string;
+    obs_fin?: string;
   },
   env?: Record<string, unknown>
 ): Promise<ReservaEspacioRecord | null> {
+  const needsOverlapCheck =
+    updates.espacio_id !== undefined ||
+    updates.fecha !== undefined ||
+    updates.hora_inicio !== undefined ||
+    updates.hora_fin !== undefined ||
+    updates.estado !== undefined;
+
   const db = await resolveDb(env);
   if (db) {
     const existing = await db
@@ -841,7 +872,7 @@ export async function actualizarReservaEspacio(
     }
 
     const nextEstado = (updates.estado ?? existing[0].estado) as EstadoReservaEspacio;
-    if (nextEstado !== 'cancelada') {
+    if (needsOverlapCheck && nextEstado !== 'cancelada') {
       await verificarSolapamientoReserva(
         {
           espacio_id: updates.espacio_id ?? existing[0].espacio_id,
@@ -869,7 +900,7 @@ export async function actualizarReservaEspacio(
   if (idx === -1) return null;
   const current = store.reservas[idx];
   const nextEstado = updates.estado ?? current.estado;
-  if (nextEstado !== 'cancelada') {
+  if (needsOverlapCheck && nextEstado !== 'cancelada') {
     await verificarSolapamientoReserva(
       {
         espacio_id: updates.espacio_id ?? current.espacio_id,

@@ -11,6 +11,7 @@ import ReservasPanel from './ReservasPanel';
 import ReportesPanel from './ReportesPanel';
 import MonitoreoPanel from './MonitoreoPanel';
 import TurnosLaboralesPanel from './TurnosLaboralesPanel';
+import ResponsablesPanel from './ResponsablesPanel';
 import BitacoraPanel from './BitacoraPanel';
 import DashboardGeneralPanel from './DashboardGeneralPanel';
 import ActividadHoyPanel from './ActividadHoyPanel';
@@ -636,6 +637,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             />
           ) : effectiveActiveSection === 'monitoreo' && canViewSection('monitoreo') ? (
             <MonitoreoPanel />
+          ) : effectiveActiveSection === 'responsables' &&
+            canViewSection('responsables') ? (
+            <ResponsablesPanel canEdit={canEditSection('responsables')} />
           ) : effectiveActiveSection === 'turnos_laborales' &&
             canViewSection('turnos_laborales') ? (
             <TurnosLaboralesPanel user={user} />
