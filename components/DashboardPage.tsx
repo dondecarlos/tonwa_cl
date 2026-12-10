@@ -204,8 +204,13 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       }
     };
     cargarPermisos();
+    const onFocus = () => void cargarPermisos();
+    window.addEventListener('focus', onFocus);
+    const interval = setInterval(() => void cargarPermisos(), 15000);
     return () => {
       active = false;
+      window.removeEventListener('focus', onFocus);
+      clearInterval(interval);
     };
   }, [user.rol]);
 
