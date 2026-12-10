@@ -58,7 +58,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'asistencia', label: 'Control de Asistencia' },
       { id: 'cupos', label: 'Cupos en Curso' },
-      { id: 'turnos_laborales', label: 'Turnos Laborales' },
     ],
   },
   {
@@ -83,6 +82,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'administracion',
     label: 'Administración',
     items: [
+      { id: 'turnos_laborales', label: 'Turnos Laborales' },
       { id: 'usuarios', label: 'Usuarios y Perfiles' },
       { id: 'roles_permisos', label: 'Roles y Permisos' },
       { id: 'parametros', label: 'Parámetros' },
