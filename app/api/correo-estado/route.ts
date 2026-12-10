@@ -54,10 +54,22 @@ export const GET = withApi(async (req: NextRequest) => {
   const rows = await listarParametrosPorPrefijo('correo_');
   const estadoCorreo = buildCorreoEstado(rows);
 
+  let resendConfigurado = false;
+  try {
+    const cfWorkersSpec = 'cloudflare:workers';
+    const cfMod = (await import(/* @vite-ignore */ cfWorkersSpec)) as {
+      env?: { RESEND_API_KEY?: string };
+    };
+    resendConfigurado = Boolean(cfMod?.env?.RESEND_API_KEY || process.env.RESEND_API_KEY);
+  } catch {
+    resendConfigurado = Boolean(process.env.RESEND_API_KEY);
+  }
+
   return NextResponse.json(
     {
       success: true,
       ...estadoCorreo,
+      resend_configurado: resendConfigurado,
     },
     { status: 200 }
   );
@@ -134,7 +146,16 @@ export const POST = withApi(async (req: NextRequest) => {
   const estadoCorreo = buildCorreoEstado(rows);
 
   const from = estadoCorreo.correo_sistema || 'carlos@tonwa.cl';
-  const to = estadoCorreo.correo_destino || 'cdiaz.sentra@gmail.com';
+  const defaultTo = estadoCorreo.correo_destino || 'cdiaz.sentra@gmail.com';
+  const to =
+    typeof body.para === 'string' && body.para.trim()
+      ? body.para.trim()
+      : defaultTo;
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    throw new ValidationError('Correo destinatario inválido');
+  }
+
   const asunto =
     typeof body.asunto === 'string' && body.asunto.trim()
       ? body.asunto.trim()
@@ -148,13 +169,82 @@ export const POST = withApi(async (req: NextRequest) => {
   const cfEmailSpec = 'cloudflare:email';
 
   let sendEmailBinding: { send: (msg: unknown) => Promise<void> } | null = null;
+  let resendApiKey = process.env.RESEND_API_KEY || '';
   try {
     const cfMod = (await import(/* @vite-ignore */ cfWorkersSpec)) as {
-      env?: { SEND_EMAIL?: { send: (msg: unknown) => Promise<void> } };
+      env?: {
+        SEND_EMAIL?: { send: (msg: unknown) => Promise<void> };
+        RESEND_API_KEY?: string;
+      };
     };
     sendEmailBinding = cfMod?.env?.SEND_EMAIL ?? null;
+    if (cfMod?.env?.RESEND_API_KEY) {
+      resendApiKey = cfMod.env.RESEND_API_KEY;
+    }
   } catch {
     sendEmailBinding = null;
+  }
+
+  // 1. Si RESEND_API_KEY está configurado, enviar vía Resend a cualquier destinatario
+  if (resendApiKey) {
+    const resendRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: `Tonwa Gym <${from}>`,
+        to: [to],
+        subject: asunto,
+        text: mensaje,
+      }),
+    });
+
+    const resendData = (await resendRes.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!resendRes.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            typeof resendData?.message === 'string'
+              ? `Resend: ${resendData.message}`
+              : `Error al enviar vía Resend (HTTP ${resendRes.status})`,
+        },
+        { status: 502 }
+      );
+    }
+
+    await registrarAuditoria({
+      usuario: sessionUser.usuario,
+      rol: sessionUser.rol,
+      accion: 'ENVIAR_CORREO_RESEND',
+      entidad: 'correo',
+      detalle: `Correo enviado vía Resend desde ${from} hacia ${to} (${asunto})`,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        provider: 'Resend',
+        from,
+        to,
+        asunto,
+        message: `Correo enviado correctamente vía Resend desde ${from} hacia ${to}`,
+      },
+      { status: 200 }
+    );
+  }
+
+  // 2. Fallback: Cloudflare SEND_EMAIL (solo hacia correo verificado)
+  if (to.toLowerCase() !== defaultTo.toLowerCase()) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Para enviar correos a destinatarios externos (${to}), agrega el secreto RESEND_API_KEY en Cloudflare Workers. Sin Resend solo se puede enviar a ${defaultTo}.`,
+      },
+      { status: 400 }
+    );
   }
 
   if (!sendEmailBinding) {
@@ -199,6 +289,7 @@ export const POST = withApi(async (req: NextRequest) => {
   return NextResponse.json(
     {
       success: true,
+      provider: 'Cloudflare Email Routing',
       from,
       to,
       asunto,

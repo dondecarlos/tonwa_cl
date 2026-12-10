@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface CorreoPanelProps {
   canEdit?: boolean;
@@ -17,6 +17,7 @@ interface CorreoEstadoConfig {
   destino: string;
   proveedor: string;
   activo: boolean;
+  resendConfigurado: boolean;
   alertas: CorreoAlertasState;
   updated_at?: string | null;
 }
@@ -49,6 +50,7 @@ const DEFAULT_CORREO_STATE: CorreoEstadoConfig = {
   destino: 'cdiaz.sentra@gmail.com',
   proveedor: 'Cloudflare Email Routing',
   activo: true,
+  resendConfigurado: false,
   alertas: {
     aforo_100: true,
     incidentes_criticos: true,
@@ -102,11 +104,17 @@ function normalizeCorreoResponse(raw: unknown): CorreoEstadoConfig {
       ? estadoStr === 'activo'
       : true;
 
+  const hasResendFlag =
+    root.resend_configurado !== undefined || obj.resend_configurado !== undefined;
+
   return {
     alias: String(root.correo_sistema ?? root.alias ?? root.origen ?? 'carlos@tonwa.cl'),
     destino: String(root.correo_destino ?? root.destino ?? 'cdiaz.sentra@gmail.com'),
     proveedor: String(root.proveedor ?? 'Cloudflare Email Routing'),
     activo,
+    resendConfigurado: hasResendFlag
+      ? Boolean(root.resend_configurado ?? obj.resend_configurado)
+      : false,
     alertas: {
       aforo_100: Boolean(
         alertasObj.aforo ?? alertasObj.aforo_100 ?? alertasObj.aforo100 ?? true
@@ -216,7 +224,16 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
       }
 
       if (data && (data.alertas || data.estado || data.alias)) {
-        setConfig(normalizeCorreoResponse(data));
+        setConfig((prev) => {
+          const normalized = normalizeCorreoResponse(data);
+          return {
+            ...normalized,
+            resendConfigurado:
+              data.resend_configurado !== undefined
+                ? normalized.resendConfigurado
+                : prev.resendConfigurado,
+          };
+        });
       }
       setApiNotice(null);
       setFeedback({
@@ -235,6 +252,16 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
   };
 
   const [sendingTest, setSendingTest] = useState(false);
+  const [para, setPara] = useState('');
+  const [asunto, setAsunto] = useState('');
+  const [mensaje, setMensaje] = useState('');
+  const [sendingCompose, setSendingCompose] = useState(false);
+  const [composeFeedback, setComposeFeedback] = useState<{
+    type: 'error' | 'success';
+    message: string;
+  } | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const mensajeRef = useRef<HTMLTextAreaElement | null>(null);
   const [correos, setCorreos] = useState<CorreoRecibido[]>([]);
   const [sinLeer, setSinLeer] = useState(0);
   const [loadingInbox, setLoadingInbox] = useState(true);
@@ -374,6 +401,83 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
     } finally {
       setDeletingId(null);
     }
+  };
+
+  const handleEnviarCorreo = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!canEdit || sendingCompose) return;
+
+    const toTrimmed = para.trim();
+    const subjectTrimmed = asunto.trim();
+    const messageTrimmed = mensaje.trim();
+
+    if (!toTrimmed || !subjectTrimmed || !messageTrimmed) {
+      setComposeFeedback({
+        type: 'error',
+        message: 'Completa los campos Para, Asunto y Mensaje antes de enviar.',
+      });
+      return;
+    }
+
+    setSendingCompose(true);
+    setComposeFeedback(null);
+
+    try {
+      const res = await fetch('/api/correo-estado', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          para: toTrimmed,
+          asunto: subjectTrimmed,
+          mensaje: messageTrimmed,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setComposeFeedback({
+          type: 'error',
+          message:
+            typeof data?.error === 'string'
+              ? data.error
+              : `No se pudo enviar el correo (HTTP ${res.status}).`,
+        });
+        return;
+      }
+
+      setComposeFeedback({
+        type: 'success',
+        message:
+          typeof data?.message === 'string'
+            ? data.message
+            : `Correo enviado correctamente a ${toTrimmed}.`,
+      });
+      setPara('');
+      setAsunto('');
+      setMensaje('');
+    } catch {
+      setComposeFeedback({
+        type: 'error',
+        message: 'Error de conexión al enviar el correo.',
+      });
+    } finally {
+      setSendingCompose(false);
+    }
+  };
+
+  const handleResponder = (correo: CorreoRecibido) => {
+    if (!canEdit) return;
+    const rawAsunto = (correo.asunto || '').trim();
+    const nextAsunto = rawAsunto
+      ? /^re:\s*/i.test(rawAsunto)
+        ? rawAsunto
+        : `Re: ${rawAsunto}`
+      : 'Re: ';
+
+    setPara(correo.remitente);
+    setAsunto(nextAsunto);
+    setComposeFeedback(null);
+    composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    mensajeRef.current?.focus({ preventScroll: true });
   };
 
   const handleEnviarPrueba = async () => {
@@ -611,6 +715,156 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
         </div>
       </div>
 
+      {/* Composer: carlos@tonwa.cl */}
+      {canEdit && (
+        <div
+          ref={composerRef}
+          className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs scroll-mt-4"
+        >
+          <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </div>
+              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                Redactar Correo (<span className="font-mono">carlos@tonwa.cl</span>)
+              </h3>
+            </div>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border self-start sm:self-auto ${
+                config.resendConfigurado
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                  : 'bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  config.resendConfigurado ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              <span>
+                {config.resendConfigurado
+                  ? 'Resend activo'
+                  : 'Modo Cloudflare · solo envío a cdiaz.sentra@gmail.com hasta configurar RESEND_API_KEY'}
+              </span>
+            </span>
+          </div>
+
+          <form onSubmit={(e) => void handleEnviarCorreo(e)} className="p-5 space-y-4">
+            {composeFeedback && (
+              <div
+                role="alert"
+                className={`px-3.5 py-2.5 rounded-lg border text-xs font-medium flex items-center justify-between gap-3 ${
+                  composeFeedback.type === 'error'
+                    ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400'
+                    : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                <span>{composeFeedback.message}</span>
+                <button
+                  type="button"
+                  onClick={() => setComposeFeedback(null)}
+                  className="text-xs underline opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="compose-para"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+                >
+                  Para
+                </label>
+                <input
+                  id="compose-para"
+                  type="email"
+                  value={para}
+                  onChange={(e) => setPara(e.target.value)}
+                  placeholder="destinatario@ejemplo.cl"
+                  required
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-950/60 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="compose-asunto"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+                >
+                  Asunto
+                </label>
+                <input
+                  id="compose-asunto"
+                  type="text"
+                  value={asunto}
+                  onChange={(e) => setAsunto(e.target.value)}
+                  placeholder="Asunto del correo"
+                  required
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-950/60 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="compose-mensaje"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+              >
+                Mensaje
+              </label>
+              <textarea
+                ref={mensajeRef}
+                id="compose-mensaje"
+                rows={4}
+                value={mensaje}
+                onChange={(e) => setMensaje(e.target.value)}
+                placeholder="Escribe tu mensaje desde carlos@tonwa.cl..."
+                required
+                className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-950/60 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition resize-y"
+              />
+            </div>
+
+            <div className="flex items-center justify-end">
+              <button
+                type="submit"
+                disabled={sendingCompose}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
+              >
+                <svg
+                  className="w-3.5 h-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+                <span>{sendingCompose ? 'Enviando...' : 'Enviar correo'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Inbox: carlos@tonwa.cl */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -792,6 +1046,29 @@ export default function CorreoPanel({ canEdit = true }: CorreoPanelProps) {
                         <pre className="whitespace-pre-wrap break-words font-sans text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
                           {correo.cuerpo || '(Mensaje sin contenido)'}
                         </pre>
+                        {canEdit && (
+                          <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => handleResponder(correo)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
+                            >
+                              <svg
+                                className="w-3.5 h-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={1.75}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <polyline points="9 17 4 12 9 7" />
+                                <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+                              </svg>
+                              <span>Responder</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
