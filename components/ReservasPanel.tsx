@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AuthUser } from '@/lib/auth';
+import {
+  horaAMinutos,
+  minutosAHora,
+  obtenerFechaHoraChile,
+  sumarMinutos,
+} from '@/lib/chile-time';
 
 interface Espacio {
   id: number;
@@ -46,16 +52,62 @@ interface ReservasPanelProps {
   user: AuthUser;
 }
 
-function getTodayYMD(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const MIN_HORA_MINUTOS = 7 * 60; // 07:00
+const MAX_HORA_MINUTOS = 22 * 60; // 22:00
+const BLOQUE_MINUTOS = 30;
+
+const ALL_TIME_SLOTS: string[] = Array.from(
+  { length: (MAX_HORA_MINUTOS - MIN_HORA_MINUTOS) / BLOQUE_MINUTOS + 1 },
+  (_, idx) => minutosAHora(MIN_HORA_MINUTOS + idx * BLOQUE_MINUTOS)
+);
+
+const START_TIME_SLOTS: string[] = ALL_TIME_SLOTS.slice(0, -1); // 07:00 .. 21:30
+
+function sumarDiasYMD(ymd: string, dias: number): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d + dias));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
 }
 
-function getCurrentHHMM(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+function getDefaultHoraFin(inicioHHMM: string): string {
+  const plus60 = sumarMinutos(inicioHHMM, 60);
+  if (horaAMinutos(plus60) <= MAX_HORA_MINUTOS && ALL_TIME_SLOTS.includes(plus60)) {
+    return plus60;
+  }
+  const plus30 = sumarMinutos(inicioHHMM, 30);
+  if (horaAMinutos(plus30) <= MAX_HORA_MINUTOS && ALL_TIME_SLOTS.includes(plus30)) {
+    return plus30;
+  }
+  return '22:00';
+}
+
+function getNextAvailableStartSlot(minutosDelDia: number): string | null {
+  const nextBoundary = (Math.floor(minutosDelDia / BLOQUE_MINUTOS) + 1) * BLOQUE_MINUTOS;
+  const candidate = Math.max(MIN_HORA_MINUTOS, nextBoundary);
+  if (candidate > MAX_HORA_MINUTOS - BLOQUE_MINUTOS) {
+    return null;
+  }
+  return minutosAHora(candidate);
+}
+
+function getInitialSchedule(): { fecha: string; horaInicio: string; horaFin: string } {
+  const nowChile = obtenerFechaHoraChile();
+  const nextSlot = getNextAvailableStartSlot(nowChile.minutosDelDia);
+  if (nextSlot) {
+    return {
+      fecha: nowChile.fecha,
+      horaInicio: nextSlot,
+      horaFin: getDefaultHoraFin(nextSlot),
+    };
+  }
+  return {
+    fecha: sumarDiasYMD(nowChile.fecha, 1),
+    horaInicio: '07:00',
+    horaFin: '08:00',
+  };
 }
 
 function formatTipoResponsableLabel(raw: string): string {
@@ -90,17 +142,24 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
+  const [chileNow, setChileNow] = useState(() => obtenerFechaHoraChile());
+  const fechaHoyChile = chileNow.fecha;
+
   // Form state
+  const [initialSchedule] = useState(() => getInitialSchedule());
   const [espacioId, setEspacioId] = useState('');
-  const [fecha, setFecha] = useState(getTodayYMD);
-  const [horaInicio, setHoraInicio] = useState('18:00');
-  const [horaFin, setHoraFin] = useState('19:00');
+  const [fecha, setFecha] = useState(initialSchedule.fecha);
+  const [horaInicio, setHoraInicio] = useState(initialSchedule.horaInicio);
+  const [horaFin, setHoraFin] = useState(initialSchedule.horaFin);
   const [selectedResponsableId, setSelectedResponsableId] = useState('');
   const [solicitante, setSolicitante] = useState(user.nombre || user.usuario);
   const [rut, setRut] = useState('');
   const [tipoUso, setTipoUso] = useState('entrenamiento');
   const [notas, setNotas] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Table filter & sorting state
+  const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
 
   // Llaves / Observaciones modal state
   const [llavesModalReserva, setLlavesModalReserva] = useState<ReservaEspacio | null>(null);
@@ -234,6 +293,16 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     }
   }, []);
 
+  useEffect(() => {
+    const syncChileTime = () => setChileNow(obtenerFechaHoraChile());
+    const interval = setInterval(syncChileTime, 30000);
+    window.addEventListener('focus', syncChileTime);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncChileTime);
+    };
+  }, []);
+
   const applyFetchedDatos = useCallback(
     (result: {
       espaciosList: Espacio[] | null;
@@ -243,16 +312,18 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     }) => {
       if (result.espaciosList) {
         setEspacios(result.espaciosList);
-        if (result.espaciosList.length > 0) {
+        const activos = result.espaciosList.filter((e) => e.activo !== 0);
+        const candidatos = activos.length > 0 ? activos : result.espaciosList;
+        if (candidatos.length > 0) {
           setEspacioId((prev) => {
-            if (prev) return prev;
-            const voleibol = result.espaciosList!.find(
+            if (prev && candidatos.some((e) => String(e.id) === prev)) return prev;
+            const voleibol = candidatos.find(
               (e) =>
                 e.nombre.toLowerCase().includes('vól') ||
                 e.nombre.toLowerCase().includes('vol') ||
                 e.tipo === 'cancha_voleibol'
             );
-            return String((voleibol ?? result.espaciosList![0]).id);
+            return String((voleibol ?? candidatos[0]).id);
           });
         }
       }
@@ -286,7 +357,68 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     return map;
   }, [espacios]);
 
+  const activeEspacios = useMemo(() => {
+    const activos = espacios.filter((e) => e.activo !== 0);
+    return activos.length > 0 ? activos : espacios;
+  }, [espacios]);
+
   const selectedEspacio = espacioId ? espacioMap.get(Number(espacioId)) : undefined;
+
+  const horaInicioOptions = useMemo(() => {
+    if (fecha < fechaHoyChile) return [];
+    if (fecha === fechaHoyChile) {
+      return START_TIME_SLOTS.filter((slot) => horaAMinutos(slot) > chileNow.minutosDelDia);
+    }
+    return START_TIME_SLOTS;
+  }, [fecha, fechaHoyChile, chileNow.minutosDelDia]);
+
+  const effectiveHoraInicio = useMemo(() => {
+    if (horaInicioOptions.length === 0) return '';
+    return horaInicioOptions.includes(horaInicio) ? horaInicio : horaInicioOptions[0];
+  }, [horaInicio, horaInicioOptions]);
+
+  const horaFinOptions = useMemo(() => {
+    if (!effectiveHoraInicio) return [];
+    const startMin = horaAMinutos(effectiveHoraInicio);
+    return ALL_TIME_SLOTS.filter((slot) => horaAMinutos(slot) > startMin);
+  }, [effectiveHoraInicio]);
+
+  const effectiveHoraFin = useMemo(() => {
+    if (horaFinOptions.length === 0) return '';
+    return horaFinOptions.includes(horaFin)
+      ? horaFin
+      : getDefaultHoraFin(effectiveHoraInicio);
+  }, [horaFin, horaFinOptions, effectiveHoraInicio]);
+
+  const handleFechaChange = (nuevaFecha: string) => {
+    setFecha(nuevaFecha);
+    const nowChile = obtenerFechaHoraChile();
+    setChileNow(nowChile);
+    if (nuevaFecha < nowChile.fecha) {
+      return;
+    }
+    const opciones =
+      nuevaFecha === nowChile.fecha
+        ? START_TIME_SLOTS.filter((slot) => horaAMinutos(slot) > nowChile.minutosDelDia)
+        : START_TIME_SLOTS;
+    if (opciones.length === 0) {
+      setHoraInicio('');
+      setHoraFin('');
+      return;
+    }
+    if (!opciones.includes(horaInicio)) {
+      const nextStart = opciones[0];
+      setHoraInicio(nextStart);
+      setHoraFin(getDefaultHoraFin(nextStart));
+    } else if (!ALL_TIME_SLOTS.some((s) => s === horaFin && horaAMinutos(s) > horaAMinutos(horaInicio))) {
+      setHoraFin(getDefaultHoraFin(horaInicio));
+    }
+  };
+
+  const handleHoraInicioChange = (nuevoInicio: string) => {
+    setHoraInicio(nuevoInicio);
+    setHoraFin(getDefaultHoraFin(nuevoInicio));
+  };
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -297,8 +429,19 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     }
   };
 
+  const canceladasCount = useMemo(
+    () => reservas.filter((r) => r.estado === 'cancelada').length,
+    [reservas]
+  );
+
+  const visibleReservas = useMemo(() => {
+    return mostrarCanceladas
+      ? reservas
+      : reservas.filter((r) => r.estado !== 'cancelada');
+  }, [reservas, mostrarCanceladas]);
+
   const sortedReservas = useMemo(() => {
-    return [...reservas].sort((a, b) => {
+    return [...visibleReservas].sort((a, b) => {
       const espA = a.espacio_nombre || espacioMap.get(a.espacio_id)?.nombre || '';
       const espB = b.espacio_nombre || espacioMap.get(b.espacio_id)?.nombre || '';
 
@@ -325,12 +468,40 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
       }
       return sortDir === 'asc' ? cmp : -cmp;
     });
-  }, [reservas, sortKey, sortDir, espacioMap]);
+  }, [visibleReservas, sortKey, sortDir, espacioMap]);
 
   const handleReservar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!espacioId || !solicitante.trim()) return;
-    if (horaInicio >= horaFin) {
+
+    const nowChile = obtenerFechaHoraChile();
+    setChileNow(nowChile);
+
+    if (!fecha || fecha < nowChile.fecha) {
+      setFeedback({
+        type: 'error',
+        message: 'No es posible reservar en fechas anteriores a hoy (hora de Santiago de Chile).',
+      });
+      return;
+    }
+
+    if (!effectiveHoraInicio || !effectiveHoraFin) {
+      setFeedback({
+        type: 'error',
+        message: 'No quedan bloques horarios disponibles para la fecha seleccionada.',
+      });
+      return;
+    }
+
+    if (fecha === nowChile.fecha && horaAMinutos(effectiveHoraInicio) <= nowChile.minutosDelDia) {
+      setFeedback({
+        type: 'error',
+        message: 'No es posible reservar en un horario que ya pasó (hora de Santiago de Chile).',
+      });
+      return;
+    }
+
+    if (effectiveHoraInicio >= effectiveHoraFin) {
       setFeedback({ type: 'error', message: 'La hora de inicio debe ser anterior a la hora de fin.' });
       return;
     }
@@ -343,8 +514,8 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         body: JSON.stringify({
           espacio_id: Number(espacioId),
           fecha,
-          hora_inicio: horaInicio,
-          hora_fin: horaFin,
+          hora_inicio: effectiveHoraInicio,
+          hora_fin: effectiveHoraFin,
           solicitante: solicitante.trim(),
           rut: rut.trim() || null,
           tipo_uso: tipoUso,
@@ -449,10 +620,16 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         setFeedback({ type: 'error', message: data.error || 'No se pudo cancelar la reserva' });
         return;
       }
-      setFeedback({ type: 'success', message: 'Reserva eliminada correctamente' });
+      setReservas((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, estado: 'cancelada' } : r))
+      );
+      setFeedback({
+        type: 'success',
+        message: 'Reserva cancelada y ocultada de la lista principal',
+      });
       await cargarDatos();
     } catch {
-      setFeedback({ type: 'error', message: 'Error de conexión al eliminar reserva' });
+      setFeedback({ type: 'error', message: 'Error de conexión al cancelar reserva' });
     }
   };
 
@@ -520,7 +697,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
               onChange={(e) => setEspacioId(e.target.value)}
               className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
             >
-              {espacios.map((e) => (
+              {activeEspacios.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.nombre} (Máx. {e.capacidad_default})
                 </option>
@@ -529,42 +706,78 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <label
+              htmlFor="reserva-fecha-input"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+            >
               Fecha
             </label>
             <input
+              id="reserva-fecha-input"
+              name="fecha"
               type="date"
               required
+              min={fechaHoyChile}
               value={fecha}
-              onChange={(e) => setFecha(e.target.value)}
+              onChange={(e) => handleFechaChange(e.target.value)}
               className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Inicio
+            <label
+              htmlFor="reserva-hora-inicio-select"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+            >
+              Inicio (bloques 30m)
             </label>
-            <input
-              type="time"
+            <select
+              id="reserva-hora-inicio-select"
+              name="hora_inicio"
               required
-              value={horaInicio}
-              onChange={(e) => setHoraInicio(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
+              disabled={horaInicioOptions.length === 0}
+              value={effectiveHoraInicio}
+              onChange={(e) => handleHoraInicioChange(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 disabled:opacity-50"
+            >
+              {horaInicioOptions.length === 0 ? (
+                <option value="">Sin bloques disponibles hoy</option>
+              ) : (
+                horaInicioOptions.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
+                  </option>
+                ))
+              )}
+            </select>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Fin
+            <label
+              htmlFor="reserva-hora-fin-select"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+            >
+              Fin (bloques 30m)
             </label>
-            <input
-              type="time"
+            <select
+              id="reserva-hora-fin-select"
+              name="hora_fin"
               required
-              value={horaFin}
+              disabled={horaFinOptions.length === 0}
+              value={effectiveHoraFin}
               onChange={(e) => setHoraFin(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
+              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 disabled:opacity-50"
+            >
+              {horaFinOptions.length === 0 ? (
+                <option value="">—</option>
+              ) : (
+                horaFinOptions.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
+                  </option>
+                ))
+              )}
+            </select>
           </div>
 
           <div>
@@ -652,7 +865,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           <div className="flex items-end">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !effectiveHoraInicio || !effectiveHoraFin}
               className="w-full px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Reservando...' : 'Reservar'}
@@ -663,15 +876,30 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
 
       {/* Sortable Bookings Table */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
               Reservas Programadas
             </h3>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
-              {reservas.length} reservas · Haz clic en los encabezados para ordenar
+              {sortedReservas.length} {sortedReservas.length === 1 ? 'reserva' : 'reservas'} · Haz clic en los encabezados para ordenar
             </p>
           </div>
+
+          <label className="inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={mostrarCanceladas}
+              onChange={(e) => setMostrarCanceladas(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 cursor-pointer"
+            />
+            <span>Mostrar canceladas</span>
+            {canceladasCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[11px] font-semibold tabular-nums text-zinc-600 dark:text-zinc-400">
+                {canceladasCount}
+              </span>
+            )}
+          </label>
         </div>
 
         <div className="overflow-x-auto">
@@ -877,7 +1105,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                         const checked = e.target.checked;
                         setLlavesEntregadas(checked);
                         if (checked && !horaEntrega) {
-                          setHoraEntrega(getCurrentHHMM());
+                          setHoraEntrega(obtenerFechaHoraChile().hora);
                         }
                       }}
                       className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
@@ -936,7 +1164,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                         const checked = e.target.checked;
                         setLlavesDevueltas(checked);
                         if (checked && !horaDevolucion) {
-                          setHoraDevolucion(getCurrentHHMM());
+                          setHoraDevolucion(obtenerFechaHoraChile().hora);
                         }
                       }}
                       className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"

@@ -12,6 +12,7 @@ export type NavSection =
   | 'calendario_mantenimiento'
   | 'inventario'
   | 'calendario_inventario'
+  | 'espacios'
   | 'reservas'
   | 'calendario'
   | 'monitoreo'
@@ -73,6 +74,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'reservas_salas',
     label: 'Espacios y Reservas',
     items: [
+      { id: 'espacios', label: 'Mantenedor de Espacios' },
       { id: 'reservas', label: 'Reservar Espacio' },
       { id: 'calendario', label: 'Calendario de Salas' },
     ],
@@ -138,6 +140,7 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   calendario_mantenimiento: 'Calendario de Mantenimiento',
   inventario: 'Inventario e Insumos Deportivos',
   calendario_inventario: 'Calendario de Inventario',
+  espacios: 'Mantenedor de Espacios',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',
   monitoreo: 'Monitoreo Diario',
@@ -169,6 +172,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     calendario_mantenimiento: { puede_ver: false, puede_editar: false },
     inventario: { puede_ver: false, puede_editar: false },
     calendario_inventario: { puede_ver: false, puede_editar: false },
+    espacios: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
     calendario: { puede_ver: true, puede_editar: false },
     monitoreo: { puede_ver: false, puede_editar: false },
@@ -192,6 +196,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     calendario_mantenimiento: { puede_ver: true, puede_editar: true },
     inventario: { puede_ver: true, puede_editar: true },
     calendario_inventario: { puede_ver: true, puede_editar: true },
+    espacios: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
@@ -215,6 +220,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     calendario_mantenimiento: { puede_ver: true, puede_editar: true },
     inventario: { puede_ver: true, puede_editar: true },
     calendario_inventario: { puede_ver: true, puede_editar: true },
+    espacios: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },

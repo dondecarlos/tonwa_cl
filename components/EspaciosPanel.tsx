@@ -1,0 +1,887 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+type TipoEspacio = 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro';
+type FiltroEstado = 'todos' | 'activos' | 'inactivos';
+
+interface EspacioItem {
+  id: number;
+  nombre: string;
+  tipo: TipoEspacio;
+  capacidad_default: number;
+  descripcion: string;
+  activo: number;
+  created_at: string | null;
+}
+
+interface EspaciosPanelProps {
+  canEdit?: boolean;
+}
+
+const TIPO_OPTIONS: { value: TipoEspacio; label: string }[] = [
+  { value: 'gimnasio', label: 'Gimnasio' },
+  { value: 'sala_maquinas', label: 'Sala de Máquinas' },
+  { value: 'cancha_voleibol', label: 'Cancha de Vóleibol' },
+  { value: 'otro', label: 'Otro' },
+];
+
+const TIPO_META: Record<TipoEspacio, { label: string; badgeClass: string }> = {
+  gimnasio: {
+    label: 'Gimnasio',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+  },
+  sala_maquinas: {
+    label: 'Sala de Máquinas',
+    badgeClass:
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+  },
+  cancha_voleibol: {
+    label: 'Cancha de Vóleibol',
+    badgeClass:
+      'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60',
+  },
+  otro: {
+    label: 'Otro',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60',
+  },
+};
+
+function normalizeTipoEspacio(raw: unknown): TipoEspacio {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  if (
+    clean === 'gimnasio' ||
+    clean === 'sala_maquinas' ||
+    clean === 'cancha_voleibol' ||
+    clean === 'otro'
+  ) {
+    return clean;
+  }
+  return 'otro';
+}
+
+function normalizeEspacio(raw: Record<string, unknown>): EspacioItem {
+  const rawActivo = raw.activo;
+  const activo =
+    rawActivo === undefined
+      ? 1
+      : rawActivo === true || rawActivo === 1 || rawActivo === '1'
+      ? 1
+      : 0;
+
+  return {
+    id: Number(raw.id),
+    nombre: String(raw.nombre ?? ''),
+    tipo: normalizeTipoEspacio(raw.tipo),
+    capacidad_default: Number(raw.capacidad_default ?? 25),
+    descripcion: typeof raw.descripcion === 'string' ? raw.descripcion : '',
+    activo,
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : null,
+  };
+}
+
+export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
+  const [espacios, setEspacios] = useState<EspacioItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
+    null
+  );
+
+  // Filters
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos');
+  const [busqueda, setBusqueda] = useState('');
+
+  // Form state (create / edit)
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [nombre, setNombre] = useState('');
+  const [tipo, setTipo] = useState<TipoEspacio>('sala_maquinas');
+  const [capacidadDefault, setCapacidadDefault] = useState('25');
+  const [descripcion, setDescripcion] = useState('');
+  const [activo, setActivo] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Delete modal & quick toggle state
+  const [deleteTarget, setDeleteTarget] = useState<EspacioItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  const fetchEspacios = useCallback(async (): Promise<{
+    items: EspacioItem[] | null;
+    error: string | null;
+  }> => {
+    try {
+      const res = await fetch('/api/espacios', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          items: null,
+          error: data.error || 'No se pudieron cargar los espacios',
+        };
+      }
+      const rawList = Array.isArray(data)
+        ? data
+        : data.espacios ?? data.items ?? data.data ?? [];
+      return {
+        items: Array.isArray(rawList)
+          ? rawList.map((item) => normalizeEspacio(item as Record<string, unknown>))
+          : [],
+        error: null,
+      };
+    } catch {
+      return {
+        items: null,
+        error: 'Error de conexión al cargar espacios',
+      };
+    }
+  }, []);
+
+  const cargarEspacios = useCallback(async () => {
+    const { items, error } = await fetchEspacios();
+    if (items) setEspacios(items);
+    if (error) setFeedback({ type: 'error', message: error });
+    setLoading(false);
+  }, [fetchEspacios]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchEspacios().then(({ items, error }) => {
+      if (!active) return;
+      if (items) setEspacios(items);
+      if (error) setFeedback({ type: 'error', message: error });
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchEspacios]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setNombre('');
+    setTipo('sala_maquinas');
+    setCapacidadDefault('25');
+    setDescripcion('');
+    setActivo(true);
+  };
+
+  const handleStartEdit = (item: EspacioItem) => {
+    setEditingId(item.id);
+    setNombre(item.nombre);
+    setTipo(item.tipo);
+    setCapacidadDefault(String(item.capacidad_default));
+    setDescripcion(item.descripcion);
+    setActivo(item.activo !== 0);
+    setFeedback(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit) return;
+
+    const cleanNombre = nombre.trim();
+    const cap = Number(capacidadDefault);
+
+    if (!cleanNombre || cleanNombre.length > 120) {
+      setFeedback({
+        type: 'error',
+        message: 'El nombre es obligatorio (máximo 120 caracteres).',
+      });
+      return;
+    }
+
+    if (!Number.isInteger(cap) || cap < 1 || cap > 500) {
+      setFeedback({
+        type: 'error',
+        message: 'La capacidad máxima debe ser un entero entre 1 y 500.',
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback(null);
+
+    const payload = {
+      nombre: cleanNombre,
+      tipo,
+      capacidad_default: cap,
+      descripcion: descripcion.trim() || null,
+      activo: activo ? 1 : 0,
+    };
+
+    try {
+      const isEditing = editingId !== null;
+      const url = isEditing ? `/api/espacios/${editingId}` : '/api/espacios';
+      const method = isEditing ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message:
+            data.error ||
+            (isEditing
+              ? 'No se pudo actualizar el espacio'
+              : 'No se pudo crear el espacio'),
+        });
+        return;
+      }
+
+      resetForm();
+      setFeedback({
+        type: 'success',
+        message:
+          data.message ||
+          (isEditing ? 'Espacio actualizado correctamente' : 'Espacio creado correctamente'),
+      });
+      await cargarEspacios();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al guardar espacio' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleActivo = async (item: EspacioItem) => {
+    if (!canEdit) return;
+    setTogglingId(item.id);
+    setFeedback(null);
+    const nextActivo = item.activo === 1 ? 0 : 1;
+
+    try {
+      const res = await fetch(`/api/espacios/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activo: nextActivo }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message: data.error || 'No se pudo cambiar el estado del espacio',
+        });
+        return;
+      }
+      setFeedback({
+        type: 'success',
+        message: `Espacio "${item.nombre}" ${nextActivo === 1 ? 'activado' : 'desactivado'} correctamente`,
+      });
+      await cargarEspacios();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al actualizar estado' });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const confirmarEliminar = async () => {
+    if (!canEdit || !deleteTarget) return;
+    setDeleting(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/espacios/${deleteTarget.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message: data.error || 'No se pudo eliminar el espacio',
+        });
+        return;
+      }
+      if (editingId === deleteTarget.id) {
+        resetForm();
+      }
+      setDeleteTarget(null);
+      setFeedback({
+        type: 'success',
+        message: data.message || 'Espacio eliminado correctamente',
+      });
+      await cargarEspacios();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al eliminar espacio' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const stats = useMemo(() => {
+    let activos = 0;
+    let inactivos = 0;
+    let capacidadTotal = 0;
+    for (const e of espacios) {
+      if (e.activo === 1) {
+        activos += 1;
+        capacidadTotal += e.capacidad_default;
+      } else {
+        inactivos += 1;
+      }
+    }
+    return {
+      total: espacios.length,
+      activos,
+      inactivos,
+      capacidadTotal,
+    };
+  }, [espacios]);
+
+  const filteredEspacios = useMemo(() => {
+    const term = busqueda.trim().toLowerCase();
+    return espacios.filter((e) => {
+      if (filtroEstado === 'activos' && e.activo !== 1) return false;
+      if (filtroEstado === 'inactivos' && e.activo !== 0) return false;
+      if (!term) return true;
+      const tipoLabel = TIPO_META[e.tipo].label.toLowerCase();
+      return (
+        e.nombre.toLowerCase().includes(term) ||
+        tipoLabel.includes(term) ||
+        e.descripcion.toLowerCase().includes(term)
+      );
+    });
+  }, [espacios, filtroEstado, busqueda]);
+
+  const filterTabs: { id: FiltroEstado; label: string; count: number }[] = [
+    { id: 'todos', label: 'Todos', count: stats.total },
+    { id: 'activos', label: 'Activos', count: stats.activos },
+    { id: 'inactivos', label: 'Inactivos', count: stats.inactivos },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Summary + Filters */}
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
+              <svg
+                className="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.75}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 21h18" />
+                <path d="M5 21V7l7-4 7 4v14" />
+                <path d="M9 21v-6h6v6" />
+                <path d="M9 9h.01" />
+                <path d="M15 9h.01" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                Mantenedor de Espacios
+              </h2>
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Administra gimnasios, salas de máquinas y canchas disponibles para reservas y horarios.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+            <div className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Espacios
+              </div>
+              <div className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5">
+                {stats.total}
+              </div>
+            </div>
+            <div className="px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Activos
+              </div>
+              <div className="text-base font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">
+                {stats.activos}
+              </div>
+            </div>
+            <div className="px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Cupos act.
+              </div>
+              <div className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5">
+                {stats.capacidadTotal}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
+          <div role="tablist" aria-label="Filtrar espacios por estado" className="flex flex-wrap items-center gap-2">
+            {filterTabs.map((tab) => {
+              const isSelected = filtroEstado === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setFiltroEstado(tab.id)}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border ${
+                    isSelected
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
+                      isSelected
+                        ? 'bg-white/20 text-white'
+                        : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <svg
+              className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar espacio o tipo..."
+              aria-label="Buscar espacio"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs sm:text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+            />
+          </div>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          role="alert"
+          className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${
+            feedback.type === 'error'
+              ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400'
+              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+          }`}
+        >
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs underline opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {/* Create / Edit Form */}
+      {canEdit && (
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  {editingId !== null ? (
+                    <>
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </>
+                  ) : (
+                    <>
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </>
+                  )}
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                  {editingId !== null ? 'Editar Espacio' : 'Nuevo Espacio'}
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {editingId !== null
+                    ? 'Actualiza nombre, tipo, capacidad máxima o disponibilidad.'
+                    : 'Registra una nueva sala, gimnasio o cancha para habilitar reservas.'}
+                </p>
+              </div>
+            </div>
+
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="self-start sm:self-auto px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Cancelar edición
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div className="lg:col-span-2">
+              <label
+                htmlFor="espacio-nombre"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              >
+                Nombre del espacio
+              </label>
+              <input
+                id="espacio-nombre"
+                type="text"
+                required
+                maxLength={120}
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Ej. Cancha Techada Norte"
+                className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="espacio-tipo"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              >
+                Tipo
+              </label>
+              <select
+                id="espacio-tipo"
+                value={tipo}
+                onChange={(e) => setTipo(e.target.value as TipoEspacio)}
+                className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              >
+                {TIPO_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="espacio-capacidad"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              >
+                Capacidad máx.
+              </label>
+              <input
+                id="espacio-capacidad"
+                type="number"
+                required
+                min={1}
+                max={500}
+                value={capacidadDefault}
+                onChange={(e) => setCapacidadDefault(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="espacio-descripcion"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              >
+                Descripción (opcional)
+              </label>
+              <input
+                id="espacio-descripcion"
+                type="text"
+                maxLength={300}
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder="Equipamiento, piso, ubicación o notas"
+                className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={activo}
+                  onChange={(e) => setActivo(e.target.checked)}
+                  className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+                />
+                <span>Espacio activo y habilitado para reservas</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
+              >
+                <svg
+                  className="w-4 h-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>
+                  {submitting
+                    ? 'Guardando...'
+                    : editingId !== null
+                    ? 'Guardar Cambios'
+                    : 'Agregar Espacio'}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Spaces Table */}
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+              Espacios Registrados
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+              Mostrando {filteredEspacios.length} de {espacios.length} espacios
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px]">
+            <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+              <tr>
+                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Espacio
+                </th>
+                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Tipo
+                </th>
+                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Capacidad máx.
+                </th>
+                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Estado
+                </th>
+                {canEdit && (
+                  <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                    Acciones
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={canEdit ? 5 : 4}
+                    className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
+                  >
+                    Cargando espacios...
+                  </td>
+                </tr>
+              ) : filteredEspacios.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={canEdit ? 5 : 4}
+                    className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
+                  >
+                    No hay espacios que coincidan con los filtros actuales.
+                  </td>
+                </tr>
+              ) : (
+                filteredEspacios.map((item) => {
+                  const tipoMeta = TIPO_META[item.tipo];
+                  const isActive = item.activo === 1;
+                  return (
+                    <tr
+                      key={item.id}
+                      className={`hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors ${
+                        editingId === item.id ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : ''
+                      }`}
+                    >
+                      <td className="px-5 py-3.5 text-sm">
+                        <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                          {item.nombre}
+                        </div>
+                        {item.descripcion && (
+                          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {item.descripcion}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-sm whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${tipoMeta.badgeClass}`}
+                        >
+                          {tipoMeta.label}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-800 dark:text-zinc-200 whitespace-nowrap">
+                        {item.capacidad_default} personas
+                      </td>
+                      <td className="px-5 py-3.5 text-sm whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
+                            isActive
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isActive ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                            }`}
+                          />
+                          {isActive ? 'Activo' : 'Inactivo'}
+                        </span>
+                      </td>
+                      {canEdit && (
+                        <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                          <button
+                            type="button"
+                            disabled={togglingId === item.id}
+                            onClick={() => handleToggleActivo(item)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                          >
+                            <span>{isActive ? 'Desactivar' : 'Activar'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(item)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
+                          >
+                            <svg
+                              className="w-4 h-4 shrink-0"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={1.75}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                            <span>Editar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(item)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
+                          >
+                            <svg
+                              className="w-4 h-4 shrink-0"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={1.75}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
+                            <span>Eliminar</span>
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && canEdit && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-delete-espacio-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deleting) setDeleteTarget(null);
+          }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-sm p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 flex items-center justify-center shrink-0 text-red-600 dark:text-red-400">
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3
+                  id="modal-delete-espacio-title"
+                  className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight"
+                >
+                  ¿Eliminar espacio?
+                </h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                  Se eliminará <strong className="text-zinc-900 dark:text-zinc-100">{deleteTarget.nombre}</strong>{' '}
+                  ({TIPO_META[deleteTarget.tipo].label}). Esta acción no se puede deshacer.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmarEliminar}
+                className="px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-red-600 hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? 'Eliminando...' : 'Eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
