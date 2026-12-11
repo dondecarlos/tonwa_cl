@@ -23,7 +23,7 @@ export function LayoutV2({ children, title, showSidebar = true, mobileScroll = t
     } catch {
       // ignore network error on logout
     }
-    router?.('/');
+    router.push('/');
   };
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function LayoutV2({ children, title, showSidebar = true, mobileScroll = t
           >
             <Sidebar
               user={{ nombre: 'Usuario', usuario: 'user123', rol: 'administrador' } as any}
-              activeSection='resumen'
+              activeSection='dashboard_general'
               onSelectSection={(section) => console.log('Seleccionado:', section)}
               onLogout={handleLogout}
               mobileOpen={mobileOpen}

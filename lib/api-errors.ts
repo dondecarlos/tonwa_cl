@@ -28,27 +28,53 @@ export class ConflictError extends AppError {
   }
 }
 
-export function requireSession(user: any) {
+export async function requireSession(
+  userOrReq: any,
+  requiredRoles?: string[]
+) {
+  let user = userOrReq;
+
+  // Si es un Request, extrae el usuario del header X-User
+  if (userOrReq && typeof userOrReq.headers === 'object') {
+    const userHeader = userOrReq.headers.get?.('x-user') ||
+                       userOrReq.headers['x-user'];
+    if (!userHeader) {
+      throw new AppError('AUTH_REQUIRED', 401, 'Session required');
+    }
+    try {
+      user = typeof userHeader === 'string' ? JSON.parse(userHeader) : userHeader;
+    } catch {
+      throw new AppError('AUTH_REQUIRED', 401, 'Invalid session');
+    }
+  }
+
   if (!user) {
     throw new AppError('AUTH_REQUIRED', 401, 'Session required');
   }
+
+  if (requiredRoles && requiredRoles.length > 0 && !requiredRoles.includes(user.rol)) {
+    throw new AppError('FORBIDDEN', 403, `Role ${user.rol} not authorized`);
+  }
+
   return user;
 }
 
-export async function withApi(handler: Function, req: Request, context?: any) {
-  try {
-    return await handler(req, context);
-  } catch (err: any) {
-    if (err instanceof AppError) {
+export function withApi(handler: (req: any, context?: any) => Promise<any>) {
+  return async (req: Request, context?: any) => {
+    try {
+      return await handler(req, context);
+    } catch (err: any) {
+      if (err instanceof AppError) {
+        return NextResponse.json(
+          { error: err.code, detail: err.detail },
+          { status: err.status }
+        );
+      }
+      console.error(err);
       return NextResponse.json(
-        { error: err.code, detail: err.detail },
-        { status: err.status }
+        { error: 'INTERNAL_ERROR' },
+        { status: 500 }
       );
     }
-    console.error(err);
-    return NextResponse.json(
-      { error: 'INTERNAL_ERROR' },
-      { status: 500 }
-    );
-  }
+  };
 }
