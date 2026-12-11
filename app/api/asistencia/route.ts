@@ -5,7 +5,6 @@ import { registrarEntrada, registrarSalida, listarAsistencia, obtenerStats } fro
 
 export const GET = withApi(async (req: NextRequest) => {
   const sessionUser = await requireSession(req);
-  await apiRateLimiter(sessionUser.usuario);
 
   const { searchParams } = new URL(req.url);
   const espacio_id = searchParams.get('espacio_id') || undefined;
@@ -25,7 +24,6 @@ export const GET = withApi(async (req: NextRequest) => {
 
 export const POST = withApi(async (req: NextRequest) => {
   const sessionUser = await requireSession(req);
-  await apiRateLimiter(sessionUser.usuario);
 
   const body = await req.json();
   const { accion, espacio_id, persona_nombre, rut } = body;
