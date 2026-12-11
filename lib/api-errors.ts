@@ -35,22 +35,20 @@ export function requireSession(user: any) {
   return user;
 }
 
-export function withApi(handler: Function) {
-  return async (req: Request, context?: any) => {
-    try {
-      return await handler(req, context);
-    } catch (err: any) {
-      if (err instanceof AppError) {
-        return NextResponse.json(
-          { error: err.code, detail: err.detail },
-          { status: err.status }
-        );
-      }
-      console.error(err);
+export async function withApi(handler: Function, req: Request, context?: any) {
+  try {
+    return await handler(req, context);
+  } catch (err: any) {
+    if (err instanceof AppError) {
       return NextResponse.json(
-        { error: 'INTERNAL_ERROR' },
-        { status: 500 }
+        { error: err.code, detail: err.detail },
+        { status: err.status }
       );
     }
-  };
+    console.error(err);
+    return NextResponse.json(
+      { error: 'INTERNAL_ERROR' },
+      { status: 500 }
+    );
+  }
 }
