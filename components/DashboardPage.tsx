@@ -21,6 +21,7 @@ import DashboardGeneralPanel from './DashboardGeneralPanel';
 import ActividadHoyPanel from './ActividadHoyPanel';
 import RolesPermisosPanel from './RolesPermisosPanel';
 import CorreoPanel from './CorreoPanel';
+import AsistenciaPanel from './AsistenciaPanel';
 import type { AuthUser } from '@/lib/auth';
 import {
   ALL_MODULES,
@@ -713,8 +714,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             <CorreoPanel
               canEdit={canEditSection('correo')}
             />
-          ) : (effectiveActiveSection === 'asistencia' && canViewSection('asistencia')) ||
-            (effectiveActiveSection === 'cupos' && canViewSection('cupos')) ? (
+          ) : effectiveActiveSection === 'asistencia' && canViewSection('asistencia') ? (
+            <AsistenciaPanel />
+          ) : (effectiveActiveSection === 'cupos' && canViewSection('cupos')) ? (
             <>
               {/* Alertas */}
               {feedback && (
