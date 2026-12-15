@@ -12,13 +12,15 @@ import {
   ensureTicketsTables,
   getTicketsD1,
   getTicketsMemoryStore,
+  insertTicketHistorial,
+  type TicketHistorialRow,
   type TicketItemRow,
   type TicketRow,
 } from '../route';
 
 async function syncTicketToCalendar(
   db: D1Database,
-  ticket: TicketRow,
+  ticket: Omit<TicketRow, 'items' | 'historial'>,
   items: TicketItemRow[],
   now: string
 ): Promise<number | null> {
@@ -84,6 +86,10 @@ export const PATCH = withApi(
       typeof body?.observacion_respuesta === 'string'
         ? body.observacion_respuesta.trim().slice(0, 600)
         : '';
+    const closingNote =
+      observacion ||
+      (typeof body?.nota === 'string' ? body.nota.trim().slice(0, 600) : '') ||
+      (typeof body?.mensaje === 'string' ? body.mensaje.trim().slice(0, 600) : '');
 
     const validActions = [
       'aprobar',
@@ -91,6 +97,8 @@ export const PATCH = withApi(
       'rechazar',
       'aceptar_observacion',
       'reenviar',
+      'escalar',
+      'cerrar',
       'cancelar',
       'entregar',
       'devolver',
@@ -109,6 +117,8 @@ export const PATCH = withApi(
     }
 
     const now = obtenerFechaHoraChile().timestamp;
+    const usuarioNombre = sessionUser.nombre || sessionUser.username;
+    const usuarioRol = sessionUser.rol || '';
     const db = await getTicketsD1();
 
     if (!db) {
@@ -116,18 +126,20 @@ export const PATCH = withApi(
       const ticket = store.tickets.find((t) => t.id === ticketId);
       if (!ticket) throw new NotFoundError('Ticket no encontrado');
 
+      let mensajeHistorial = '';
       if (accion === 'aprobar') {
         ticket.estado = 'aprobada';
         ticket.observacion_respuesta = observacion || 'Aprobado completo';
-        ticket.respondido_por = sessionUser.nombre || sessionUser.username;
+        ticket.respondido_por = usuarioNombre;
         for (const it of ticket.items) {
           it.cantidad_aprobada = it.cantidad_solicitada;
         }
+        mensajeHistorial = ticket.observacion_respuesta;
       } else if (accion === 'observar') {
         if (!observacion) throw new ValidationError('Debes indicar una observación');
         ticket.estado = 'observada_parcial';
         ticket.observacion_respuesta = observacion;
-        ticket.respondido_por = sessionUser.nombre || sessionUser.username;
+        ticket.respondido_por = usuarioNombre;
         const ajustes = Array.isArray(body?.items) ? body.items : [];
         for (const it of ticket.items) {
           const aj = ajustes.find((a: { id?: number }) => Number(a.id) === it.id);
@@ -138,13 +150,16 @@ export const PATCH = withApi(
             it.cantidad_aprobada = it.cantidad_solicitada;
           }
         }
+        mensajeHistorial = observacion;
       } else if (accion === 'rechazar') {
         if (!observacion) throw new ValidationError('Debes indicar el motivo del rechazo');
         ticket.estado = 'rechazada';
         ticket.observacion_respuesta = observacion;
-        ticket.respondido_por = sessionUser.nombre || sessionUser.username;
+        ticket.respondido_por = usuarioNombre;
+        mensajeHistorial = observacion;
       } else if (accion === 'aceptar_observacion') {
         ticket.estado = 'aprobada';
+        mensajeHistorial = observacion || 'Observación aceptada por el solicitante';
       } else if (accion === 'reenviar') {
         ticket.estado = 'pendiente';
         if (typeof body?.titulo === 'string' && body.titulo.trim()) {
@@ -153,14 +168,46 @@ export const PATCH = withApi(
         if (typeof body?.observacion_solicitante === 'string') {
           ticket.observacion_solicitante = body.observacion_solicitante.trim().slice(0, 600);
         }
+        mensajeHistorial =
+          observacion ||
+          (typeof body?.observacion_solicitante === 'string' && body.observacion_solicitante.trim()
+            ? body.observacion_solicitante.trim().slice(0, 600)
+            : 'Ticket reenviado');
+      } else if (accion === 'escalar') {
+        if (!observacion) throw new ValidationError('Debes indicar el motivo del escalamiento');
+        ticket.estado = 'escalada';
+        ticket.observacion_respuesta = observacion;
+        ticket.respondido_por = usuarioNombre;
+        mensajeHistorial = observacion;
+      } else if (accion === 'cerrar') {
+        ticket.estado = 'cerrada';
+        if (closingNote) {
+          ticket.observacion_respuesta = closingNote;
+          ticket.respondido_por = usuarioNombre;
+        }
+        mensajeHistorial = closingNote || 'Ticket cerrado';
       } else if (accion === 'cancelar') {
         ticket.estado = 'cancelada';
+        mensajeHistorial = observacion || 'Ticket cancelado';
       } else if (accion === 'entregar') {
         ticket.estado = 'entregada';
+        mensajeHistorial = observacion || 'Insumos entregados';
       } else if (accion === 'devolver') {
         ticket.estado = 'devuelta';
+        mensajeHistorial = observacion || 'Insumos devueltos';
       }
       ticket.updated_at = now;
+      ticket.historial = ticket.historial ?? [];
+      ticket.historial.push({
+        id: store.nextHistorialId++,
+        ticket_id: ticket.id,
+        accion,
+        estado_resultante: ticket.estado,
+        usuario_nombre: usuarioNombre,
+        usuario_rol: usuarioRol,
+        mensaje: mensajeHistorial,
+        created_at: now,
+      });
       return NextResponse.json({ success: true, ticket }, { status: 200 });
     }
 
@@ -169,7 +216,7 @@ export const PATCH = withApi(
     const row = await db
       .prepare('SELECT * FROM solicitudes_tickets WHERE id = ?')
       .bind(ticketId)
-      .first<Omit<TicketRow, 'items'>>();
+      .first<Omit<TicketRow, 'items' | 'historial'>>();
     if (!row) throw new NotFoundError('Ticket no encontrado');
 
     const itemsRes = await db
@@ -184,11 +231,13 @@ export const PATCH = withApi(
     let nuevaObsRespuesta = row.observacion_respuesta;
     let respondidoPor = row.respondido_por;
     let calendarioEventoId = row.calendario_evento_id;
+    let mensajeHistorial = '';
 
     if (accion === 'aprobar') {
       nuevoEstado = 'aprobada';
       nuevaObsRespuesta = observacion || 'Aprobado completo';
-      respondidoPor = sessionUser.nombre || sessionUser.username;
+      respondidoPor = usuarioNombre;
+      mensajeHistorial = nuevaObsRespuesta;
       for (const it of items) {
         it.cantidad_aprobada = it.cantidad_solicitada;
         await db
@@ -199,7 +248,7 @@ export const PATCH = withApi(
       if (!calendarioEventoId) {
         calendarioEventoId = await syncTicketToCalendar(
           db,
-          { ...row, observacion_respuesta: nuevaObsRespuesta, items },
+          { ...row, observacion_respuesta: nuevaObsRespuesta },
           items,
           now
         );
@@ -210,7 +259,8 @@ export const PATCH = withApi(
       }
       nuevoEstado = 'observada_parcial';
       nuevaObsRespuesta = observacion;
-      respondidoPor = sessionUser.nombre || sessionUser.username;
+      respondidoPor = usuarioNombre;
+      mensajeHistorial = observacion;
 
       const ajustes = Array.isArray(body?.items) ? body.items : [];
       for (const it of items) {
@@ -235,16 +285,13 @@ export const PATCH = withApi(
       }
       nuevoEstado = 'rechazada';
       nuevaObsRespuesta = observacion;
-      respondidoPor = sessionUser.nombre || sessionUser.username;
+      respondidoPor = usuarioNombre;
+      mensajeHistorial = observacion;
     } else if (accion === 'aceptar_observacion') {
       nuevoEstado = 'aprobada';
+      mensajeHistorial = observacion || 'Observación aceptada por el solicitante';
       if (!calendarioEventoId) {
-        calendarioEventoId = await syncTicketToCalendar(
-          db,
-          { ...row, items },
-          items,
-          now
-        );
+        calendarioEventoId = await syncTicketToCalendar(db, row, items, now);
       }
     } else if (accion === 'reenviar') {
       nuevoEstado = 'pendiente';
@@ -254,10 +301,32 @@ export const PATCH = withApi(
       if (typeof body?.observacion_solicitante === 'string') {
         nuevaObsSolicitante = body.observacion_solicitante.trim().slice(0, 600);
       }
+      mensajeHistorial =
+        observacion ||
+        (typeof body?.observacion_solicitante === 'string' && body.observacion_solicitante.trim()
+          ? body.observacion_solicitante.trim().slice(0, 600)
+          : 'Ticket reenviado');
+    } else if (accion === 'escalar') {
+      if (!observacion) {
+        throw new ValidationError('Debes indicar el motivo del escalamiento');
+      }
+      nuevoEstado = 'escalada';
+      nuevaObsRespuesta = observacion;
+      respondidoPor = usuarioNombre;
+      mensajeHistorial = observacion;
+    } else if (accion === 'cerrar') {
+      nuevoEstado = 'cerrada';
+      if (closingNote) {
+        nuevaObsRespuesta = closingNote;
+        respondidoPor = usuarioNombre;
+      }
+      mensajeHistorial = closingNote || 'Ticket cerrado';
     } else if (accion === 'cancelar') {
       nuevoEstado = 'cancelada';
+      mensajeHistorial = observacion || 'Ticket cancelado';
     } else if (accion === 'entregar') {
       nuevoEstado = 'entregada';
+      mensajeHistorial = observacion || 'Insumos entregados';
       // Registrar préstamos en inventario_movimientos y descontar stock_disponible
       for (const it of items) {
         const qty = it.cantidad_aprobada ?? it.cantidad_solicitada;
@@ -287,7 +356,7 @@ export const PATCH = withApi(
               qty,
               row.espacio_nombre || 'Entrega directa',
               row.solicitante_nombre,
-              sessionUser.nombre || sessionUser.username,
+              usuarioNombre,
               `Entrega por ticket ${row.folio}`,
               row.fecha_actividad || obtenerFechaHoraChile().fecha,
               now
@@ -297,6 +366,7 @@ export const PATCH = withApi(
       }
     } else if (accion === 'devolver') {
       nuevoEstado = 'devuelta';
+      mensajeHistorial = observacion || 'Insumos devueltos';
       for (const it of items) {
         const qty = it.cantidad_aprobada ?? it.cantidad_solicitada;
         if (it.item_id && qty > 0) {
@@ -325,7 +395,7 @@ export const PATCH = withApi(
               qty,
               row.espacio_nombre || 'Devolución bodega',
               row.solicitante_nombre,
-              sessionUser.nombre || sessionUser.username,
+              usuarioNombre,
               `Devolución por ticket ${row.folio}`,
               obtenerFechaHoraChile().fecha,
               now
@@ -355,6 +425,22 @@ export const PATCH = withApi(
       )
       .run();
 
+    await insertTicketHistorial(db, {
+      ticket_id: ticketId,
+      accion,
+      estado_resultante: nuevoEstado,
+      usuario_nombre: usuarioNombre,
+      usuario_rol: usuarioRol,
+      mensaje: mensajeHistorial,
+      created_at: now,
+    });
+
+    const historialRes = await db
+      .prepare('SELECT * FROM solicitudes_tickets_historial WHERE ticket_id = ? ORDER BY id ASC')
+      .bind(ticketId)
+      .all<TicketHistorialRow>();
+    const historial = historialRes.results ?? [];
+
     await registrarAuditoria({
       usuario: sessionUser.username,
       rol: sessionUser.rol,
@@ -369,12 +455,15 @@ export const PATCH = withApi(
       observacion_solicitante: nuevaObsSolicitante,
       roles_destino: row.roles_destino ?? 'todos',
       difundir_calendarios: Number(row.difundir_calendarios ?? 0),
+      ticket_referencia_id: row.ticket_referencia_id ?? null,
+      ticket_referencia_folio: row.ticket_referencia_folio ?? '',
       estado: nuevoEstado,
       observacion_respuesta: nuevaObsRespuesta,
       respondido_por: respondidoPor,
       calendario_evento_id: calendarioEventoId,
       updated_at: now,
       items,
+      historial,
     };
 
     return NextResponse.json({ success: true, ticket }, { status: 200 });
