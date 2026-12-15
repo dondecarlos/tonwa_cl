@@ -5,6 +5,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 type TipoEspacio = 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro';
 type EstadoOperativo = 'operativo' | 'en_mantenimiento' | 'fuera_de_servicio';
 type FiltroEstado = 'todos' | 'activos' | 'inactivos';
+type DiaSemanaCode = 'L' | 'M' | 'X' | 'J' | 'V' | 'S' | 'D';
+
+interface ActividadHorarioRango {
+  inicio: string;
+  fin: string;
+}
+
+interface ActividadProgramada {
+  nombre: string;
+  dias: DiaSemanaCode[];
+  horarios: ActividadHorarioRango[];
+}
 
 interface EspacioItem {
   id: number;
@@ -22,6 +34,7 @@ interface EspacioItem {
   aplica_colacion?: number;
   colacion_inicio?: string;
   colacion_fin?: string;
+  programacion_actividades?: string;
 }
 
 interface EspaciosPanelProps {
@@ -89,6 +102,76 @@ const ESTADO_OPERATIVO_META: Record<
   },
 };
 
+const DIAS_SEMANA: { code: DiaSemanaCode; label: string }[] = [
+  { code: 'L', label: 'Lunes' },
+  { code: 'M', label: 'Martes' },
+  { code: 'X', label: 'Miércoles' },
+  { code: 'J', label: 'Jueves' },
+  { code: 'V', label: 'Viernes' },
+  { code: 'S', label: 'Sábado' },
+  { code: 'D', label: 'Domingo' },
+];
+
+const VALID_DIAS_SET = new Set<DiaSemanaCode>(['L', 'M', 'X', 'J', 'V', 'S', 'D']);
+
+function parseProgramacionActividades(raw?: string | null): ActividadProgramada[] {
+  if (!raw || typeof raw !== 'string') return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!Array.isArray(parsed)) return [];
+    const result: ActividadProgramada[] = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue;
+      const obj = entry as Record<string, unknown>;
+      const nombreRaw =
+        typeof obj.nombre === 'string'
+          ? obj.nombre
+          : typeof obj.actividad === 'string'
+          ? obj.actividad
+          : '';
+      const diasRaw = Array.isArray(obj.dias) ? obj.dias : [];
+      const dias: DiaSemanaCode[] = [];
+      for (const d of diasRaw) {
+        if (typeof d === 'string') {
+          const upper = d.trim().toUpperCase() as DiaSemanaCode;
+          if (VALID_DIAS_SET.has(upper) && !dias.includes(upper)) {
+            dias.push(upper);
+          }
+        }
+      }
+      const horariosRaw = Array.isArray(obj.horarios) ? obj.horarios : [];
+      const horarios: ActividadHorarioRango[] = [];
+      for (const h of horariosRaw) {
+        if (!h || typeof h !== 'object') continue;
+        const hObj = h as Record<string, unknown>;
+        const inicio = typeof hObj.inicio === 'string' ? hObj.inicio.trim() : '';
+        const fin = typeof hObj.fin === 'string' ? hObj.fin.trim() : '';
+        if (inicio || fin) {
+          horarios.push({ inicio: inicio || '09:00', fin: fin || '10:00' });
+        }
+      }
+      result.push({
+        nombre: nombreRaw,
+        dias,
+        horarios: horarios.length > 0 ? horarios : [{ inicio: '09:00', fin: '10:00' }],
+      });
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+function createEmptyActividad(): ActividadProgramada {
+  return {
+    nombre: '',
+    dias: ['L', 'X', 'V'],
+    horarios: [{ inicio: '09:00', fin: '10:00' }],
+  };
+}
+
 function normalizeEstadoOperativo(raw: unknown): EstadoOperativo {
   const clean = String(raw ?? '').trim().toLowerCase();
   if (clean === 'en_mantenimiento' || clean === 'fuera_de_servicio' || clean === 'operativo') {
@@ -155,6 +238,12 @@ function normalizeEspacio(raw: Record<string, unknown>): EspacioItem {
       typeof raw.colacion_fin === 'string' && raw.colacion_fin.trim()
         ? raw.colacion_fin.trim()
         : undefined,
+    programacion_actividades:
+      typeof raw.programacion_actividades === 'string' && raw.programacion_actividades.trim()
+        ? raw.programacion_actividades.trim()
+        : Array.isArray(raw.programacion_actividades) && raw.programacion_actividades.length > 0
+        ? JSON.stringify(raw.programacion_actividades)
+        : undefined,
   };
 }
 
@@ -187,6 +276,7 @@ export default function EspaciosPanel({
   const [aplicaColacion, setAplicaColacion] = useState(false);
   const [colacionInicio, setColacionInicio] = useState('13:00');
   const [colacionFin, setColacionFin] = useState('14:00');
+  const [programacionActividades, setProgramacionActividades] = useState<ActividadProgramada[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   // Delete modal & quick toggle state
@@ -246,6 +336,7 @@ export default function EspaciosPanel({
     setAplicaColacion(false);
     setColacionInicio('13:00');
     setColacionFin('14:00');
+    setProgramacionActividades([]);
   }, []);
 
   useEffect(() => {
@@ -281,7 +372,78 @@ export default function EspaciosPanel({
     setAplicaColacion(item.aplica_colacion === 1);
     setColacionInicio(item.colacion_inicio || '13:00');
     setColacionFin(item.colacion_fin || '14:00');
+    setProgramacionActividades(parseProgramacionActividades(item.programacion_actividades));
     setFeedback(null);
+  };
+
+  const handleAddActividad = () => {
+    setProgramacionActividades((prev) => [...prev, createEmptyActividad()]);
+  };
+
+  const handleRemoveActividad = (index: number) => {
+    setProgramacionActividades((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleActividadNombreChange = (index: number, value: string) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => (idx === index ? { ...act, nombre: value } : act))
+    );
+  };
+
+  const handleToggleActividadDia = (index: number, dia: DiaSemanaCode) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => {
+        if (idx !== index) return act;
+        const exists = act.dias.includes(dia);
+        const nextDias = exists
+          ? act.dias.filter((d) => d !== dia)
+          : DIAS_SEMANA.map((d) => d.code).filter(
+              (code) => code === dia || act.dias.includes(code)
+            );
+        return { ...act, dias: nextDias };
+      })
+    );
+  };
+
+  const handleAddHorario = (actIndex: number) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) =>
+        idx === actIndex
+          ? { ...act, horarios: [...act.horarios, { inicio: '12:00', fin: '13:00' }] }
+          : act
+      )
+    );
+  };
+
+  const handleRemoveHorario = (actIndex: number, horarioIndex: number) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => {
+        if (idx !== actIndex) return act;
+        return {
+          ...act,
+          horarios: act.horarios.filter((_, hIdx) => hIdx !== horarioIndex),
+        };
+      })
+    );
+  };
+
+  const handleHorarioChange = (
+    actIndex: number,
+    horarioIndex: number,
+    field: 'inicio' | 'fin',
+    value: string
+  ) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => {
+        if (idx !== actIndex) return act;
+        return {
+          ...act,
+          horarios: act.horarios.map((h, hIdx) =>
+            hIdx === horarioIndex ? { ...h, [field]: value } : h
+          ),
+        };
+      })
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -307,6 +469,51 @@ export default function EspaciosPanel({
       return;
     }
 
+    const cleanedProgramacion: ActividadProgramada[] = [];
+    for (let i = 0; i < programacionActividades.length; i += 1) {
+      const act = programacionActividades[i];
+      const actNombre = act.nombre.trim();
+      if (!actNombre) {
+        setFeedback({
+          type: 'error',
+          message: `La actividad #${i + 1} en Programación de Actividades debe tener un nombre.`,
+        });
+        return;
+      }
+      if (act.dias.length === 0) {
+        setFeedback({
+          type: 'error',
+          message: `Selecciona al menos un día para "${actNombre}".`,
+        });
+        return;
+      }
+      if (act.horarios.length === 0) {
+        setFeedback({
+          type: 'error',
+          message: `Agrega al menos un bloque horario para "${actNombre}".`,
+        });
+        return;
+      }
+      const cleanedHorarios: ActividadHorarioRango[] = [];
+      for (const rango of act.horarios) {
+        const inicio = rango.inicio.trim();
+        const fin = rango.fin.trim();
+        if (!inicio || !fin || inicio >= fin) {
+          setFeedback({
+            type: 'error',
+            message: `Revisa los horarios de "${actNombre}": la hora de inicio debe ser menor que la de fin.`,
+          });
+          return;
+        }
+        cleanedHorarios.push({ inicio, fin });
+      }
+      cleanedProgramacion.push({
+        nombre: actNombre,
+        dias: act.dias,
+        horarios: cleanedHorarios,
+      });
+    }
+
     setSubmitting(true);
     setFeedback(null);
 
@@ -324,6 +531,7 @@ export default function EspaciosPanel({
       aplica_colacion: aplicaColacion ? 1 : 0,
       colacion_inicio: aplicaColacion ? colacionInicio.trim() || '13:00' : null,
       colacion_fin: aplicaColacion ? colacionFin.trim() || '14:00' : null,
+      programacion_actividades: JSON.stringify(cleanedProgramacion),
     };
 
     try {
@@ -462,7 +670,8 @@ export default function EspaciosPanel({
         tipoLabel.includes(term) ||
         e.descripcion.toLowerCase().includes(term) ||
         (e.nivel_piso ?? '').toLowerCase().includes(term) ||
-        (e.actividades_permitidas ?? '').toLowerCase().includes(term)
+        (e.actividades_permitidas ?? '').toLowerCase().includes(term) ||
+        (e.programacion_actividades ?? '').toLowerCase().includes(term)
       );
     });
   }, [espacios, filtroEstado, busqueda]);
@@ -879,6 +1088,181 @@ export default function EspaciosPanel({
               </div>
             </div>
 
+            <div className="sm:col-span-2 lg:col-span-6 p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
+                    Programación de Actividades (Días y Horarios)
+                  </h4>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Define actividades programadas, días de la semana y uno o más bloques horarios.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddActividad}
+                  className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 transition cursor-pointer"
+                >
+                  + Agregar actividad
+                </button>
+              </div>
+
+              {programacionActividades.length === 0 ? (
+                <div className="px-3 py-2.5 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/50 text-xs text-zinc-500 dark:text-zinc-400">
+                  Sin actividades programadas. Usa &ldquo;+ Agregar actividad&rdquo; para añadir clases o bloques recurrentes.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {programacionActividades.map((act, actIndex) => (
+                    <div
+                      key={actIndex}
+                      className="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+                        <div className="flex-1 min-w-0">
+                          <label
+                            htmlFor={`actividad-nombre-${actIndex}`}
+                            className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                          >
+                            Actividad #{actIndex + 1}
+                          </label>
+                          <input
+                            id={`actividad-nombre-${actIndex}`}
+                            type="text"
+                            maxLength={100}
+                            value={act.nombre}
+                            onChange={(e) => handleActividadNombreChange(actIndex, e.target.value)}
+                            placeholder="Ej. Baile Entretenido, Yoga"
+                            className="w-full px-3 py-1.5 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveActividad(actIndex)}
+                          className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
+                        >
+                          Eliminar actividad
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
+                          Días:
+                        </span>
+                        {DIAS_SEMANA.map((dia) => {
+                          const isSelected = act.dias.includes(dia.code);
+                          return (
+                            <button
+                              key={dia.code}
+                              type="button"
+                              title={dia.label}
+                              aria-label={`${dia.label} para actividad ${actIndex + 1}`}
+                              aria-pressed={isSelected}
+                              onClick={() => handleToggleActividadDia(actIndex, dia.code)}
+                              className={`w-7 h-7 rounded-md text-xs font-semibold border transition cursor-pointer ${
+                                isSelected
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              {dia.code}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                            Horarios
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleAddHorario(actIndex)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border bg-zinc-50 dark:bg-zinc-950 text-emerald-700 dark:text-emerald-400 border-zinc-200 dark:border-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
+                          >
+                            + Agregar horario
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {act.horarios.map((rango, horarioIndex) => (
+                            <div
+                              key={horarioIndex}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                            >
+                              <select
+                                aria-label={`Hora inicio ${horarioIndex + 1} de actividad ${actIndex + 1}`}
+                                value={rango.inicio}
+                                onChange={(e) =>
+                                  handleHorarioChange(actIndex, horarioIndex, 'inicio', e.target.value)
+                                }
+                                className="px-1.5 py-0.5 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                              >
+                                {Array.from({ length: 32 }, (_, i) => {
+                                  const h = Math.floor(i / 2) + 7;
+                                  const m = i % 2 === 0 ? '00' : '30';
+                                  const val = `${String(h).padStart(2, '0')}:${m}`;
+                                  return (
+                                    <option key={val} value={val}>
+                                      {val}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              <span className="text-xs text-zinc-400 dark:text-zinc-500">–</span>
+                              <select
+                                aria-label={`Hora fin ${horarioIndex + 1} de actividad ${actIndex + 1}`}
+                                value={rango.fin}
+                                onChange={(e) =>
+                                  handleHorarioChange(actIndex, horarioIndex, 'fin', e.target.value)
+                                }
+                                className="px-1.5 py-0.5 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                              >
+                                {Array.from({ length: 32 }, (_, i) => {
+                                  const h = Math.floor(i / 2) + 7;
+                                  const m = i % 2 === 0 ? '00' : '30';
+                                  const val = `${String(h).padStart(2, '0')}:${m}`;
+                                  return (
+                                    <option key={val} value={val}>
+                                      {val}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              {act.horarios.length > 1 && (
+                                <button
+                                  type="button"
+                                  title="Quitar horario"
+                                  aria-label={`Quitar horario ${horarioIndex + 1}`}
+                                  onClick={() => handleRemoveHorario(actIndex, horarioIndex)}
+                                  className="ml-0.5 p-1 rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                                >
+                                  <svg
+                                    className="w-3.5 h-3.5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <line x1="18" y1="6" x2="6" y2="18" />
+                                    <line x1="6" y1="6" x2="18" y2="18" />
+                                  </svg>
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="sm:col-span-2 lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
                 <input
@@ -987,6 +1371,9 @@ export default function EspaciosPanel({
                   const isActive = item.activo === 1;
                   const estadoOp = item.estado_operativo ?? 'operativo';
                   const estadoOpMeta = ESTADO_OPERATIVO_META[estadoOp];
+                  const scheduledActivities = parseProgramacionActividades(
+                    item.programacion_actividades
+                  );
                   return (
                     <tr
                       key={item.id}
@@ -1000,7 +1387,8 @@ export default function EspaciosPanel({
                         </div>
                         {(item.nivel_piso ||
                           item.es_multiproposito === 1 ||
-                          item.aplica_colacion === 1) && (
+                          item.aplica_colacion === 1 ||
+                          scheduledActivities.length > 0) && (
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             {item.nivel_piso && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
@@ -1015,6 +1403,20 @@ export default function EspaciosPanel({
                             {item.aplica_colacion === 1 && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border tabular-nums bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60">
                                 Colación {item.colacion_inicio || '13:00'}–{item.colacion_fin || '14:00'}
+                              </span>
+                            )}
+                            {scheduledActivities.length > 0 && (
+                              <span
+                                title={scheduledActivities
+                                  .map((a) => a.nombre)
+                                  .filter(Boolean)
+                                  .join(', ')}
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border tabular-nums bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60"
+                              >
+                                {scheduledActivities.length}{' '}
+                                {scheduledActivities.length === 1
+                                  ? 'actividad programada'
+                                  : 'actividades programadas'}
                               </span>
                             )}
                           </div>

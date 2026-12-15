@@ -26,6 +26,9 @@ export interface QuickEntryEspacioInfo {
   tipo?: string | null;
   nivel_piso?: string | null;
   estado_operativo?: string | null;
+  aplica_colacion?: number | null;
+  colacion_inicio?: string | null;
+  colacion_fin?: string | null;
 }
 
 interface QuickEntryModalProps {
@@ -58,6 +61,39 @@ function normalizeSpaceText(value?: string | null): string {
 function getEspacioNivel(nivel?: string | null): string {
   const trimmed = nivel?.trim();
   return trimmed ? trimmed : 'Piso 1';
+}
+
+function normalizeHHMM(raw?: string | null): string | null {
+  if (!raw) return null;
+  const match = raw.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+function getEffectiveHHMM(horaInicio?: string): string {
+  const normalized = normalizeHHMM(horaInicio);
+  if (normalized) return normalized;
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function isInColacionWindow(esp: QuickEntryEspacioInfo, currentHHMM: string): boolean {
+  if (esp.aplica_colacion !== 1) return false;
+  const inicio = normalizeHHMM(esp.colacion_inicio) ?? '13:00';
+  const fin = normalizeHHMM(esp.colacion_fin) ?? '14:00';
+  return inicio <= currentHHMM && currentHHMM < fin;
 }
 
 function isOperationalSpace(estado?: string | null): boolean {
@@ -166,6 +202,7 @@ export default function QuickEntryModal({
   const [sessionCount, setSessionCount] = useState(0);
   const [selectedNivel, setSelectedNivel] = useState<string>('__all__');
   const [spaceSearch, setSpaceSearch] = useState('');
+  const [soloDisponiblesAhora, setSoloDisponiblesAhora] = useState(true);
 
   const rutInputRef = useRef<HTMLInputElement | null>(null);
   const nombreInputRef = useRef<HTMLInputElement | null>(null);
@@ -204,6 +241,7 @@ export default function QuickEntryModal({
       setSessionCount(0);
       setSelectedNivel('__all__');
       setSpaceSearch('');
+      setSoloDisponiblesAhora(true);
       resetForm(true);
     } else {
       if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
@@ -386,16 +424,20 @@ export default function QuickEntryModal({
   const operationalEspacios = (espacios ?? []).filter((esp) =>
     isOperationalSpace(esp.estado_operativo)
   );
+  const currentHHMM = getEffectiveHHMM(turno.horaInicio);
+  const availableEspacios = soloDisponiblesAhora
+    ? operationalEspacios.filter((esp) => !isInColacionWindow(esp, currentHHMM))
+    : operationalEspacios;
   const showSpaceSwitcher = Boolean(
     espacios && espacios.length > 0 && onSelectEspacio && operationalEspacios.length > 0
   );
   const niveles = Array.from(
-    new Set(operationalEspacios.map((esp) => getEspacioNivel(esp.nivel_piso)))
+    new Set(availableEspacios.map((esp) => getEspacioNivel(esp.nivel_piso)))
   ).sort((a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }));
   const effectiveNivel =
     selectedNivel !== '__all__' && niveles.includes(selectedNivel) ? selectedNivel : '__all__';
   const spaceSearchNorm = normalizeSpaceText(spaceSearch);
-  const filteredEspacios = operationalEspacios.filter((esp) => {
+  const filteredEspacios = availableEspacios.filter((esp) => {
     if (effectiveNivel !== '__all__' && getEspacioNivel(esp.nivel_piso) !== effectiveNivel) {
       return false;
     }
@@ -509,68 +551,110 @@ export default function QuickEntryModal({
                 )}
               </div>
 
-              <div className="relative w-full sm:w-44 shrink-0">
-                <svg
-                  className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={soloDisponiblesAhora}
+                  onClick={() => setSoloDisponiblesAhora((prev) => !prev)}
+                  title={
+                    soloDisponiblesAhora
+                      ? 'Ocultando salas en horario de colación. Clic para ver todas.'
+                      : 'Mostrando todas las salas operativas. Clic para ocultar salas en colación.'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer shrink-0 ${
+                    soloDisponiblesAhora
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                      : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  }`}
                 >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-                <input
-                  ref={spaceSearchRef}
-                  type="text"
-                  value={spaceSearch}
-                  onChange={(e) => setSpaceSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const firstMatch = filteredEspacios[0];
-                      if (firstMatch) {
-                        onSelectEspacio?.(String(firstMatch.id));
-                        setSpaceSearch('');
-                        rutInputRef.current?.focus();
-                      }
-                    }
-                  }}
-                  placeholder="Buscar sala (F3)..."
-                  aria-label="Buscar sala"
-                  className="w-full pl-7 pr-6 py-1 rounded-md text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
-                />
-                {spaceSearch && (
-                  <button
-                    type="button"
-                    aria-label="Limpiar búsqueda de sala"
-                    onClick={() => {
-                      setSpaceSearch('');
-                      spaceSearchRef.current?.focus();
-                    }}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      soloDisponiblesAhora ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                    }`}
+                  />
+                  <span>Solo disponibles ahora</span>
+                </button>
+
+                <div className="relative flex-1 sm:w-40 shrink-0">
+                  <svg
+                    className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   >
-                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                  </button>
-                )}
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    ref={spaceSearchRef}
+                    type="text"
+                    value={spaceSearch}
+                    onChange={(e) => setSpaceSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const firstMatch = filteredEspacios[0];
+                        if (firstMatch) {
+                          onSelectEspacio?.(String(firstMatch.id));
+                          setSpaceSearch('');
+                          rutInputRef.current?.focus();
+                        }
+                      }
+                    }}
+                    placeholder="Buscar sala (F3)..."
+                    aria-label="Buscar sala"
+                    className="w-full pl-7 pr-6 py-1 rounded-md text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
+                  />
+                  {spaceSearch && (
+                    <button
+                      type="button"
+                      aria-label="Limpiar búsqueda de sala"
+                      onClick={() => {
+                        setSpaceSearch('');
+                        spaceSearchRef.current?.focus();
+                      }}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                    >
+                      <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
             {filteredEspacios.length === 0 ? (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 py-0.5">
-                Sin salas que coincidan con &ldquo;{spaceSearch.trim()}&rdquo;.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-0.5">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {spaceSearch.trim()
+                    ? `Sin salas que coincidan con “${spaceSearch.trim()}”.`
+                    : soloDisponiblesAhora
+                    ? 'Todas las salas operativas están en horario de colación.'
+                    : 'No hay salas disponibles.'}
+                </p>
+                {soloDisponiblesAhora && (
+                  <button
+                    type="button"
+                    onClick={() => setSoloDisponiblesAhora(false)}
+                    className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    Ver todas
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto">
                 {filteredEspacios.map((esp) => {
                   const espIdStr = String(esp.id);
                   const isSelected = espIdStr === String(selectedEspacioId ?? '');
                   const espTone = getSpaceTone(esp.nombre, esp.tipo);
+                  const inColacion = isInColacionWindow(esp, currentHHMM);
                   return (
                     <button
                       key={esp.id}
@@ -582,6 +666,11 @@ export default function QuickEntryModal({
                         }, 10);
                       }}
                       aria-pressed={isSelected}
+                      title={
+                        inColacion
+                          ? `${esp.nombre} (En colación ${normalizeHHMM(esp.colacion_inicio) ?? '13:00'}–${normalizeHHMM(esp.colacion_fin) ?? '14:00'})`
+                          : esp.nombre
+                      }
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
                         isSelected
                           ? espTone.pillActive
@@ -594,6 +683,17 @@ export default function QuickEntryModal({
                         }`}
                       />
                       <span className="truncate max-w-[160px]">{esp.nombre}</span>
+                      {inColacion && (
+                        <span
+                          className={`text-[10px] px-1 py-px rounded ${
+                            isSelected
+                              ? 'bg-white/20 text-current'
+                              : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
+                          }`}
+                        >
+                          Colación
+                        </span>
+                      )}
                     </button>
                   );
                 })}
