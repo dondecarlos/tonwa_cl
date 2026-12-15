@@ -15,6 +15,7 @@ import MonitoreoPanel from './MonitoreoPanel';
 import TurnosLaboralesPanel from './TurnosLaboralesPanel';
 import MantenimientoPanel from './MantenimientoPanel';
 import InventarioPanel from './InventarioPanel';
+import TicketeraPanel, { type AreaTicket } from './TicketeraPanel';
 import ResponsablesPanel from './ResponsablesPanel';
 import BitacoraPanel from './BitacoraPanel';
 import DashboardGeneralPanel from './DashboardGeneralPanel';
@@ -72,6 +73,18 @@ interface DiaEspecialInfo {
   jornada?: 'dia_completo' | 'manana' | 'tarde';
   motivo: string;
 }
+
+const TICKET_AREA_BY_SECTION: Partial<Record<NavSection, 'todas' | AreaTicket>> = {
+  tickets_general: 'todas',
+  tickets_inventario: 'inventario',
+  tickets_aseo: 'aseo',
+  tickets_seguridad: 'seguridad',
+  tickets_mantenimiento: 'mantenimiento',
+  tickets_profesores: 'profesores',
+  tickets_administrativo: 'administrativo',
+  tickets_comunicados: 'comunicados',
+  tickets_objetos_perdidos: 'objetos_perdidos',
+};
 
 const JORNADA_LABELS: Record<'dia_completo' | 'manana' | 'tarde', string> = {
   dia_completo: 'Día completo',
@@ -652,8 +665,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             <MantenimientoPanel canEdit={canEditSection('mantenimiento')} />
           ) : (effectiveActiveSection === 'inventario' ||
               effectiveActiveSection === 'inventario_prestamos' ||
-              effectiveActiveSection === 'inventario_trazabilidad' ||
-              effectiveActiveSection === 'inventario_ticketera') &&
+              effectiveActiveSection === 'inventario_trazabilidad') &&
             canViewSection(effectiveActiveSection) ? (
             <InventarioPanel
               user={user}
@@ -663,10 +675,15 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   ? 'prestamos'
                   : effectiveActiveSection === 'inventario_trazabilidad'
                     ? 'movimientos'
-                    : effectiveActiveSection === 'inventario_ticketera'
-                      ? 'ticketera'
-                      : 'stock'
+                    : 'stock'
               }
+            />
+          ) : TICKET_AREA_BY_SECTION[effectiveActiveSection] &&
+            canViewSection(effectiveActiveSection) ? (
+            <TicketeraPanel
+              key={effectiveActiveSection}
+              areaInicial={TICKET_AREA_BY_SECTION[effectiveActiveSection]}
+              canManage={canEditSection(effectiveActiveSection)}
             />
           ) : effectiveActiveSection === 'bitacora' &&
             canViewSection('bitacora') ? (
