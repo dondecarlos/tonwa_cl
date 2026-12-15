@@ -20,7 +20,27 @@ export type EstadoTicket =
   | 'rechazada'
   | 'cancelada'
   | 'entregada'
-  | 'devuelta';
+  | 'devuelta'
+  | 'escalada'
+  | 'cerrada';
+
+export interface TicketHistorialItem {
+  id?: number;
+  ticket_id?: number;
+  accion: string;
+  estado_anterior?: string | null;
+  estado_nuevo?: string | null;
+  usuario?: string;
+  usuario_nombre?: string;
+  rol?: string;
+  usuario_rol?: string;
+  mensaje?: string | null;
+  observacion?: string | null;
+  detalle?: string | null;
+  created_at?: string;
+  fecha_hora?: string;
+  timestamp?: string;
+}
 
 export interface TicketItem {
   id: number;
@@ -53,6 +73,9 @@ export interface Ticket {
   observacion_respuesta: string;
   respondido_por: string;
   calendario_evento_id: number | null;
+  ticket_referencia_id?: number | null;
+  ticket_referencia_folio?: string | null;
+  historial?: TicketHistorialItem[];
   created_at: string;
   updated_at: string;
   items: TicketItem[];
@@ -94,6 +117,14 @@ const ESTADO_STYLES: Record<EstadoTicket, { label: string; cls: string }> = {
   devuelta: {
     label: 'Devuelta',
     cls: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+  },
+  escalada: {
+    label: 'Escalada',
+    cls: 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+  },
+  cerrada: {
+    label: 'Cerrada',
+    cls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700',
   },
 };
 
@@ -189,6 +220,125 @@ const AREA_HELP_BULLETS: Record<'todas' | AreaTicket, [string, string, string]> 
   ],
 };
 
+const HISTORIAL_ACCION_LABELS: Record<string, string> = {
+  creada: 'Solicitud creada',
+  crear: 'Solicitud creada',
+  TICKET_CREAR: 'Solicitud creada',
+  aprobar: 'Solicitud aprobada',
+  aprobada: 'Solicitud aprobada',
+  TICKET_APROBAR: 'Solicitud aprobada',
+  observar: 'Observada (ajuste parcial)',
+  observada_parcial: 'Observada (ajuste parcial)',
+  TICKET_OBSERVAR: 'Observada (ajuste parcial)',
+  aceptar_observacion: 'Disponibilidad parcial aceptada',
+  TICKET_ACEPTAR_OBSERVACION: 'Disponibilidad parcial aceptada',
+  reenviar: 'Solicitud corregida y reenviada',
+  TICKET_REENVIAR: 'Solicitud corregida y reenviada',
+  rechazar: 'Solicitud rechazada',
+  rechazada: 'Solicitud rechazada',
+  TICKET_RECHAZAR: 'Solicitud rechazada',
+  cancelar: 'Solicitud cancelada',
+  cancelada: 'Solicitud cancelada',
+  TICKET_CANCELAR: 'Solicitud cancelada',
+  entregar: 'Insumos entregados',
+  entregada: 'Insumos entregados',
+  TICKET_ENTREGAR: 'Insumos entregados',
+  devolver: 'Devolución registrada',
+  devuelta: 'Devolución registrada',
+  TICKET_DEVOLVER: 'Devolución registrada',
+  escalar: 'Solicitud escalada',
+  escalada: 'Solicitud escalada',
+  TICKET_ESCALAR: 'Solicitud escalada',
+  cerrar: 'Solicitud cerrada',
+  cerrada: 'Solicitud cerrada',
+  TICKET_CERRAR: 'Solicitud cerrada',
+};
+
+function getHistorialDotCls(accion: string): string {
+  const key = accion.toLowerCase();
+  if (key.includes('rechaz') || key.includes('escal') || key.includes('cancel')) {
+    return 'bg-red-500 border-red-200 dark:border-red-900';
+  }
+  if (key.includes('observ')) {
+    return 'bg-amber-500 border-amber-200 dark:border-amber-900';
+  }
+  if (key.includes('aprob') || key.includes('acept') || key.includes('devolv')) {
+    return 'bg-emerald-500 border-emerald-200 dark:border-emerald-900';
+  }
+  return 'bg-zinc-400 dark:bg-zinc-500 border-zinc-200 dark:border-zinc-700';
+}
+
+type StepStatus = 'done' | 'active' | 'warn' | 'danger' | 'pending';
+
+interface FlujoStep {
+  label: string;
+  status: StepStatus;
+}
+
+function buildFlujoSeguimiento(estado: EstadoTicket): {
+  isTerminalError: boolean;
+  terminalLabel: string;
+  steps: FlujoStep[];
+} {
+  if (estado === 'rechazada' || estado === 'cancelada') {
+    return {
+      isTerminalError: true,
+      terminalLabel: estado === 'rechazada' ? 'Rechazada' : 'Cancelada',
+      steps: [],
+    };
+  }
+
+  const step2Label =
+    estado === 'observada_parcial'
+      ? 'Observada'
+      : estado === 'escalada'
+        ? 'Escalada'
+        : 'En gestión';
+
+  const step2Status: StepStatus =
+    estado === 'pendiente'
+      ? 'warn'
+      : estado === 'observada_parcial'
+        ? 'warn'
+        : estado === 'escalada'
+          ? 'danger'
+          : 'done';
+
+  const step3Status: StepStatus =
+    estado === 'aprobada'
+      ? 'active'
+      : estado === 'entregada' || estado === 'devuelta' || estado === 'cerrada'
+        ? 'done'
+        : 'pending';
+
+  const step4Label =
+    estado === 'cerrada'
+      ? 'Cerrada'
+      : estado === 'devuelta'
+        ? 'Devuelta'
+        : estado === 'entregada'
+          ? 'Entregada'
+          : 'Cerrada / Finalizada';
+
+  const step4Status: StepStatus =
+    estado === 'cerrada' || estado === 'devuelta'
+      ? 'done'
+      : estado === 'entregada'
+        ? 'active'
+        : 'pending';
+
+  return {
+    isTerminalError: false,
+    terminalLabel: '',
+    steps: [
+      { label: 'Creada', status: 'done' },
+      { label: step2Label, status: step2Status },
+      { label: 'Aprobada', status: step3Status },
+      { label: step4Label, status: step4Status },
+    ],
+  };
+}
+
 export default function TicketeraPanel({
   areaInicial = 'todas',
   canManage = false,
@@ -201,13 +351,15 @@ export default function TicketeraPanel({
   const [error, setError] = useState('');
   const [filtroArea, setFiltroArea] = useState<'todas' | AreaTicket>(areaInicial);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
+  const [viewMode, setViewMode] = useState<'lista' | 'kanban'>('lista');
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const [respondingTicket, setRespondingTicket] = useState<Ticket | null>(null);
-  const [respondMode, setRespondMode] = useState<'observar' | 'rechazar'>('observar');
+  const [respondMode, setRespondMode] = useState<'observar' | 'rechazar' | 'escalar'>('observar');
   const [obsTexto, setObsTexto] = useState('');
   const [ajustesQty, setAjustesQty] = useState<Record<number, number>>({});
+  const [expandedTraceIds, setExpandedTraceIds] = useState<Record<number, boolean>>({});
 
   // Edición y reenvío cuando un ticket fue observado
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
@@ -221,6 +373,7 @@ export default function TicketeraPanel({
   const [newPrioridad, setNewPrioridad] = useState<PrioridadTicket>('normal');
   const [newRolesDestino, setNewRolesDestino] = useState<string>('todos');
   const [newDifundirCalendarios, setNewDifundirCalendarios] = useState<boolean>(true);
+  const [newTicketRefId, setNewTicketRefId] = useState<string>('');
   const [newTitulo, setNewTitulo] = useState('');
   const [newEspacio, setNewEspacio] = useState('');
   const [newFecha, setNewFecha] = useState(() => new Date().toISOString().slice(0, 10));
@@ -289,7 +442,7 @@ export default function TicketeraPanel({
     }
   };
 
-  const abrirRespuesta = (ticket: Ticket, mode: 'observar' | 'rechazar') => {
+  const abrirRespuesta = (ticket: Ticket, mode: 'observar' | 'rechazar' | 'escalar') => {
     setRespondingTicket(ticket);
     setRespondMode(mode);
     setObsTexto('');
@@ -298,6 +451,10 @@ export default function TicketeraPanel({
       map[it.id] = it.cantidad_aprobada ?? it.cantidad_solicitada;
     }
     setAjustesQty(map);
+  };
+
+  const toggleTrazabilidad = (ticketId: number) => {
+    setExpandedTraceIds((prev) => ({ ...prev, [ticketId]: !prev[ticketId] }));
   };
 
   const agregarInsumoALista = () => {
@@ -354,6 +511,14 @@ export default function TicketeraPanel({
         payload.difundir_calendarios = newDifundirCalendarios;
       }
 
+      const refTicket = newTicketRefId
+        ? tickets.find((tk) => String(tk.id) === newTicketRefId)
+        : undefined;
+      if (refTicket) {
+        payload.ticket_referencia_id = refTicket.id;
+        payload.ticket_referencia_folio = refTicket.folio;
+      }
+
       const res = await fetch('/api/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -365,6 +530,7 @@ export default function TicketeraPanel({
       setNewPrioridad('normal');
       setNewRolesDestino('todos');
       setNewDifundirCalendarios(true);
+      setNewTicketRefId('');
       setNewTitulo('');
       setNewObs('');
       setNewItems([]);
@@ -687,6 +853,24 @@ export default function TicketeraPanel({
             />
           </div>
 
+          <div>
+            <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              Ticket de referencia anterior (opcional)
+            </label>
+            <select
+              value={newTicketRefId}
+              onChange={(e) => setNewTicketRefId(e.target.value)}
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
+            >
+              <option value="">Sin ticket de referencia</option>
+              {tickets.map((tk) => (
+                <option key={tk.id} value={String(tk.id)}>
+                  {tk.folio} — {tk.titulo}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -727,11 +911,39 @@ export default function TicketeraPanel({
           <option value="todos">Todos los estados</option>
           <option value="pendiente">Pendientes</option>
           <option value="observada_parcial">Observadas (Parcial)</option>
+          <option value="escalada">Escaladas</option>
           <option value="aprobada">Aprobadas</option>
           <option value="entregada">Entregadas</option>
           <option value="devuelta">Devueltas</option>
+          <option value="cerrada">Cerradas</option>
           <option value="rechazada">Rechazadas</option>
+          <option value="cancelada">Canceladas</option>
         </select>
+
+        <div className="ml-auto inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode('lista')}
+            className={`px-3 py-1 rounded-md font-medium transition cursor-pointer ${
+              viewMode === 'lista'
+                ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-xs'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            Lista
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('kanban')}
+            className={`px-3 py-1 rounded-md font-medium transition cursor-pointer ${
+              viewMode === 'kanban'
+                ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-xs'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            Tablero Kanban
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -741,12 +953,20 @@ export default function TicketeraPanel({
       )}
 
       {respondingTicket && (
-        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
+        <div
+          className={`rounded-xl border bg-white dark:bg-zinc-900 p-4 space-y-3 ${
+            respondMode === 'observar'
+              ? 'border-amber-300 dark:border-amber-800'
+              : 'border-red-300 dark:border-red-800'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {respondMode === 'observar'
                 ? `Ajustar disponibilidad y observar — ${respondingTicket.folio}`
-                : `Rechazar solicitud — ${respondingTicket.folio}`}
+                : respondMode === 'escalar'
+                  ? `Escalar solicitud — ${respondingTicket.folio}`
+                  : `Rechazar solicitud — ${respondingTicket.folio}`}
             </h4>
             <button
               type="button"
@@ -796,7 +1016,9 @@ export default function TicketeraPanel({
             <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
               {respondMode === 'observar'
                 ? 'Observación para el solicitante (obligatoria)'
-                : 'Motivo del rechazo (obligatorio)'}
+                : respondMode === 'escalar'
+                  ? 'Motivo del escalamiento (obligatorio)'
+                  : 'Motivo del rechazo (obligatorio)'}
             </label>
             <textarea
               rows={2}
@@ -805,7 +1027,9 @@ export default function TicketeraPanel({
               placeholder={
                 respondMode === 'observar'
                   ? 'Ej: Solo disponemos de 4 balones para esa hora. ¿Confirmas la reserva con 4?'
-                  : 'Ej: Sin stock disponible para la fecha solicitada'
+                  : respondMode === 'escalar'
+                    ? 'Ej: Requiere autorización de dirección o intervención de otra jefatura'
+                    : 'Ej: Sin stock disponible para la fecha solicitada'
               }
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
             />
@@ -825,10 +1049,14 @@ export default function TicketeraPanel({
               onClick={() =>
                 ejecutarAccion(respondingTicket.id, respondMode, {
                   observacion_respuesta: obsTexto.trim(),
-                  items: respondingTicket.items.map((it) => ({
-                    id: it.id,
-                    cantidad_aprobada: ajustesQty[it.id] ?? it.cantidad_solicitada,
-                  })),
+                  ...(respondMode === 'observar'
+                    ? {
+                        items: respondingTicket.items.map((it) => ({
+                          id: it.id,
+                          cantidad_aprobada: ajustesQty[it.id] ?? it.cantidad_solicitada,
+                        })),
+                      }
+                    : {}),
                 })
               }
               className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer ${
@@ -837,7 +1065,11 @@ export default function TicketeraPanel({
                   : 'bg-red-600 hover:bg-red-500'
               }`}
             >
-              {respondMode === 'observar' ? 'Enviar observación' : 'Confirmar rechazo'}
+              {respondMode === 'observar'
+                ? 'Enviar observación'
+                : respondMode === 'escalar'
+                  ? 'Confirmar escalamiento'
+                  : 'Confirmar rechazo'}
             </button>
           </div>
         </div>
@@ -849,10 +1081,134 @@ export default function TicketeraPanel({
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 py-10 text-center text-xs text-zinc-500">
           No hay solicitudes para los filtros seleccionados.
         </div>
+      ) : viewMode === 'kanban' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
+          {[
+            {
+              key: 'pendiente',
+              title: 'Pendientes',
+              badgeCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+              items: tickets.filter((t) => t.estado === 'pendiente'),
+            },
+            {
+              key: 'gestion',
+              title: 'Observadas / Escaladas',
+              badgeCls: 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+              items: tickets.filter((t) => t.estado === 'observada_parcial' || t.estado === 'escalada'),
+            },
+            {
+              key: 'aprobada',
+              title: 'Aprobadas / En Curso',
+              badgeCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+              items: tickets.filter((t) => t.estado === 'aprobada' || t.estado === 'entregada'),
+            },
+            {
+              key: 'cerrada',
+              title: 'Finalizadas / Cerradas',
+              badgeCls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+              items: tickets.filter(
+                (t) =>
+                  t.estado === 'devuelta' ||
+                  t.estado === 'cerrada' ||
+                  t.estado === 'rechazada' ||
+                  t.estado === 'cancelada'
+              ),
+            },
+          ].map((col) => (
+            <div
+              key={col.key}
+              className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50 p-3 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                  {col.title}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold tabular-nums ${col.badgeCls}`}>
+                  {col.items.length}
+                </span>
+              </div>
+              {col.items.length === 0 ? (
+                <div className="py-6 text-center text-[11px] text-zinc-400">
+                  Sin tickets
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {col.items.map((t) => {
+                    const st = ESTADO_STYLES[t.estado] ?? ESTADO_STYLES.pendiente;
+                    return (
+                      <div
+                        key={t.id}
+                        className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 space-y-2 shadow-xs"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {t.folio}
+                          </span>
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${st.cls}`}>
+                            {st.label}
+                          </span>
+                        </div>
+                        <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
+                          {t.titulo}
+                        </div>
+                        <div className="flex flex-wrap gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
+                          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                            {AREA_LABELS[t.area_destino] ?? t.area_destino}
+                          </span>
+                          {t.ticket_referencia_folio && (
+                            <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono">
+                              Ref: {t.ticket_referencia_folio}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                          {t.solicitante_nombre}
+                          {t.fecha_actividad ? ` · ${t.fecha_actividad}` : ''}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+                          {t.estado === 'pendiente' && canManage && (
+                            <button
+                              type="button"
+                              disabled={busyId === t.id}
+                              onClick={() => ejecutarAccion(t.id, 'aprobar')}
+                              className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer"
+                            >
+                              Aprobar
+                            </button>
+                          )}
+                          {t.estado === 'pendiente' && canManage && (
+                            <button
+                              type="button"
+                              disabled={busyId === t.id}
+                              onClick={() => abrirRespuesta(t, 'observar')}
+                              className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-medium cursor-pointer"
+                            >
+                              Observar
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('lista')}
+                            className="ml-auto px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                          >
+                            Ver detalle
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="space-y-3">
           {tickets.map((t) => {
             const st = ESTADO_STYLES[t.estado] ?? ESTADO_STYLES.pendiente;
+            const flujo = buildFlujoSeguimiento(t.estado);
+            const isTraceOpen = Boolean(expandedTraceIds[t.id]);
+            const historialList = t.historial ?? [];
             return (
               <div
                 key={t.id}
@@ -864,6 +1220,11 @@ export default function TicketeraPanel({
                       <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         {t.folio}
                       </span>
+                      {t.ticket_referencia_folio && (
+                        <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+                          Ref: {t.ticket_referencia_folio}
+                        </span>
+                      )}
                       <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-700 dark:text-zinc-300">
                         {AREA_LABELS[t.area_destino] ?? t.area_destino}
                       </span>
@@ -892,6 +1253,73 @@ export default function TicketeraPanel({
                       {t.titulo}
                     </h4>
                   </div>
+                </div>
+
+                {/* Flujo de Seguimiento compacto */}
+                <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Flujo de Seguimiento
+                    </span>
+                    {flujo.isTerminalError && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/60 px-2 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-300">
+                        {flujo.terminalLabel}
+                      </span>
+                    )}
+                  </div>
+                  {flujo.isTerminalError ? (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        Creada
+                      </span>
+                      <span className="h-0.5 flex-1 rounded-full bg-red-200 dark:bg-red-900/70" />
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-red-700 dark:text-red-300">
+                        <span className="h-2 w-2 rounded-full bg-red-500" />
+                        {flujo.terminalLabel}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      {flujo.steps.map((step, idx) => {
+                        const dotCls =
+                          step.status === 'done' || step.status === 'active'
+                            ? 'bg-emerald-500'
+                            : step.status === 'warn'
+                              ? 'bg-amber-500'
+                              : step.status === 'danger'
+                                ? 'bg-red-500'
+                                : 'bg-zinc-300 dark:bg-zinc-700';
+                        const textCls =
+                          step.status === 'done' || step.status === 'active'
+                            ? 'text-emerald-700 dark:text-emerald-300 font-medium'
+                            : step.status === 'warn'
+                              ? 'text-amber-700 dark:text-amber-300 font-medium'
+                              : step.status === 'danger'
+                                ? 'text-red-700 dark:text-red-300 font-semibold'
+                                : 'text-zinc-400 dark:text-zinc-500';
+                        const barCls =
+                          step.status === 'done'
+                            ? 'bg-emerald-400 dark:bg-emerald-700'
+                            : step.status === 'warn'
+                              ? 'bg-amber-300 dark:bg-amber-800'
+                              : step.status === 'danger'
+                                ? 'bg-red-300 dark:bg-red-800'
+                                : 'bg-zinc-200 dark:bg-zinc-800';
+                        return (
+                          <div key={idx} className="flex items-center gap-1.5 flex-1 last:flex-none">
+                            <span className={`inline-flex items-center gap-1 text-[11px] whitespace-nowrap ${textCls}`}>
+                              <span className={`h-2 w-2 rounded-full shrink-0 ${dotCls}`} />
+                              {step.label}
+                            </span>
+                            {idx < flujo.steps.length - 1 && (
+                              <span className={`h-0.5 flex-1 min-w-[12px] rounded-full ${barCls}`} />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Resumen estructurado para identificar de inmediato qué es cada ticket */}
@@ -1036,7 +1464,7 @@ export default function TicketeraPanel({
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   {t.estado === 'pendiente' && canManage && (
                     <>
                       <button
@@ -1054,6 +1482,14 @@ export default function TicketeraPanel({
                         className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50 cursor-pointer"
                       >
                         Observar / Ajustar cantidad
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === t.id}
+                        onClick={() => abrirRespuesta(t, 'escalar')}
+                        className="rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50 cursor-pointer"
+                      >
+                        Escalar
                       </button>
                       <button
                         type="button"
@@ -1088,6 +1524,16 @@ export default function TicketeraPanel({
                       >
                         Aceptar disponibilidad (Crear en Calendario)
                       </button>
+                      {canManage && (
+                        <button
+                          type="button"
+                          disabled={busyId === t.id}
+                          onClick={() => abrirRespuesta(t, 'escalar')}
+                          className="rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50 cursor-pointer"
+                        >
+                          Escalar
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={busyId === t.id}
@@ -1120,7 +1566,87 @@ export default function TicketeraPanel({
                       Registrar Devolución (Restaurar stock)
                     </button>
                   )}
+
+                  {canManage &&
+                    (t.estado === 'aprobada' ||
+                      t.estado === 'entregada' ||
+                      t.estado === 'devuelta' ||
+                      t.estado === 'escalada') && (
+                      <button
+                        type="button"
+                        disabled={busyId === t.id}
+                        onClick={() => ejecutarAccion(t.id, 'cerrar')}
+                        className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        Cerrar
+                      </button>
+                    )}
+
+                  <button
+                    type="button"
+                    onClick={() => toggleTrazabilidad(t.id)}
+                    aria-expanded={isTraceOpen}
+                    className="ml-auto rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Ver trazabilidad ({historialList.length}) {isTraceOpen ? '▲' : '▼'}
+                  </button>
                 </div>
+
+                {isTraceOpen && (
+                  <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
+                      Historial de Trazabilidad
+                    </div>
+                    {historialList.length === 0 ? (
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Sin eventos de trazabilidad registrados aún.
+                      </div>
+                    ) : (
+                      <ol className="relative border-l border-zinc-200 dark:border-zinc-800 ml-1.5 pl-4 space-y-3">
+                        {historialList.map((h, idx) => {
+                          const accionLabel =
+                            HISTORIAL_ACCION_LABELS[h.accion] ?? h.accion;
+                          const actor = h.usuario || h.usuario_nombre || 'Sistema';
+                          const rol = h.rol || h.usuario_rol || '';
+                          const fecha = h.created_at || h.fecha_hora || h.timestamp || '';
+                          const msg = h.mensaje || h.observacion || h.detalle || '';
+                          return (
+                            <li key={h.id ?? idx} className="relative text-xs">
+                              <span
+                                className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border ${getHistorialDotCls(h.accion)}`}
+                              />
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                                    {accionLabel}
+                                  </span>
+                                  <span className="text-zinc-600 dark:text-zinc-300">
+                                    · {actor}
+                                  </span>
+                                  {rol && (
+                                    <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
+                                      {rol}
+                                    </span>
+                                  )}
+                                </div>
+                                {fecha && (
+                                  <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                    {fecha}
+                                  </span>
+                                )}
+                              </div>
+                              {msg && (
+                                <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">
+                                  {msg}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

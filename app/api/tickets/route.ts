@@ -28,6 +28,8 @@ export const ESTADOS_TICKET = [
   'cancelada',
   'entregada',
   'devuelta',
+  'escalada',
+  'cerrada',
 ] as const;
 
 export type AreaTicket = (typeof AREAS_TICKET)[number];
@@ -42,6 +44,17 @@ export interface TicketItemRow {
   cantidad_solicitada: number;
   cantidad_aprobada: number | null;
   observacion_item: string;
+}
+
+export interface TicketHistorialRow {
+  id: number;
+  ticket_id: number;
+  accion: string;
+  estado_resultante: EstadoTicket;
+  usuario_nombre: string;
+  usuario_rol: string;
+  mensaje: string;
+  created_at: string;
 }
 
 export interface TicketRow {
@@ -65,14 +78,18 @@ export interface TicketRow {
   calendario_evento_id: number | null;
   roles_destino: string;
   difundir_calendarios: number;
+  ticket_referencia_id: number | null;
+  ticket_referencia_folio: string;
   created_at: string;
   updated_at: string;
   items: TicketItemRow[];
+  historial: TicketHistorialRow[];
 }
 
 interface TicketMemoryStore {
   nextTicketId: number;
   nextItemId: number;
+  nextHistorialId: number;
   tickets: TicketRow[];
 }
 
@@ -85,6 +102,7 @@ export function getTicketsMemoryStore(): TicketMemoryStore {
     globalForTickets.__tonwaTicketsMemoryStore = {
       nextTicketId: 1,
       nextItemId: 1,
+      nextHistorialId: 1,
       tickets: [],
     };
   }
@@ -126,6 +144,8 @@ export async function ensureTicketsTables(db: D1Database): Promise<void> {
         calendario_evento_id INTEGER,
         roles_destino TEXT NOT NULL DEFAULT 'todos',
         difundir_calendarios INTEGER NOT NULL DEFAULT 0,
+        ticket_referencia_id INTEGER,
+        ticket_referencia_folio TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`
@@ -152,6 +172,24 @@ export async function ensureTicketsTables(db: D1Database): Promise<void> {
     // Columna ya existe en tabla previa
   }
 
+  try {
+    await db
+      .prepare('ALTER TABLE solicitudes_tickets ADD COLUMN ticket_referencia_id INTEGER')
+      .run();
+  } catch {
+    // Columna ya existe en tabla previa
+  }
+
+  try {
+    await db
+      .prepare(
+        "ALTER TABLE solicitudes_tickets ADD COLUMN ticket_referencia_folio TEXT NOT NULL DEFAULT ''"
+      )
+      .run();
+  } catch {
+    // Columna ya existe en tabla previa
+  }
+
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS solicitudes_tickets_items (
@@ -165,6 +203,48 @@ export async function ensureTicketsTables(db: D1Database): Promise<void> {
       )`
     )
     .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS solicitudes_tickets_historial (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL,
+        accion TEXT NOT NULL,
+        estado_resultante TEXT NOT NULL,
+        usuario_nombre TEXT NOT NULL,
+        usuario_rol TEXT NOT NULL DEFAULT '',
+        mensaje TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+}
+
+export async function insertTicketHistorial(
+  db: D1Database,
+  entry: Omit<TicketHistorialRow, 'id'>
+): Promise<TicketHistorialRow> {
+  const res = await db
+    .prepare(
+      `INSERT INTO solicitudes_tickets_historial (
+        ticket_id, accion, estado_resultante, usuario_nombre, usuario_rol, mensaje, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      entry.ticket_id,
+      entry.accion,
+      entry.estado_resultante,
+      entry.usuario_nombre,
+      entry.usuario_rol,
+      entry.mensaje,
+      entry.created_at
+    )
+    .run();
+
+  return {
+    id: Number(res.meta.last_row_id),
+    ...entry,
+  };
 }
 
 function buildFolio(seq: number): string {
@@ -228,11 +308,12 @@ export const GET = withApi(async (req: NextRequest) => {
   const rowsRes = await db
     .prepare(`SELECT * FROM solicitudes_tickets ${whereClause} ORDER BY id DESC LIMIT 200`)
     .bind(...params)
-    .all<Omit<TicketRow, 'items'>>();
+    .all<Omit<TicketRow, 'items' | 'historial'>>();
 
   const ticketRows = rowsRes.results ?? [];
   const ticketIds = ticketRows.map((t) => t.id);
   const itemsByTicket = new Map<number, TicketItemRow[]>();
+  const historialByTicket = new Map<number, TicketHistorialRow[]>();
 
   if (ticketIds.length > 0) {
     const placeholders = ticketIds.map(() => '?').join(',');
@@ -246,13 +327,29 @@ export const GET = withApi(async (req: NextRequest) => {
       list.push(item);
       itemsByTicket.set(item.ticket_id, list);
     }
+
+    const historialRes = await db
+      .prepare(
+        `SELECT * FROM solicitudes_tickets_historial WHERE ticket_id IN (${placeholders}) ORDER BY id ASC`
+      )
+      .bind(...ticketIds)
+      .all<TicketHistorialRow>();
+
+    for (const entry of historialRes.results ?? []) {
+      const list = historialByTicket.get(entry.ticket_id) ?? [];
+      list.push(entry);
+      historialByTicket.set(entry.ticket_id, list);
+    }
   }
 
   const tickets: TicketRow[] = ticketRows.map((row) => ({
     ...row,
     roles_destino: row.roles_destino ?? 'todos',
     difundir_calendarios: Number(row.difundir_calendarios ?? 0),
+    ticket_referencia_id: row.ticket_referencia_id ?? null,
+    ticket_referencia_folio: row.ticket_referencia_folio ?? '',
     items: itemsByTicket.get(row.id) ?? [],
+    historial: historialByTicket.get(row.id) ?? [],
   }));
 
   const resumen = {
@@ -328,6 +425,22 @@ export const POST = withApi(async (req: NextRequest) => {
     body?.difundir_calendarios === '1'
       ? 1
       : 0;
+  const ticketReferenciaIdRaw =
+    body?.ticket_referencia_id !== undefined &&
+    body?.ticket_referencia_id !== null &&
+    body?.ticket_referencia_id !== ''
+      ? Number(body.ticket_referencia_id)
+      : null;
+  const ticketReferenciaId =
+    ticketReferenciaIdRaw !== null &&
+    Number.isInteger(ticketReferenciaIdRaw) &&
+    ticketReferenciaIdRaw > 0
+      ? ticketReferenciaIdRaw
+      : null;
+  const ticketReferenciaFolio =
+    typeof body?.ticket_referencia_folio === 'string'
+      ? body.ticket_referencia_folio.trim().slice(0, 40)
+      : '';
 
   const rawItems = Array.isArray(body?.items) ? body.items : [];
   const parsedItems: Array<{
@@ -357,6 +470,11 @@ export const POST = withApi(async (req: NextRequest) => {
   const shouldBroadcast =
     areaDestino === 'comunicados' && difundirCalendarios === 1 && Boolean(fechaActividad);
   const initialEstado: EstadoTicket = shouldBroadcast ? 'aprobada' : 'pendiente';
+  const usuarioHistorialNombre = sessionUser.nombre || sessionUser.username;
+  const usuarioHistorialRol = sessionUser.rol || '';
+  const mensajeHistorialInicial =
+    observacionSolicitante ||
+    (shouldBroadcast ? 'Comunicado difundido a calendarios' : 'Solicitud creada');
   const db = await getTicketsD1();
 
   if (!db) {
@@ -372,6 +490,16 @@ export const POST = withApi(async (req: NextRequest) => {
       cantidad_aprobada: null,
       observacion_item: '',
     }));
+    const initialHistorial: TicketHistorialRow = {
+      id: store.nextHistorialId++,
+      ticket_id: id,
+      accion: 'creado',
+      estado_resultante: initialEstado,
+      usuario_nombre: usuarioHistorialNombre,
+      usuario_rol: usuarioHistorialRol,
+      mensaje: mensajeHistorialInicial,
+      created_at: now,
+    };
 
     const ticket: TicketRow = {
       id,
@@ -394,9 +522,12 @@ export const POST = withApi(async (req: NextRequest) => {
       calendario_evento_id: null,
       roles_destino: rolesDestino,
       difundir_calendarios: difundirCalendarios,
+      ticket_referencia_id: ticketReferenciaId,
+      ticket_referencia_folio: ticketReferenciaFolio,
       created_at: now,
       updated_at: now,
       items,
+      historial: [initialHistorial],
     };
     store.tickets.push(ticket);
     return NextResponse.json({ success: true, ticket }, { status: 201 });
@@ -418,8 +549,9 @@ export const POST = withApi(async (req: NextRequest) => {
         espacio_id, espacio_nombre, solicitante_nombre, solicitante_rut,
         fecha_actividad, hora_inicio, hora_fin, estado,
         observacion_solicitante, observacion_respuesta, respondido_por,
-        roles_destino, difundir_calendarios, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        roles_destino, difundir_calendarios, ticket_referencia_id, ticket_referencia_folio,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       folio,
@@ -440,6 +572,8 @@ export const POST = withApi(async (req: NextRequest) => {
       respondidoPorInit,
       rolesDestino,
       difundirCalendarios,
+      ticketReferenciaId,
+      ticketReferenciaFolio,
       now,
       now
     )
@@ -522,6 +656,16 @@ export const POST = withApi(async (req: NextRequest) => {
     }
   }
 
+  const initialHistorial = await insertTicketHistorial(db, {
+    ticket_id: ticketId,
+    accion: 'creado',
+    estado_resultante: initialEstado,
+    usuario_nombre: usuarioHistorialNombre,
+    usuario_rol: usuarioHistorialRol,
+    mensaje: mensajeHistorialInicial,
+    created_at: now,
+  });
+
   await registrarAuditoria({
     usuario: sessionUser.username,
     rol: sessionUser.rol,
@@ -551,9 +695,12 @@ export const POST = withApi(async (req: NextRequest) => {
     calendario_evento_id: calendarioEventoId,
     roles_destino: rolesDestino,
     difundir_calendarios: difundirCalendarios,
+    ticket_referencia_id: ticketReferenciaId,
+    ticket_referencia_folio: ticketReferenciaFolio,
     created_at: now,
     updated_at: now,
     items: savedItems,
+    historial: [initialHistorial],
   };
 
   return NextResponse.json({ success: true, ticket }, { status: 201 });
