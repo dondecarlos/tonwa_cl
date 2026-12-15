@@ -933,68 +933,30 @@ export default function InventarioPanel({
         </div>
       </div>
 
-      {/* Main Card with Internal Tabs */}
+      {/* Main Card */}
+      {activeTab === 'ticketera' ? (
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs">
+          <TicketeraPanel
+            areaInicial="inventario"
+            canManage={canEdit}
+            inventarioItems={items.map((i) => ({
+              id: i.id,
+              nombre: i.nombre,
+              stock_disponible: i.stock_disponible,
+            }))}
+            espacios={espacios}
+            onTicketUpdated={() => cargarInventario()}
+          />
+        </div>
+      ) : (
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
         <div className="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg text-xs">
-            <button
-              type="button"
-              onClick={() => setActiveTab('stock')}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                activeTab === 'stock'
-                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              <span>Catálogo y Stock</span>
-              <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
-                {items.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('prestamos')}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                activeTab === 'prestamos'
-                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              <span>En Préstamo / Ubicación</span>
-              {resumen.prestamos_activos > 0 && (
-                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold tabular-nums">
-                  {resumen.prestamos_activos}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('movimientos')}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                activeTab === 'movimientos'
-                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              <span>Trazabilidad</span>
-              <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
-                {movimientos.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('ticketera')}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                activeTab === 'ticketera'
-                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              <span>Ticketera</span>
-            </button>
+          <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            {activeTab === 'stock'
+              ? `Catálogo y Stock (${items.length})`
+              : activeTab === 'prestamos'
+                ? `En Préstamo / Ubicación (${resumen.prestamos_activos} activos)`
+                : `Trazabilidad (${movimientos.length})`}
           </div>
 
           {canEdit && (
@@ -1366,23 +1328,6 @@ export default function InventarioPanel({
           </div>
         )}
 
-        {/* TAB: TICKETERA */}
-        {activeTab === 'ticketera' && (
-          <div className="p-5">
-            <TicketeraPanel
-              areaInicial="inventario"
-              canManage={canEdit}
-              inventarioItems={items.map((i) => ({
-                id: i.id,
-                nombre: i.nombre,
-                stock_disponible: i.stock_disponible,
-              }))}
-              espacios={espacios}
-              onTicketUpdated={() => cargarInventario()}
-            />
-          </div>
-        )}
-
         {activeTab === 'movimientos' && (
           <>
             <div className="px-5 py-3 bg-zinc-50/70 dark:bg-zinc-950/40 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2.5">
@@ -1601,6 +1546,7 @@ export default function InventarioPanel({
           </>
         )}
       </div>
+      )}
 
       {/* Modal: Nuevo / Editar Insumo */}
       {itemModalOpen && (
