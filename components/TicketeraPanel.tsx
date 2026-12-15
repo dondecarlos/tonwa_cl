@@ -249,6 +249,8 @@ const HISTORIAL_ACCION_LABELS: Record<string, string> = {
   escalar: 'Solicitud escalada',
   escalada: 'Solicitud escalada',
   TICKET_ESCALAR: 'Solicitud escalada',
+  derivar: 'Derivado a otro departamento',
+  TICKET_DERIVAR: 'Derivado a otro departamento',
   cerrar: 'Solicitud cerrada',
   cerrada: 'Solicitud cerrada',
   TICKET_CERRAR: 'Solicitud cerrada',
@@ -356,7 +358,8 @@ export default function TicketeraPanel({
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const [respondingTicket, setRespondingTicket] = useState<Ticket | null>(null);
-  const [respondMode, setRespondMode] = useState<'observar' | 'rechazar' | 'escalar'>('observar');
+  const [respondMode, setRespondMode] = useState<'observar' | 'rechazar' | 'escalar' | 'derivar'>('observar');
+  const [derivarArea, setDerivarArea] = useState<AreaTicket>('general');
   const [obsTexto, setObsTexto] = useState('');
   const [ajustesQty, setAjustesQty] = useState<Record<number, number>>({});
   const [expandedTraceIds, setExpandedTraceIds] = useState<Record<number, boolean>>({});
@@ -442,10 +445,18 @@ export default function TicketeraPanel({
     }
   };
 
-  const abrirRespuesta = (ticket: Ticket, mode: 'observar' | 'rechazar' | 'escalar') => {
+  const abrirRespuesta = (
+    ticket: Ticket,
+    mode: 'observar' | 'rechazar' | 'escalar' | 'derivar'
+  ) => {
     setRespondingTicket(ticket);
     setRespondMode(mode);
     setObsTexto('');
+    if (mode === 'derivar') {
+      const nextArea =
+        AREA_OPTIONS.find((a) => a !== ticket.area_destino) ?? ticket.area_destino;
+      setDerivarArea(nextArea);
+    }
     const map: Record<number, number> = {};
     for (const it of ticket.items) {
       map[it.id] = it.cantidad_aprobada ?? it.cantidad_solicitada;
@@ -957,7 +968,9 @@ export default function TicketeraPanel({
           className={`rounded-xl border bg-white dark:bg-zinc-900 p-4 space-y-3 ${
             respondMode === 'observar'
               ? 'border-amber-300 dark:border-amber-800'
-              : 'border-red-300 dark:border-red-800'
+              : respondMode === 'derivar'
+                ? 'border-zinc-300 dark:border-zinc-700'
+                : 'border-red-300 dark:border-red-800'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -966,7 +979,9 @@ export default function TicketeraPanel({
                 ? `Ajustar disponibilidad y observar — ${respondingTicket.folio}`
                 : respondMode === 'escalar'
                   ? `Escalar solicitud — ${respondingTicket.folio}`
-                  : `Rechazar solicitud — ${respondingTicket.folio}`}
+                  : respondMode === 'derivar'
+                    ? `Derivar a otro departamento — ${respondingTicket.folio}`
+                    : `Rechazar solicitud — ${respondingTicket.folio}`}
             </h4>
             <button
               type="button"
@@ -976,6 +991,25 @@ export default function TicketeraPanel({
               Cerrar
             </button>
           </div>
+
+          {respondMode === 'derivar' && (
+            <div>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Departamento destino
+              </label>
+              <select
+                value={derivarArea}
+                onChange={(e) => setDerivarArea(e.target.value as AreaTicket)}
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
+              >
+                {AREA_OPTIONS.map((area) => (
+                  <option key={area} value={area}>
+                    {AREA_LABELS[area]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {respondMode === 'observar' && respondingTicket.items.length > 0 && (
             <div className="space-y-2">
@@ -1018,7 +1052,9 @@ export default function TicketeraPanel({
                 ? 'Observación para el solicitante (obligatoria)'
                 : respondMode === 'escalar'
                   ? 'Motivo del escalamiento (obligatorio)'
-                  : 'Motivo del rechazo (obligatorio)'}
+                  : respondMode === 'derivar'
+                    ? 'Motivo de la derivación (obligatorio)'
+                    : 'Motivo del rechazo (obligatorio)'}
             </label>
             <textarea
               rows={2}
@@ -1029,7 +1065,9 @@ export default function TicketeraPanel({
                   ? 'Ej: Solo disponemos de 4 balones para esa hora. ¿Confirmas la reserva con 4?'
                   : respondMode === 'escalar'
                     ? 'Ej: Requiere autorización de dirección o intervención de otra jefatura'
-                    : 'Ej: Sin stock disponible para la fecha solicitada'
+                    : respondMode === 'derivar'
+                      ? 'Ej: Corresponde al departamento seleccionado resolver este requerimiento'
+                      : 'Ej: Sin stock disponible para la fecha solicitada'
               }
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
             />
@@ -1057,19 +1095,24 @@ export default function TicketeraPanel({
                         })),
                       }
                     : {}),
+                  ...(respondMode === 'derivar' ? { nueva_area: derivarArea } : {}),
                 })
               }
               className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer ${
                 respondMode === 'observar'
                   ? 'bg-amber-600 hover:bg-amber-500'
-                  : 'bg-red-600 hover:bg-red-500'
+                  : respondMode === 'derivar'
+                    ? 'bg-zinc-800 dark:bg-zinc-700 hover:bg-zinc-700 dark:hover:bg-zinc-600'
+                    : 'bg-red-600 hover:bg-red-500'
               }`}
             >
               {respondMode === 'observar'
                 ? 'Enviar observación'
                 : respondMode === 'escalar'
                   ? 'Confirmar escalamiento'
-                  : 'Confirmar rechazo'}
+                  : respondMode === 'derivar'
+                    ? 'Confirmar derivación'
+                    : 'Confirmar rechazo'}
             </button>
           </div>
         </div>
@@ -1494,6 +1537,14 @@ export default function TicketeraPanel({
                       <button
                         type="button"
                         disabled={busyId === t.id}
+                        onClick={() => abrirRespuesta(t, 'derivar')}
+                        className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                      >
+                        Derivar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === t.id}
                         onClick={() => abrirRespuesta(t, 'rechazar')}
                         className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-50 cursor-pointer"
                       >
@@ -1525,14 +1576,24 @@ export default function TicketeraPanel({
                         Aceptar disponibilidad (Crear en Calendario)
                       </button>
                       {canManage && (
-                        <button
-                          type="button"
-                          disabled={busyId === t.id}
-                          onClick={() => abrirRespuesta(t, 'escalar')}
-                          className="rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50 cursor-pointer"
-                        >
-                          Escalar
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyId === t.id}
+                            onClick={() => abrirRespuesta(t, 'escalar')}
+                            className="rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50 cursor-pointer"
+                          >
+                            Escalar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === t.id}
+                            onClick={() => abrirRespuesta(t, 'derivar')}
+                            className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                          >
+                            Derivar
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"

@@ -9,10 +9,12 @@ import {
 import { registrarAuditoria } from '@/lib/espacios';
 import { obtenerFechaHoraChile } from '@/lib/chile-time';
 import {
+  AREAS_TICKET,
   ensureTicketsTables,
   getTicketsD1,
   getTicketsMemoryStore,
   insertTicketHistorial,
+  type AreaTicket,
   type TicketHistorialRow,
   type TicketItemRow,
   type TicketRow,
@@ -98,6 +100,7 @@ export const PATCH = withApi(
       'aceptar_observacion',
       'reenviar',
       'escalar',
+      'derivar',
       'cerrar',
       'cancelar',
       'entregar',
@@ -108,11 +111,22 @@ export const PATCH = withApi(
     }
 
     // Acciones del departamento requieren administrador o digitador
-    if (['aprobar', 'observar', 'rechazar', 'entregar', 'devolver'].includes(accion)) {
+    if (['aprobar', 'observar', 'rechazar', 'entregar', 'devolver', 'derivar'].includes(accion)) {
       if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
         throw new ValidationError(
           'Solo personal autorizado (administrador/digitador) puede gestionar este ticket'
         );
+      }
+    }
+
+    const nuevaAreaRaw =
+      typeof body?.nueva_area === 'string' ? body.nueva_area.trim() : '';
+    if (accion === 'derivar') {
+      if (!AREAS_TICKET.includes(nuevaAreaRaw as AreaTicket)) {
+        throw new ValidationError('Debes indicar una nueva área válida para derivar');
+      }
+      if (!observacion) {
+        throw new ValidationError('Debes indicar el motivo de la derivación');
       }
     }
 
@@ -179,6 +193,15 @@ export const PATCH = withApi(
         ticket.observacion_respuesta = observacion;
         ticket.respondido_por = usuarioNombre;
         mensajeHistorial = observacion;
+      } else if (accion === 'derivar') {
+        const areaAnterior = ticket.area_destino;
+        const nuevaArea = nuevaAreaRaw as AreaTicket;
+        const msg = `Derivado de ${areaAnterior} a ${nuevaArea}: ${observacion}`;
+        ticket.area_destino = nuevaArea;
+        ticket.estado = 'pendiente';
+        ticket.observacion_respuesta = msg;
+        ticket.respondido_por = usuarioNombre;
+        mensajeHistorial = msg;
       } else if (accion === 'cerrar') {
         ticket.estado = 'cerrada';
         if (closingNote) {
@@ -225,6 +248,7 @@ export const PATCH = withApi(
       .all<TicketItemRow>();
     const items = itemsRes.results ?? [];
 
+    let nuevaAreaDestino = row.area_destino;
     let nuevoEstado = row.estado;
     let nuevoTitulo = row.titulo;
     let nuevaObsSolicitante = row.observacion_solicitante;
@@ -232,6 +256,11 @@ export const PATCH = withApi(
     let respondidoPor = row.respondido_por;
     let calendarioEventoId = row.calendario_evento_id;
     let mensajeHistorial = '';
+
+    const shouldSyncCalendar =
+      body?.agendar_calendario === true ||
+      row.reserva_espacio_id !== null ||
+      Number(row.difundir_calendarios ?? 0) === 1;
 
     if (accion === 'aprobar') {
       nuevoEstado = 'aprobada';
@@ -245,7 +274,7 @@ export const PATCH = withApi(
           .bind(it.cantidad_solicitada, it.id)
           .run();
       }
-      if (!calendarioEventoId) {
+      if (!calendarioEventoId && shouldSyncCalendar) {
         calendarioEventoId = await syncTicketToCalendar(
           db,
           { ...row, observacion_respuesta: nuevaObsRespuesta },
@@ -290,7 +319,7 @@ export const PATCH = withApi(
     } else if (accion === 'aceptar_observacion') {
       nuevoEstado = 'aprobada';
       mensajeHistorial = observacion || 'Observación aceptada por el solicitante';
-      if (!calendarioEventoId) {
+      if (!calendarioEventoId && shouldSyncCalendar) {
         calendarioEventoId = await syncTicketToCalendar(db, row, items, now);
       }
     } else if (accion === 'reenviar') {
@@ -314,6 +343,15 @@ export const PATCH = withApi(
       nuevaObsRespuesta = observacion;
       respondidoPor = usuarioNombre;
       mensajeHistorial = observacion;
+    } else if (accion === 'derivar') {
+      const areaAnterior = row.area_destino;
+      const nuevaArea = nuevaAreaRaw as AreaTicket;
+      const msg = `Derivado de ${areaAnterior} a ${nuevaArea}: ${observacion}`;
+      nuevaAreaDestino = nuevaArea;
+      nuevoEstado = 'pendiente';
+      nuevaObsRespuesta = msg;
+      respondidoPor = usuarioNombre;
+      mensajeHistorial = msg;
     } else if (accion === 'cerrar') {
       nuevoEstado = 'cerrada';
       if (closingNote) {
@@ -408,12 +446,13 @@ export const PATCH = withApi(
     await db
       .prepare(
         `UPDATE solicitudes_tickets
-         SET estado = ?, titulo = ?, observacion_solicitante = ?,
+         SET area_destino = ?, estado = ?, titulo = ?, observacion_solicitante = ?,
              observacion_respuesta = ?, respondido_por = ?,
              calendario_evento_id = ?, updated_at = ?
          WHERE id = ?`
       )
       .bind(
+        nuevaAreaDestino,
         nuevoEstado,
         nuevoTitulo,
         nuevaObsSolicitante,
@@ -451,6 +490,7 @@ export const PATCH = withApi(
 
     const ticket: TicketRow = {
       ...row,
+      area_destino: nuevaAreaDestino,
       titulo: nuevoTitulo,
       observacion_solicitante: nuevaObsSolicitante,
       roles_destino: row.roles_destino ?? 'todos',
