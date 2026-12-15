@@ -320,13 +320,21 @@ function parseCodigoCorto(
   return normalized;
 }
 
-function resolveCodigoAuto(prefix: string, existingCodes: string[]): string {
-  const existingSet = new Set(existingCodes);
-  let seq = existingCodes.length + 1;
-  let candidate = `${prefix}${String(seq).padStart(3, '0')}`;
+function resolveCodigoAuto(_prefix: string, existingCodes: string[]): string {
+  const existingSet = new Set(existingCodes.map((c) => c.toUpperCase()));
+  let maxSeq = 0;
+  for (const code of existingSet) {
+    const match = code.match(/^INV-(\d+)$/);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+    }
+  }
+  let seq = maxSeq + 1;
+  let candidate = `INV-${String(seq).padStart(5, '0')}`;
   while (existingSet.has(candidate)) {
     seq += 1;
-    candidate = `${prefix}${String(seq).padStart(3, '0')}`;
+    candidate = `INV-${String(seq).padStart(5, '0')}`;
   }
   return candidate;
 }
