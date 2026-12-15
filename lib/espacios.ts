@@ -33,6 +33,17 @@ export const ESTADOS_RESERVA_ESPACIO: readonly EstadoReservaEspacio[] = [
   'cancelada',
 ] as const;
 
+export interface ProgramacionActividadHorario {
+  inicio: string;
+  fin: string;
+}
+
+export interface ProgramacionActividadItem {
+  actividad: string;
+  dias: string[];
+  horarios: ProgramacionActividadHorario[];
+}
+
 export interface EspacioRecord {
   id: number;
   nombre: string;
@@ -44,6 +55,7 @@ export interface EspacioRecord {
   motivo_estado: string;
   es_multiproposito: number;
   actividades_permitidas: string;
+  programacion_actividades?: string;
   aplica_colacion: number;
   colacion_inicio: string;
   colacion_fin: string;
@@ -150,6 +162,7 @@ function getMemoryStore(): EspaciosMemoryStore {
           motivo_estado: '',
           es_multiproposito: 0,
           actividades_permitidas: '',
+          programacion_actividades: '[]',
           aplica_colacion: 0,
           colacion_inicio: '13:00',
           colacion_fin: '14:00',
@@ -166,6 +179,7 @@ function getMemoryStore(): EspaciosMemoryStore {
           motivo_estado: '',
           es_multiproposito: 0,
           actividades_permitidas: '',
+          programacion_actividades: '[]',
           aplica_colacion: 0,
           colacion_inicio: '13:00',
           colacion_fin: '14:00',
@@ -182,6 +196,7 @@ function getMemoryStore(): EspaciosMemoryStore {
           motivo_estado: '',
           es_multiproposito: 0,
           actividades_permitidas: '',
+          programacion_actividades: '[]',
           aplica_colacion: 0,
           colacion_inicio: '13:00',
           colacion_fin: '14:00',
@@ -198,6 +213,7 @@ function getMemoryStore(): EspaciosMemoryStore {
           motivo_estado: '',
           es_multiproposito: 0,
           actividades_permitidas: '',
+          programacion_actividades: '[]',
           aplica_colacion: 0,
           colacion_inicio: '13:00',
           colacion_fin: '14:00',
@@ -234,6 +250,7 @@ interface RawEspacioRow {
   motivo_estado?: string | null;
   es_multiproposito?: number | null;
   actividades_permitidas?: string | null;
+  programacion_actividades?: string | null;
   aplica_colacion?: number | null;
   colacion_inicio?: string | null;
   colacion_fin?: string | null;
@@ -250,6 +267,7 @@ export interface CrearEspacioInput {
   motivo_estado?: string;
   es_multiproposito?: number;
   actividades_permitidas?: string;
+  programacion_actividades?: string;
   aplica_colacion?: number;
   colacion_inicio?: string;
   colacion_fin?: string;
@@ -265,6 +283,7 @@ export interface ActualizarEspacioInput {
   motivo_estado?: string;
   es_multiproposito?: number;
   actividades_permitidas?: string;
+  programacion_actividades?: string;
   aplica_colacion?: number;
   colacion_inicio?: string;
   colacion_fin?: string;
@@ -285,6 +304,81 @@ function parseFlagInput(value: unknown): number {
   return value === true || value === 1 || value === '1' || value === 'true' ? 1 : 0;
 }
 
+const HORA_HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function serializeProgramacionActividades(
+  raw: unknown
+): { value: string } | { error: string } {
+  if (raw === null || raw === undefined) {
+    return { value: '[]' };
+  }
+
+  let items: unknown;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return { value: '[]' };
+    }
+    try {
+      items = JSON.parse(trimmed);
+    } catch {
+      return { error: 'programacion_actividades debe ser un JSON válido o un arreglo' };
+    }
+  } else if (Array.isArray(raw)) {
+    items = raw;
+  } else {
+    return { error: 'programacion_actividades debe ser un arreglo o JSON válido' };
+  }
+
+  if (!Array.isArray(items)) {
+    return { error: 'programacion_actividades debe ser un arreglo de actividades' };
+  }
+
+  const normalized: ProgramacionActividadItem[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') {
+      return { error: 'Cada elemento de programacion_actividades debe ser un objeto' };
+    }
+    const rec = item as Record<string, unknown>;
+    const actividad = typeof rec.actividad === 'string' ? rec.actividad.trim() : '';
+    if (!actividad) {
+      continue;
+    }
+
+    const dias = Array.isArray(rec.dias)
+      ? rec.dias
+          .filter((d): d is string => typeof d === 'string')
+          .map((d) => d.trim())
+          .filter(Boolean)
+      : [];
+
+    const horariosRaw = Array.isArray(rec.horarios) ? rec.horarios : [];
+    const horarios: ProgramacionActividadHorario[] = [];
+    for (const h of horariosRaw) {
+      if (!h || typeof h !== 'object') continue;
+      const hRec = h as Record<string, unknown>;
+      const inicio = typeof hRec.inicio === 'string' ? hRec.inicio.trim() : '';
+      const fin = typeof hRec.fin === 'string' ? hRec.fin.trim() : '';
+      if (!inicio && !fin) continue;
+      if (!HORA_HHMM_REGEX.test(inicio) || !HORA_HHMM_REGEX.test(fin) || inicio >= fin) {
+        return {
+          error: `Horario inválido en programación de "${actividad}" (use HH:mm con inicio < fin)`,
+        };
+      }
+      horarios.push({ inicio, fin });
+    }
+
+    normalized.push({ actividad, dias, horarios });
+  }
+
+  return { value: JSON.stringify(normalized) };
+}
+
+function normalizeProgramacionActividadesSafe(raw?: unknown): string {
+  const res = serializeProgramacionActividades(raw);
+  return 'value' in res ? res.value : '[]';
+}
+
 function sanitizeEspacioUpdates(updates: ActualizarEspacioInput): ActualizarEspacioInput {
   const clean: ActualizarEspacioInput = {};
   if (updates.nombre !== undefined) clean.nombre = updates.nombre;
@@ -301,6 +395,11 @@ function sanitizeEspacioUpdates(updates: ActualizarEspacioInput): ActualizarEspa
   }
   if (updates.actividades_permitidas !== undefined) {
     clean.actividades_permitidas = updates.actividades_permitidas.trim();
+  }
+  if (updates.programacion_actividades !== undefined) {
+    clean.programacion_actividades = normalizeProgramacionActividadesSafe(
+      updates.programacion_actividades
+    );
   }
   if (updates.aplica_colacion !== undefined) {
     clean.aplica_colacion = updates.aplica_colacion ? 1 : 0;
@@ -390,6 +489,16 @@ export function parseEspacioExtraPayload(
     data.actividades_permitidas = '';
   }
 
+  if (body.programacion_actividades !== undefined) {
+    const parsedProg = serializeProgramacionActividades(body.programacion_actividades);
+    if ('error' in parsedProg) {
+      return { error: parsedProg.error };
+    }
+    data.programacion_actividades = parsedProg.value;
+  } else if (mode === 'create') {
+    data.programacion_actividades = '[]';
+  }
+
   if (body.aplica_colacion !== undefined) {
     data.aplica_colacion = parseFlagInput(body.aplica_colacion);
   } else if (mode === 'create') {
@@ -449,6 +558,7 @@ function mapEspacio(r: RawEspacioRow): EspacioRecord {
     motivo_estado: r.motivo_estado ?? '',
     es_multiproposito: Number(r.es_multiproposito ?? 0) ? 1 : 0,
     actividades_permitidas: r.actividades_permitidas ?? '',
+    programacion_actividades: normalizeProgramacionActividadesSafe(r.programacion_actividades),
     aplica_colacion: Number(r.aplica_colacion ?? 0) ? 1 : 0,
     colacion_inicio:
       r.colacion_inicio && r.colacion_inicio.trim() ? r.colacion_inicio : '13:00',
@@ -528,6 +638,7 @@ export async function ensureEspaciosExtraColumns(
     "ALTER TABLE espacios ADD COLUMN motivo_estado TEXT NOT NULL DEFAULT ''",
     'ALTER TABLE espacios ADD COLUMN es_multiproposito INTEGER NOT NULL DEFAULT 0',
     "ALTER TABLE espacios ADD COLUMN actividades_permitidas TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE espacios ADD COLUMN programacion_actividades TEXT NOT NULL DEFAULT '[]'",
     'ALTER TABLE espacios ADD COLUMN aplica_colacion INTEGER NOT NULL DEFAULT 0',
     "ALTER TABLE espacios ADD COLUMN colacion_inicio TEXT NOT NULL DEFAULT '13:00'",
     "ALTER TABLE espacios ADD COLUMN colacion_fin TEXT NOT NULL DEFAULT '14:00'",
@@ -555,10 +666,10 @@ export async function listarEspacios(
     await ensureEspaciosExtraColumns(db);
     const rows = options?.soloActivos
       ? await db.all<RawEspacioRow>(
-          sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE activo = 1 ORDER BY id ASC`
+          sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, programacion_actividades, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE activo = 1 ORDER BY id ASC`
         )
       : await db.all<RawEspacioRow>(
-          sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios ORDER BY id ASC`
+          sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, programacion_actividades, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios ORDER BY id ASC`
         );
     return rows.map(mapEspacio);
   }
@@ -577,7 +688,7 @@ export async function obtenerEspacioPorId(
   if (db) {
     await ensureEspaciosExtraColumns(db);
     const row = await db.get<RawEspacioRow>(
-      sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE id = ${id} LIMIT 1`
+      sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, programacion_actividades, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE id = ${id} LIMIT 1`
     );
     return row ? mapEspacio(row) : null;
   }
@@ -595,6 +706,9 @@ export async function crearEspacio(
   const motivo_estado = (input.motivo_estado ?? '').trim();
   const es_multiproposito = input.es_multiproposito ? 1 : 0;
   const actividades_permitidas = (input.actividades_permitidas ?? '').trim();
+  const programacion_actividades = normalizeProgramacionActividadesSafe(
+    input.programacion_actividades
+  );
   const aplica_colacion = input.aplica_colacion ? 1 : 0;
   const colacion_inicio = input.colacion_inicio?.trim() || '13:00';
   const colacion_fin = input.colacion_fin?.trim() || '14:00';
@@ -606,14 +720,14 @@ export async function crearEspacio(
       sql`INSERT INTO espacios (
         nombre, tipo, capacidad_default, activo,
         nivel_piso, estado_operativo, motivo_estado,
-        es_multiproposito, actividades_permitidas,
+        es_multiproposito, actividades_permitidas, programacion_actividades,
         aplica_colacion, colacion_inicio, colacion_fin
       ) VALUES (
         ${input.nombre}, ${input.tipo}, ${capacidad}, ${activo},
         ${nivel_piso}, ${estado_operativo}, ${motivo_estado},
-        ${es_multiproposito}, ${actividades_permitidas},
+        ${es_multiproposito}, ${actividades_permitidas}, ${programacion_actividades},
         ${aplica_colacion}, ${colacion_inicio}, ${colacion_fin}
-      ) RETURNING id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at`
+      ) RETURNING id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, programacion_actividades, aplica_colacion, colacion_inicio, colacion_fin, created_at`
     );
     if (!inserted) {
       throw new Error('No se pudo crear el espacio');
@@ -636,6 +750,7 @@ export async function crearEspacio(
     motivo_estado,
     es_multiproposito,
     actividades_permitidas,
+    programacion_actividades,
     aplica_colacion,
     colacion_inicio,
     colacion_fin,
@@ -655,7 +770,7 @@ export async function actualizarEspacio(
   if (db) {
     await ensureEspaciosExtraColumns(db);
     const existing = await db.get<RawEspacioRow>(
-      sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE id = ${id} LIMIT 1`
+      sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, programacion_actividades, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE id = ${id} LIMIT 1`
     );
     if (!existing) return null;
 
@@ -681,6 +796,11 @@ export async function actualizarEspacio(
     if (cleanUpdates.actividades_permitidas !== undefined) {
       assignments.push(sql`actividades_permitidas = ${cleanUpdates.actividades_permitidas}`);
     }
+    if (cleanUpdates.programacion_actividades !== undefined) {
+      assignments.push(
+        sql`programacion_actividades = ${cleanUpdates.programacion_actividades}`
+      );
+    }
     if (cleanUpdates.aplica_colacion !== undefined) {
       assignments.push(sql`aplica_colacion = ${cleanUpdates.aplica_colacion}`);
     }
@@ -694,7 +814,7 @@ export async function actualizarEspacio(
     if (assignments.length === 0) return mapEspacio(existing);
 
     const updated = await db.get<RawEspacioRow>(
-      sql`UPDATE espacios SET ${sql.join(assignments, sql`, `)} WHERE id = ${id} RETURNING id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at`
+      sql`UPDATE espacios SET ${sql.join(assignments, sql`, `)} WHERE id = ${id} RETURNING id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, programacion_actividades, aplica_colacion, colacion_inicio, colacion_fin, created_at`
     );
     return updated ? mapEspacio(updated) : null;
   }
