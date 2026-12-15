@@ -55,16 +55,34 @@ interface TicketeraPanelProps {
 }
 
 const ESTADO_STYLES: Record<EstadoTicket, { label: string; cls: string }> = {
-  pendiente: { label: 'Pendiente', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+  pendiente: {
+    label: 'Pendiente',
+    cls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  },
   observada_parcial: {
     label: 'Observada (Parcial)',
-    cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    cls: 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700',
   },
-  aprobada: { label: 'Aprobada', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-  rechazada: { label: 'Rechazada', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-  cancelada: { label: 'Cancelada', cls: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
-  entregada: { label: 'Entregada', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
-  devuelta: { label: 'Devuelta', cls: 'bg-teal-500/15 text-teal-300 border-teal-500/30' },
+  aprobada: {
+    label: 'Aprobada',
+    cls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+  },
+  rechazada: {
+    label: 'Rechazada',
+    cls: 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+  },
+  cancelada: {
+    label: 'Cancelada',
+    cls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700',
+  },
+  entregada: {
+    label: 'Entregada',
+    cls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700',
+  },
+  devuelta: {
+    label: 'Devuelta',
+    cls: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+  },
 };
 
 const AREA_LABELS: Record<AreaTicket, string> = {
@@ -88,13 +106,11 @@ export default function TicketeraPanel({
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  // Modal / panel para responder con observación parcial o rechazo
   const [respondingTicket, setRespondingTicket] = useState<Ticket | null>(null);
   const [respondMode, setRespondMode] = useState<'observar' | 'rechazar'>('observar');
   const [obsTexto, setObsTexto] = useState('');
   const [ajustesQty, setAjustesQty] = useState<Record<number, number>>({});
 
-  // Formulario de nueva solicitud directa
   const [showNewForm, setShowNewForm] = useState(false);
   const [newArea, setNewArea] = useState<AreaTicket>(
     areaInicial === 'todas' ? 'inventario' : areaInicial
@@ -245,59 +261,69 @@ export default function TicketeraPanel({
 
   return (
     <div className="space-y-4">
-      {/* Cabecera y KPIs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold text-white">
+          <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
             Ticketera de Solicitudes
           </h3>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Solicitudes de insumos, equipamiento, mantenimiento o soporte con aprobación y calendario automático.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowNewForm((v) => !v)}
-          className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition"
+          className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition cursor-pointer"
         >
           {showNewForm ? 'Cerrar formulario' : '+ Nueva Solicitud'}
         </button>
       </div>
 
-      {/* KPIs */}
+      {/* KPIs en paleta oficial zinc + emerald + amber */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3">
-          <div className="text-xs text-amber-300">Pendientes</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-white">{pendientesCount}</div>
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-3">
+          <div className="text-xs text-amber-700 dark:text-amber-300">Pendientes</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {pendientesCount}
+          </div>
         </div>
-        <div className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-3">
-          <div className="text-xs text-sky-300">Observadas (Parcial)</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-white">{observadasCount}</div>
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-zinc-900 p-3">
+          <div className="text-xs text-amber-700 dark:text-amber-400">Observadas (Parcial)</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {observadasCount}
+          </div>
         </div>
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3">
-          <div className="text-xs text-emerald-300">Aprobadas (En Calendario)</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-white">{aprobadasCount}</div>
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/30 p-3">
+          <div className="text-xs text-emerald-700 dark:text-emerald-300">Aprobadas (Calendario)</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {aprobadasCount}
+          </div>
         </div>
-        <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3">
-          <div className="text-xs text-indigo-300">Entregadas</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-white">{entregadasCount}</div>
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">Entregadas</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {entregadasCount}
+          </div>
         </div>
       </div>
 
-      {/* Formulario nueva solicitud */}
       {showNewForm && (
         <form
           onSubmit={crearTicketDirecto}
-          className="rounded-xl border border-slate-700 bg-slate-900/80 p-4 space-y-3"
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4 space-y-3"
         >
-          <div className="text-sm font-semibold text-white">Nueva Solicitud / Ticket</div>
+          <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            Nueva Solicitud / Ticket
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Área destino</label>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Área destino
+              </label>
               <select
                 value={newArea}
                 onChange={(e) => setNewArea(e.target.value as AreaTicket)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               >
                 <option value="inventario">Inventario / Insumos</option>
                 <option value="mantenimiento">Mantenimiento</option>
@@ -306,11 +332,13 @@ export default function TicketeraPanel({
               </select>
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Espacio / Destino</label>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Espacio / Destino
+              </label>
               <select
                 value={newEspacio}
                 onChange={(e) => setNewEspacio(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               >
                 <option value="">Entrega directa / Sin sala específica</option>
                 {espacios.map((esp) => (
@@ -321,50 +349,57 @@ export default function TicketeraPanel({
               </select>
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Título / Motivo</label>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Título / Motivo
+              </label>
               <input
                 type="text"
                 value={newTitulo}
                 onChange={(e) => setNewTitulo(e.target.value)}
                 placeholder="Ej: Parlante y alargador para evento"
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Fecha actividad</label>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Fecha actividad
+              </label>
               <input
                 type="date"
                 value={newFecha}
                 onChange={(e) => setNewFecha(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Hora inicio</label>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Hora inicio
+              </label>
               <input
                 type="time"
                 value={newHoraInicio}
                 onChange={(e) => setNewHoraInicio(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Hora fin</label>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Hora fin
+              </label>
               <input
                 type="time"
                 value={newHoraFin}
                 onChange={(e) => setNewHoraFin(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               />
             </div>
           </div>
 
-          {/* Selector de insumos */}
-          <div className="rounded-lg border border-slate-700/80 bg-slate-800/50 p-3 space-y-2">
-            <div className="text-xs font-medium text-slate-300">
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 space-y-2">
+            <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
               Insumos / Productos solicitados (catálogo o ítem libre como parlante/alargador)
             </div>
             <div className="flex flex-wrap gap-2">
@@ -374,7 +409,7 @@ export default function TicketeraPanel({
                   setSelectedItemId(e.target.value);
                   if (e.target.value) setCustomItemName('');
                 }}
-                className="flex-1 min-w-[180px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                className="flex-1 min-w-[180px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
               >
                 <option value="">-- Elegir del inventario --</option>
                 {inventarioItems.map((it) => (
@@ -391,19 +426,19 @@ export default function TicketeraPanel({
                   if (e.target.value) setSelectedItemId('');
                 }}
                 placeholder="O escribir ej: Parlante / Alargador"
-                className="flex-1 min-w-[160px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                className="flex-1 min-w-[160px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
               />
               <input
                 type="number"
                 min={1}
                 value={selectedQty}
                 onChange={(e) => setSelectedQty(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white tabular-nums"
+                className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 tabular-nums"
               />
               <button
                 type="button"
                 onClick={agregarInsumoALista}
-                className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-600"
+                className="rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 dark:hover:bg-zinc-600 cursor-pointer"
               >
                 Agregar
               </button>
@@ -413,14 +448,14 @@ export default function TicketeraPanel({
                 {newItems.map((it, idx) => (
                   <span
                     key={idx}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-xs text-emerald-200"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
                   >
                     <strong className="tabular-nums">{it.cantidad_solicitada}×</strong>{' '}
                     {it.item_nombre}
                     <button
                       type="button"
                       onClick={() => setNewItems((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-emerald-400 hover:text-white"
+                      className="hover:text-red-600 cursor-pointer"
                     >
                       ×
                     </button>
@@ -431,13 +466,15 @@ export default function TicketeraPanel({
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Observaciones adicionales</label>
+            <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              Observaciones adicionales
+            </label>
             <input
               type="text"
               value={newObs}
               onChange={(e) => setNewObs(e.target.value)}
               placeholder="Detalles de entrega, ubicación o requerimientos"
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
@@ -445,14 +482,14 @@ export default function TicketeraPanel({
             <button
               type="button"
               onClick={() => setShowNewForm(false)}
-              className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+              className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={creating}
-              className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
             >
               {creating ? 'Enviando...' : 'Enviar Solicitud'}
             </button>
@@ -460,12 +497,11 @@ export default function TicketeraPanel({
         </form>
       )}
 
-      {/* Filtros */}
       <div className="flex flex-wrap items-center gap-2">
         <select
           value={filtroArea}
           onChange={(e) => setFiltroArea(e.target.value as 'todas' | AreaTicket)}
-          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-white"
+          className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
         >
           <option value="todas">Todas las áreas</option>
           <option value="inventario">Inventario</option>
@@ -476,7 +512,7 @@ export default function TicketeraPanel({
         <select
           value={filtroEstado}
           onChange={(e) => setFiltroEstado(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-white"
+          className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
         >
           <option value="todos">Todos los estados</option>
           <option value="pendiente">Pendientes</option>
@@ -489,16 +525,15 @@ export default function TicketeraPanel({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+        <div className="rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
 
-      {/* Panel de respuesta con observación / cantidades parciales */}
       {respondingTicket && (
-        <div className="rounded-xl border border-sky-500/40 bg-slate-900 p-4 space-y-3">
+        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-white">
+            <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {respondMode === 'observar'
                 ? `Ajustar disponibilidad y observar — ${respondingTicket.folio}`
                 : `Rechazar solicitud — ${respondingTicket.folio}`}
@@ -506,7 +541,7 @@ export default function TicketeraPanel({
             <button
               type="button"
               onClick={() => setRespondingTicket(null)}
-              className="text-xs text-slate-400 hover:text-white"
+              className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
             >
               Cerrar
             </button>
@@ -514,20 +549,20 @@ export default function TicketeraPanel({
 
           {respondMode === 'observar' && respondingTicket.items.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400">
                 Indica la cantidad disponible real para cada insumo:
               </div>
               {respondingTicket.items.map((it) => (
                 <div
                   key={it.id}
-                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-800/80 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs"
                 >
-                  <span className="text-slate-200">
+                  <span className="text-zinc-800 dark:text-zinc-200">
                     {it.item_nombre}{' '}
-                    <span className="text-slate-400">(Pidió: {it.cantidad_solicitada})</span>
+                    <span className="text-zinc-500">(Pidió: {it.cantidad_solicitada})</span>
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-slate-400">Disponible:</span>
+                    <span className="text-zinc-500">Disponible:</span>
                     <input
                       type="number"
                       min={0}
@@ -539,7 +574,7 @@ export default function TicketeraPanel({
                           [it.id]: Math.max(0, Number(e.target.value) || 0),
                         }))
                       }
-                      className="w-20 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-right text-white tabular-nums"
+                      className="w-20 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-right text-zinc-900 dark:text-zinc-100 tabular-nums"
                     />
                   </div>
                 </div>
@@ -548,7 +583,7 @@ export default function TicketeraPanel({
           )}
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1">
+            <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
               {respondMode === 'observar'
                 ? 'Observación para el solicitante (obligatoria)'
                 : 'Motivo del rechazo (obligatorio)'}
@@ -562,7 +597,7 @@ export default function TicketeraPanel({
                   ? 'Ej: Solo disponemos de 4 balones para esa hora. ¿Confirmas la reserva con 4?'
                   : 'Ej: Sin stock disponible para la fecha solicitada'
               }
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
@@ -570,7 +605,7 @@ export default function TicketeraPanel({
             <button
               type="button"
               onClick={() => setRespondingTicket(null)}
-              className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+              className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer"
             >
               Cancelar
             </button>
@@ -586,10 +621,10 @@ export default function TicketeraPanel({
                   })),
                 })
               }
-              className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer ${
                 respondMode === 'observar'
-                  ? 'bg-sky-600 hover:bg-sky-500'
-                  : 'bg-rose-600 hover:bg-rose-500'
+                  ? 'bg-amber-600 hover:bg-amber-500'
+                  : 'bg-red-600 hover:bg-red-500'
               }`}
             >
               {respondMode === 'observar' ? 'Enviar observación' : 'Confirmar rechazo'}
@@ -598,11 +633,10 @@ export default function TicketeraPanel({
         </div>
       )}
 
-      {/* Lista de tickets */}
       {loading ? (
-        <div className="py-8 text-center text-xs text-slate-400">Cargando solicitudes...</div>
+        <div className="py-8 text-center text-xs text-zinc-500">Cargando solicitudes...</div>
       ) : tickets.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 py-10 text-center text-xs text-slate-400">
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 py-10 text-center text-xs text-zinc-500">
           No hay solicitudes para los filtros seleccionados.
         </div>
       ) : (
@@ -612,29 +646,34 @@ export default function TicketeraPanel({
             return (
               <div
                 key={t.id}
-                className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2.5"
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-2.5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-emerald-400">
+                      <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         {t.folio}
                       </span>
-                      <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                      <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-700 dark:text-zinc-300">
                         {AREA_LABELS[t.area_destino]}
                       </span>
                       <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${st.cls}`}>
                         {st.label}
                       </span>
                       {t.calendario_evento_id && (
-                        <span className="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-[11px] text-emerald-300">
+                        <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
                           En Calendario
                         </span>
                       )}
                     </div>
-                    <h4 className="mt-1 text-sm font-semibold text-white">{t.titulo}</h4>
-                    <div className="mt-0.5 text-xs text-slate-400">
-                      Solicita: <span className="text-slate-200">{t.solicitante_nombre}</span>
+                    <h4 className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      {t.titulo}
+                    </h4>
+                    <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                      Solicita:{' '}
+                      <span className="text-zinc-800 dark:text-zinc-200">
+                        {t.solicitante_nombre}
+                      </span>
                       {t.espacio_nombre ? ` · Espacio: ${t.espacio_nombre}` : ''}
                       {t.fecha_actividad
                         ? ` · ${t.fecha_actividad} ${t.hora_inicio || ''}${t.hora_fin ? `–${t.hora_fin}` : ''}`
@@ -643,22 +682,23 @@ export default function TicketeraPanel({
                   </div>
                 </div>
 
-                {/* Items solicitados */}
                 {t.items.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {t.items.map((it) => (
                       <div
                         key={it.id}
-                        className="rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1 text-xs text-slate-200"
+                        className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-2.5 py-1 text-xs text-zinc-800 dark:text-zinc-200"
                       >
                         <span className="font-semibold tabular-nums">
                           {it.cantidad_aprobada !== null &&
                           it.cantidad_aprobada !== it.cantidad_solicitada ? (
                             <>
-                              <span className="line-through text-slate-500">
+                              <span className="line-through text-zinc-400">
                                 {it.cantidad_solicitada}
                               </span>{' '}
-                              <span className="text-sky-300">{it.cantidad_aprobada}×</span>
+                              <span className="text-amber-600 dark:text-amber-400">
+                                {it.cantidad_aprobada}×
+                              </span>
                             </>
                           ) : (
                             `${it.cantidad_aprobada ?? it.cantidad_solicitada}×`
@@ -671,14 +711,16 @@ export default function TicketeraPanel({
                 )}
 
                 {t.observacion_solicitante && (
-                  <p className="text-xs text-slate-400">
-                    <span className="font-medium text-slate-300">Nota solicitante:</span>{' '}
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                      Nota solicitante:
+                    </span>{' '}
                     {t.observacion_solicitante}
                   </p>
                 )}
 
                 {t.observacion_respuesta && (
-                  <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
                     <span className="font-semibold">
                       Respuesta ({t.respondido_por || 'Departamento'}):
                     </span>{' '}
@@ -686,7 +728,6 @@ export default function TicketeraPanel({
                   </div>
                 )}
 
-                {/* Acciones según estado */}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {t.estado === 'pendiente' && canManage && (
                     <>
@@ -694,7 +735,7 @@ export default function TicketeraPanel({
                         type="button"
                         disabled={busyId === t.id}
                         onClick={() => ejecutarAccion(t.id, 'aprobar')}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
                       >
                         Aprobar completo
                       </button>
@@ -702,7 +743,7 @@ export default function TicketeraPanel({
                         type="button"
                         disabled={busyId === t.id}
                         onClick={() => abrirRespuesta(t, 'observar')}
-                        className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50 cursor-pointer"
                       >
                         Observar / Ajustar cantidad
                       </button>
@@ -710,7 +751,7 @@ export default function TicketeraPanel({
                         type="button"
                         disabled={busyId === t.id}
                         onClick={() => abrirRespuesta(t, 'rechazar')}
-                        className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                        className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-50 cursor-pointer"
                       >
                         Rechazar
                       </button>
@@ -723,7 +764,7 @@ export default function TicketeraPanel({
                         type="button"
                         disabled={busyId === t.id}
                         onClick={() => ejecutarAccion(t.id, 'aceptar_observacion')}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
                       >
                         Aceptar disponibilidad (Crear en Calendario)
                       </button>
@@ -731,7 +772,7 @@ export default function TicketeraPanel({
                         type="button"
                         disabled={busyId === t.id}
                         onClick={() => ejecutarAccion(t.id, 'cancelar')}
-                        className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                        className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
                       >
                         Cancelar solicitud
                       </button>
@@ -743,7 +784,7 @@ export default function TicketeraPanel({
                       type="button"
                       disabled={busyId === t.id}
                       onClick={() => ejecutarAccion(t.id, 'entregar')}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                      className="rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
                     >
                       Marcar Entregado (Descontar stock)
                     </button>
@@ -754,7 +795,7 @@ export default function TicketeraPanel({
                       type="button"
                       disabled={busyId === t.id}
                       onClick={() => ejecutarAccion(t.id, 'devolver')}
-                      className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-50"
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
                     >
                       Registrar Devolución (Restaurar stock)
                     </button>

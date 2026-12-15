@@ -1161,9 +1161,9 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                                   {item.stock_disponible}
                                 </div>
                               </div>
-                              <div className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 px-2 py-1">
-                                <div className="text-[10px] uppercase tracking-wide text-sky-700 dark:text-sky-400">Préstamo</div>
-                                <div className="text-base font-bold tabular-nums text-sky-700 dark:text-sky-300">
+                              <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2 py-1">
+                                <div className="text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-400">Préstamo</div>
+                                <div className="text-base font-bold tabular-nums text-amber-700 dark:text-amber-300">
                                   {item.stock_en_uso}
                                 </div>
                               </div>
