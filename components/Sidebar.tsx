@@ -124,6 +124,7 @@ function NavIcon({ id }: { id: NavSection }): ReactNode {
       );
     case 'inventario_prestamos':
     case 'inventario_trazabilidad':
+    case 'guia_uso':
     case 'bitacora':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
