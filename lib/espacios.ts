@@ -33,15 +33,25 @@ export const ESTADOS_RESERVA_ESPACIO: readonly EstadoReservaEspacio[] = [
   'cancelada',
 ] as const;
 
+export type TipoFrecuenciaActividad = 'continuada' | 'aleatoria';
+
 export interface ProgramacionActividadHorario {
+  inicio: string;
+  fin: string;
+}
+
+export interface ProgramacionFechaAleatoria {
+  fecha: string;
   inicio: string;
   fin: string;
 }
 
 export interface ProgramacionActividadItem {
   actividad: string;
+  tipo_frecuencia?: 'continuada' | 'aleatoria';
   dias: string[];
   horarios: ProgramacionActividadHorario[];
+  fechas_aleatorias?: Array<{ fecha: string; inicio: string; fin: string }>;
 }
 
 export interface EspacioRecord {
@@ -305,6 +315,7 @@ function parseFlagInput(value: unknown): number {
 }
 
 const HORA_HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FECHA_YYYYMMDD_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function serializeProgramacionActividades(
   raw: unknown
@@ -340,35 +351,80 @@ function serializeProgramacionActividades(
       return { error: 'Cada elemento de programacion_actividades debe ser un objeto' };
     }
     const rec = item as Record<string, unknown>;
-    const actividad = typeof rec.actividad === 'string' ? rec.actividad.trim() : '';
+    const actividad =
+      typeof rec.actividad === 'string' && rec.actividad.trim()
+        ? rec.actividad.trim()
+        : typeof rec.nombre === 'string'
+        ? rec.nombre.trim()
+        : '';
     if (!actividad) {
       continue;
     }
 
-    const dias = Array.isArray(rec.dias)
+    const tipo_frecuencia: TipoFrecuenciaActividad =
+      rec.tipo_frecuencia === 'aleatoria' ? 'aleatoria' : 'continuada';
+
+    const diasRaw = Array.isArray(rec.dias)
       ? rec.dias
           .filter((d): d is string => typeof d === 'string')
           .map((d) => d.trim())
           .filter(Boolean)
       : [];
+    const dias = tipo_frecuencia === 'aleatoria' ? [] : diasRaw;
 
     const horariosRaw = Array.isArray(rec.horarios) ? rec.horarios : [];
     const horarios: ProgramacionActividadHorario[] = [];
-    for (const h of horariosRaw) {
-      if (!h || typeof h !== 'object') continue;
-      const hRec = h as Record<string, unknown>;
-      const inicio = typeof hRec.inicio === 'string' ? hRec.inicio.trim() : '';
-      const fin = typeof hRec.fin === 'string' ? hRec.fin.trim() : '';
-      if (!inicio && !fin) continue;
-      if (!HORA_HHMM_REGEX.test(inicio) || !HORA_HHMM_REGEX.test(fin) || inicio >= fin) {
-        return {
-          error: `Horario inválido en programación de "${actividad}" (use HH:mm con inicio < fin)`,
-        };
+    if (tipo_frecuencia !== 'aleatoria') {
+      for (const h of horariosRaw) {
+        if (!h || typeof h !== 'object') continue;
+        const hRec = h as Record<string, unknown>;
+        const inicio = typeof hRec.inicio === 'string' ? hRec.inicio.trim() : '';
+        const fin = typeof hRec.fin === 'string' ? hRec.fin.trim() : '';
+        if (!inicio && !fin) continue;
+        if (!HORA_HHMM_REGEX.test(inicio) || !HORA_HHMM_REGEX.test(fin) || inicio >= fin) {
+          return {
+            error: `Horario inválido en programación de "${actividad}" (use HH:mm con inicio < fin)`,
+          };
+        }
+        horarios.push({ inicio, fin });
       }
-      horarios.push({ inicio, fin });
     }
 
-    normalized.push({ actividad, dias, horarios });
+    const fechasRaw = Array.isArray(rec.fechas_aleatorias) ? rec.fechas_aleatorias : [];
+    const fechas_aleatorias: ProgramacionFechaAleatoria[] = [];
+    if (tipo_frecuencia === 'aleatoria') {
+      for (const f of fechasRaw) {
+        if (!f || typeof f !== 'object') continue;
+        const fRec = f as Record<string, unknown>;
+        const fecha = typeof fRec.fecha === 'string' ? fRec.fecha.trim() : '';
+        const inicio = typeof fRec.inicio === 'string' ? fRec.inicio.trim() : '';
+        const fin = typeof fRec.fin === 'string' ? fRec.fin.trim() : '';
+        if (!fecha && !inicio && !fin) continue;
+        if (!FECHA_YYYYMMDD_REGEX.test(fecha)) {
+          return {
+            error: `Fecha inválida en programación de "${actividad}" (use formato YYYY-MM-DD)`,
+          };
+        }
+        if (!HORA_HHMM_REGEX.test(inicio) || !HORA_HHMM_REGEX.test(fin) || inicio >= fin) {
+          return {
+            error: `Horario inválido en fecha ${fecha} de "${actividad}" (use HH:mm con inicio < fin)`,
+          };
+        }
+        fechas_aleatorias.push({ fecha, inicio, fin });
+      }
+    }
+
+    const normalizedItem: ProgramacionActividadItem = {
+      actividad,
+      tipo_frecuencia,
+      dias,
+      horarios,
+    };
+    if (tipo_frecuencia === 'aleatoria') {
+      normalizedItem.fechas_aleatorias = fechas_aleatorias;
+    }
+
+    normalized.push(normalizedItem);
   }
 
   return { value: JSON.stringify(normalized) };
