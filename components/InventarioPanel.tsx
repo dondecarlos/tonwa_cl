@@ -81,6 +81,7 @@ interface ResponsableOption {
 interface InventarioPanelProps {
   user: AuthUser;
   canEdit?: boolean;
+  initialTab?: 'stock' | 'prestamos' | 'movimientos' | 'ticketera';
 }
 
 const CATEGORIA_OPTIONS: { value: CategoriaInsumo; label: string }[] = [
@@ -233,8 +234,16 @@ function parseNonNegInt(val: string): number {
   return Math.trunc(n);
 }
 
-export default function InventarioPanel({ user, canEdit = true }: InventarioPanelProps) {
-  const [activeTab, setActiveTab] = useState<'stock' | 'prestamos' | 'movimientos' | 'ticketera'>('stock');
+export default function InventarioPanel({
+  user,
+  canEdit = true,
+  initialTab = 'stock',
+}: InventarioPanelProps) {
+  const [activeTab, setActiveTab] = useState<'stock' | 'prestamos' | 'movimientos' | 'ticketera'>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [items, setItems] = useState<InventarioItem[]>([]);
   const [movimientos, setMovimientos] = useState<InventarioMovimiento[]>([]);
   const [resumenApi, setResumenApi] = useState<InventarioResumen | null>(null);
