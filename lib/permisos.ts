@@ -11,6 +11,9 @@ export type NavSection =
   | 'mantenimiento'
   | 'calendario_mantenimiento'
   | 'inventario'
+  | 'inventario_prestamos'
+  | 'inventario_trazabilidad'
+  | 'inventario_ticketera'
   | 'calendario_inventario'
   | 'espacios'
   | 'reservas'
@@ -92,7 +95,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'inventario_mod',
     label: 'Módulo Inventario',
     items: [
-      { id: 'inventario', label: 'Inventario e Insumos' },
+      { id: 'inventario', label: 'Catálogo y Stock' },
+      { id: 'inventario_prestamos', label: 'En Préstamo / Ubicación' },
+      { id: 'inventario_trazabilidad', label: 'Trazabilidad' },
+      { id: 'inventario_ticketera', label: 'Ticketera de Solicitudes' },
       { id: 'calendario_inventario', label: 'Calendario de Inventario' },
     ],
   },
@@ -138,7 +144,10 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   calendario_personal: 'Calendario de Personal',
   mantenimiento: 'Mantenimiento Técnico',
   calendario_mantenimiento: 'Calendario de Mantenimiento',
-  inventario: 'Inventario e Insumos Deportivos',
+  inventario: 'Catálogo y Stock',
+  inventario_prestamos: 'En Préstamo / Ubicación',
+  inventario_trazabilidad: 'Trazabilidad de Inventario',
+  inventario_ticketera: 'Ticketera de Solicitudes',
   calendario_inventario: 'Calendario de Inventario',
   espacios: 'Mantenedor de Espacios',
   reservas: 'Reservar Espacio',
@@ -171,6 +180,9 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     mantenimiento: { puede_ver: false, puede_editar: false },
     calendario_mantenimiento: { puede_ver: false, puede_editar: false },
     inventario: { puede_ver: false, puede_editar: false },
+    inventario_prestamos: { puede_ver: false, puede_editar: false },
+    inventario_trazabilidad: { puede_ver: false, puede_editar: false },
+    inventario_ticketera: { puede_ver: true, puede_editar: false },
     calendario_inventario: { puede_ver: false, puede_editar: false },
     espacios: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
@@ -195,6 +207,9 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     mantenimiento: { puede_ver: true, puede_editar: true },
     calendario_mantenimiento: { puede_ver: true, puede_editar: true },
     inventario: { puede_ver: true, puede_editar: true },
+    inventario_prestamos: { puede_ver: true, puede_editar: true },
+    inventario_trazabilidad: { puede_ver: true, puede_editar: true },
+    inventario_ticketera: { puede_ver: true, puede_editar: true },
     calendario_inventario: { puede_ver: true, puede_editar: true },
     espacios: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
@@ -219,6 +234,9 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     mantenimiento: { puede_ver: true, puede_editar: true },
     calendario_mantenimiento: { puede_ver: true, puede_editar: true },
     inventario: { puede_ver: true, puede_editar: true },
+    inventario_prestamos: { puede_ver: true, puede_editar: true },
+    inventario_trazabilidad: { puede_ver: true, puede_editar: true },
+    inventario_ticketera: { puede_ver: true, puede_editar: true },
     calendario_inventario: { puede_ver: true, puede_editar: true },
     espacios: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },

@@ -651,9 +651,24 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'mantenimiento' &&
             canViewSection('mantenimiento') ? (
             <MantenimientoPanel canEdit={canEditSection('mantenimiento')} />
-          ) : effectiveActiveSection === 'inventario' &&
-            canViewSection('inventario') ? (
-            <InventarioPanel user={user} canEdit={canEditSection('inventario')} />
+          ) : (effectiveActiveSection === 'inventario' ||
+              effectiveActiveSection === 'inventario_prestamos' ||
+              effectiveActiveSection === 'inventario_trazabilidad' ||
+              effectiveActiveSection === 'inventario_ticketera') &&
+            canViewSection(effectiveActiveSection) ? (
+            <InventarioPanel
+              user={user}
+              canEdit={canEditSection('inventario')}
+              initialTab={
+                effectiveActiveSection === 'inventario_prestamos'
+                  ? 'prestamos'
+                  : effectiveActiveSection === 'inventario_trazabilidad'
+                    ? 'movimientos'
+                    : effectiveActiveSection === 'inventario_ticketera'
+                      ? 'ticketera'
+                      : 'stock'
+              }
+            />
           ) : effectiveActiveSection === 'bitacora' &&
             canViewSection('bitacora') ? (
             <BitacoraPanel user={user} />
