@@ -3,8 +3,10 @@ import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   actualizarEspacio,
   eliminarEspacio,
+  parseEspacioExtraPayload,
   registrarAuditoria,
   TIPOS_ESPACIO,
+  type ActualizarEspacioInput,
   type TipoEspacio,
 } from '@/lib/espacios';
 
@@ -30,13 +32,8 @@ export async function PUT(
       return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
     }
 
-    const body = await req.json();
-    const updates: {
-      nombre?: string;
-      tipo?: TipoEspacio;
-      capacidad_default?: number;
-      activo?: number;
-    } = {};
+    const body = (await req.json()) as Record<string, unknown>;
+    const updates: ActualizarEspacioInput = {};
 
     if (body?.nombre !== undefined) {
       const nombre = typeof body.nombre === 'string' ? body.nombre.trim() : '';
@@ -74,6 +71,12 @@ export async function PUT(
     if (body?.activo !== undefined) {
       updates.activo = body.activo ? 1 : 0;
     }
+
+    const extraParsed = parseEspacioExtraPayload(body ?? {}, 'update');
+    if ('error' in extraParsed) {
+      return NextResponse.json({ error: extraParsed.error }, { status: 400 });
+    }
+    Object.assign(updates, extraParsed.data);
 
     const updated = await actualizarEspacio(id, updates);
     if (!updated) {
