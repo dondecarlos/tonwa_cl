@@ -197,7 +197,7 @@ export default function QuickEntryModal({
         setRutMessage('Error de conexión al validar RUT');
         setAlumnoExistente(null);
       }
-    }, 250);
+    }, 120);
   };
 
   const isNewStudent = rutStatus === 'valid' && !alumnoExistente;
@@ -258,7 +258,10 @@ export default function QuickEntryModal({
       }, 3500);
 
       resetForm(true);
-      await onRegistered();
+      setSubmitting(false);
+      // Refrescar el dashboard en segundo plano sin bloquear el siguiente ingreso
+      void Promise.resolve(onRegistered()).catch(() => {});
+      return;
     } catch {
       setErrorMsg('Error de conexión al registrar el ingreso.');
     } finally {
