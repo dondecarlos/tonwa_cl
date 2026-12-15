@@ -1,7 +1,7 @@
 # Wrangler config for vinext + Cloudflare Workers
 # Keep Worker name and D1 binding aligned with cloudflare.config.ts
 name = "tonwa-gym"
-main = ".cloudflare/output/v1/workers/default/bundle/index.js"
+main = "dist-cf/bundle/index.js"
 compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
 
@@ -10,7 +10,7 @@ routes = [
 ]
 
 [assets]
-directory = ".cloudflare/output/v1/workers/default/assets"
+directory = "dist-cf/assets"
 binding = "ASSETS"
 html_handling = "none"
 not_found_handling = "none"
