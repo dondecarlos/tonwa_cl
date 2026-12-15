@@ -692,7 +692,26 @@ export default function EspaciosPanel({
           if (!inicio || !fin || inicio >= fin) {
             setFeedback({
               type: 'error',
-              message: `Revisa los horarios de "${actNombre}": la hora de inicio debe ser menor que la de fin.`,
+              message: `Revisa los horarios de "${actNombre}": la hora de inicio (${inicio}) debe ser menor que la de fin (${fin}).`,
+            });
+            return;
+          }
+          // Validar solapamiento o duplicado dentro de la misma actividad
+          const overlapSelf = cleanedHorarios.find(
+            (h) => inicio < h.fin && fin > h.inicio
+          );
+          if (overlapSelf) {
+            setFeedback({
+              type: 'error',
+              message: `Horarios solapados o duplicados en "${actNombre}": ${inicio}–${fin} choca con ${overlapSelf.inicio}–${overlapSelf.fin}.`,
+            });
+            return;
+          }
+          // Validar choque con horario de colación si aplica en este espacio
+          if (aplicaColacion && colacionInicio && colacionFin && inicio < colacionFin && fin > colacionInicio) {
+            setFeedback({
+              type: 'error',
+              message: `El horario ${inicio}–${fin} de "${actNombre}" choca con el horario de colación (${colacionInicio}–${colacionFin}).`,
             });
             return;
           }
