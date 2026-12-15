@@ -8,6 +8,7 @@ import {
   type EstadoPrestamoInventario,
   type TipoMovimientoInventario,
 } from '@/lib/pdf-inventario';
+import TicketeraPanel from './TicketeraPanel';
 
 export type CategoriaInsumo =
   | 'balones'
@@ -233,7 +234,7 @@ function parseNonNegInt(val: string): number {
 }
 
 export default function InventarioPanel({ user, canEdit = true }: InventarioPanelProps) {
-  const [activeTab, setActiveTab] = useState<'stock' | 'movimientos'>('stock');
+  const [activeTab, setActiveTab] = useState<'stock' | 'prestamos' | 'movimientos' | 'ticketera'>('stock');
   const [items, setItems] = useState<InventarioItem[]>([]);
   const [movimientos, setMovimientos] = useState<InventarioMovimiento[]>([]);
   const [resumenApi, setResumenApi] = useState<InventarioResumen | null>(null);
@@ -936,15 +937,27 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                <path d="m3.3 7 8.7 5 8.7-5" />
-                <path d="M12 22V12" />
-              </svg>
-              <span>Stock e Insumos</span>
-              <span className="px-1.5 py-1 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
+              <span>Catálogo y Stock</span>
+              <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
                 {items.length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('prestamos')}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                activeTab === 'prestamos'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 shadow-xs'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+              }`}
+            >
+              <span>En Préstamo / Ubicación</span>
+              {resumen.prestamos_activos > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold tabular-nums">
+                  {resumen.prestamos_activos}
+                </span>
+              )}
             </button>
 
             <button
@@ -956,21 +969,22 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="17 1 21 5 17 9" />
-                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-                <polyline points="7 23 3 19 7 15" />
-                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-              </svg>
-              <span>Movimientos y Préstamos</span>
-              <span className="px-1.5 py-1 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
+              <span>Trazabilidad</span>
+              <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700/70 text-xs tabular-nums">
                 {movimientos.length}
               </span>
-              {resumen.prestamos_activos > 0 && (
-                <span className="px-1.5 py-1 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold tabular-nums">
-                  {resumen.prestamos_activos} activos
-                </span>
-              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('ticketera')}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                activeTab === 'ticketera'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 shadow-xs'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+              }`}
+            >
+              <span>Ticketera</span>
             </button>
           </div>
 
@@ -1139,18 +1153,30 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
                             </span>
                           </td>
 
-                          <td className="px-4 py-3 min-w-[260px]">
-                            <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
-                              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                                Total: {item.stock_total}
-                              </span>
-                              <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                                {item.stock_disponible} disp.
-                              </span>
+                          <td className="px-4 py-3 min-w-[280px]">
+                            <div className="grid grid-cols-3 gap-2 mb-2 text-center">
+                              <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-1">
+                                <div className="text-[10px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Disp.</div>
+                                <div className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                                  {item.stock_disponible}
+                                </div>
+                              </div>
+                              <div className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 px-2 py-1">
+                                <div className="text-[10px] uppercase tracking-wide text-sky-700 dark:text-sky-400">Préstamo</div>
+                                <div className="text-base font-bold tabular-nums text-sky-700 dark:text-sky-300">
+                                  {item.stock_en_uso}
+                                </div>
+                              </div>
+                              <div className="rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2 py-1">
+                                <div className="text-[10px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Total</div>
+                                <div className="text-base font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                                  {item.stock_total}
+                                </div>
+                              </div>
                             </div>
 
                             {/* Visual stacked stock bar */}
-                            <div className="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden flex mb-2">
+                            <div className="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden flex mb-2">
                               {pctDisp > 0 && (
                                 <div
                                   className="h-full bg-emerald-500"
@@ -1262,6 +1288,92 @@ export default function InventarioPanel({ user, canEdit = true }: InventarioPane
         )}
 
         {/* Tab 2: Movimientos y Préstamos */}
+        {/* TAB: PRESTAMOS ACTIVOS / UBICACION */}
+        {activeTab === 'prestamos' && (
+          <div className="p-5 space-y-4">
+            <div>
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                Insumos en Préstamo y Ubicación Actual
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Visualiza rápidamente qué insumos están fuera de bodega, en qué sala o con qué responsable se encuentran.
+              </p>
+            </div>
+
+            {movimientos.filter((m) => m.tipo === 'entrega_prestamo' && m.estado_prestamo === 'activo').length === 0 &&
+            items.filter((i) => i.stock_en_uso > 0).length === 0 ? (
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-xs text-zinc-500">
+                No hay insumos en préstamo activo en este momento.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {movimientos
+                  .filter((m) => m.tipo === 'entrega_prestamo' && m.estado_prestamo === 'activo')
+                  .map((mov) => (
+                    <div
+                      key={mov.id}
+                      className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 p-4 flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center rounded-lg bg-amber-500/20 px-2.5 py-1 text-base font-bold tabular-nums text-amber-800 dark:text-amber-300">
+                            {mov.cantidad}×
+                          </span>
+                          <span className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                            {mov.item_nombre}
+                          </span>
+                        </div>
+                        <div className="text-xs text-zinc-600 dark:text-zinc-300">
+                          Ubicación: <strong>{mov.espacio_destino || 'Sin espacio especificado'}</strong>
+                        </div>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                          Responsable: {mov.responsable_nombre} · Fecha: {mov.fecha || '—'}
+                        </div>
+                        {mov.motivo && (
+                          <div className="text-xs text-zinc-500 dark:text-zinc-400 italic">
+                            {mov.motivo}
+                          </div>
+                        )}
+                      </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openMovementModal({
+                              itemId: mov.item_id,
+                              tipo: 'devolucion',
+                              origenMov: mov,
+                            });
+                          }}
+                          className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition cursor-pointer"
+                        >
+                          Devolver
+                        </button>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: TICKETERA */}
+        {activeTab === 'ticketera' && (
+          <div className="p-5">
+            <TicketeraPanel
+              areaInicial="inventario"
+              canManage={canEdit}
+              inventarioItems={items.map((i) => ({
+                id: i.id,
+                nombre: i.nombre,
+                stock_disponible: i.stock_disponible,
+              }))}
+              espacios={espacios}
+              onTicketUpdated={() => cargarInventario()}
+            />
+          </div>
+        )}
+
         {activeTab === 'movimientos' && (
           <>
             <div className="px-5 py-3 bg-zinc-50/70 dark:bg-zinc-950/40 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2.5">

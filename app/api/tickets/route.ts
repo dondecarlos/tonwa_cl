@@ -1,0 +1,446 @@
+import { NextRequest, NextResponse } from 'next/server';
+import type { D1Database } from '@cloudflare/workers-types';
+import {
+  ValidationError,
+  requireSession,
+  withApi,
+} from '@/lib/api-errors';
+import { registrarAuditoria } from '@/lib/espacios';
+import { obtenerFechaHoraChile } from '@/lib/chile-time';
+
+export const AREAS_TICKET = ['inventario', 'mantenimiento', 'espacios', 'general'] as const;
+export const PRIORIDADES_TICKET = ['normal', 'alta', 'urgente'] as const;
+export const ESTADOS_TICKET = [
+  'pendiente',
+  'observada_parcial',
+  'aprobada',
+  'rechazada',
+  'cancelada',
+  'entregada',
+  'devuelta',
+] as const;
+
+export type AreaTicket = (typeof AREAS_TICKET)[number];
+export type PrioridadTicket = (typeof PRIORIDADES_TICKET)[number];
+export type EstadoTicket = (typeof ESTADOS_TICKET)[number];
+
+export interface TicketItemRow {
+  id: number;
+  ticket_id: number;
+  item_id: number | null;
+  item_nombre: string;
+  cantidad_solicitada: number;
+  cantidad_aprobada: number | null;
+  observacion_item: string;
+}
+
+export interface TicketRow {
+  id: number;
+  folio: string;
+  area_destino: AreaTicket;
+  prioridad: PrioridadTicket;
+  titulo: string;
+  reserva_espacio_id: number | null;
+  espacio_id: number | null;
+  espacio_nombre: string;
+  solicitante_nombre: string;
+  solicitante_rut: string;
+  fecha_actividad: string;
+  hora_inicio: string;
+  hora_fin: string;
+  estado: EstadoTicket;
+  observacion_solicitante: string;
+  observacion_respuesta: string;
+  respondido_por: string;
+  calendario_evento_id: number | null;
+  created_at: string;
+  updated_at: string;
+  items: TicketItemRow[];
+}
+
+interface TicketMemoryStore {
+  nextTicketId: number;
+  nextItemId: number;
+  tickets: TicketRow[];
+}
+
+const globalForTickets = globalThis as unknown as {
+  __tonwaTicketsMemoryStore?: TicketMemoryStore;
+};
+
+export function getTicketsMemoryStore(): TicketMemoryStore {
+  if (!globalForTickets.__tonwaTicketsMemoryStore) {
+    globalForTickets.__tonwaTicketsMemoryStore = {
+      nextTicketId: 1,
+      nextItemId: 1,
+      tickets: [],
+    };
+  }
+  return globalForTickets.__tonwaTicketsMemoryStore;
+}
+
+export async function getTicketsD1(): Promise<D1Database | null> {
+  try {
+    // @ts-expect-error cloudflare:workers is provided at runtime by Cloudflare Workers
+    const cfMod = await import('cloudflare:workers');
+    const env = (cfMod as { env?: { DB?: D1Database } }).env;
+    return env?.DB ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function ensureTicketsTables(db: D1Database): Promise<void> {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS solicitudes_tickets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        folio TEXT NOT NULL UNIQUE,
+        area_destino TEXT NOT NULL DEFAULT 'inventario',
+        prioridad TEXT NOT NULL DEFAULT 'normal',
+        titulo TEXT NOT NULL,
+        reserva_espacio_id INTEGER,
+        espacio_id INTEGER,
+        espacio_nombre TEXT NOT NULL DEFAULT '',
+        solicitante_nombre TEXT NOT NULL,
+        solicitante_rut TEXT NOT NULL DEFAULT '',
+        fecha_actividad TEXT NOT NULL DEFAULT '',
+        hora_inicio TEXT NOT NULL DEFAULT '',
+        hora_fin TEXT NOT NULL DEFAULT '',
+        estado TEXT NOT NULL DEFAULT 'pendiente',
+        observacion_solicitante TEXT NOT NULL DEFAULT '',
+        observacion_respuesta TEXT NOT NULL DEFAULT '',
+        respondido_por TEXT NOT NULL DEFAULT '',
+        calendario_evento_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS solicitudes_tickets_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL,
+        item_id INTEGER,
+        item_nombre TEXT NOT NULL,
+        cantidad_solicitada INTEGER NOT NULL,
+        cantidad_aprobada INTEGER,
+        observacion_item TEXT NOT NULL DEFAULT ''
+      )`
+    )
+    .run();
+}
+
+function buildFolio(seq: number): string {
+  const { fecha } = obtenerFechaHoraChile();
+  const compact = fecha.replace(/-/g, '');
+  return `TCK-${compact}-${String(seq).padStart(3, '0')}`;
+}
+
+export const GET = withApi(async (req: NextRequest) => {
+  await requireSession(req);
+
+  const area = req.nextUrl.searchParams.get('area')?.trim() || '';
+  const estado = req.nextUrl.searchParams.get('estado')?.trim() || '';
+  const reservaIdParam = req.nextUrl.searchParams.get('reservaEspacioId')?.trim() || '';
+
+  const db = await getTicketsD1();
+  if (!db) {
+    const store = getTicketsMemoryStore();
+    let tickets = [...store.tickets];
+    if (area) tickets = tickets.filter((t) => t.area_destino === area);
+    if (estado) tickets = tickets.filter((t) => t.estado === estado);
+    if (reservaIdParam) {
+      const rid = Number(reservaIdParam);
+      tickets = tickets.filter((t) => t.reserva_espacio_id === rid);
+    }
+    tickets.sort((a, b) => b.id - a.id);
+
+    const resumen = {
+      total: tickets.length,
+      pendientes: tickets.filter((t) => t.estado === 'pendiente').length,
+      observadas: tickets.filter((t) => t.estado === 'observada_parcial').length,
+      aprobadas: tickets.filter((t) => t.estado === 'aprobada').length,
+      entregadas: tickets.filter((t) => t.estado === 'entregada').length,
+    };
+
+    return NextResponse.json({ success: true, tickets, resumen }, { status: 200 });
+  }
+
+  await ensureTicketsTables(db);
+
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (area && AREAS_TICKET.includes(area as AreaTicket)) {
+    conditions.push('area_destino = ?');
+    params.push(area);
+  }
+  if (estado && ESTADOS_TICKET.includes(estado as EstadoTicket)) {
+    conditions.push('estado = ?');
+    params.push(estado);
+  }
+  if (reservaIdParam) {
+    const rid = Number(reservaIdParam);
+    if (Number.isInteger(rid) && rid > 0) {
+      conditions.push('reserva_espacio_id = ?');
+      params.push(rid);
+    }
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const rowsRes = await db
+    .prepare(`SELECT * FROM solicitudes_tickets ${whereClause} ORDER BY id DESC LIMIT 200`)
+    .bind(...params)
+    .all<Omit<TicketRow, 'items'>>();
+
+  const ticketRows = rowsRes.results ?? [];
+  const ticketIds = ticketRows.map((t) => t.id);
+  const itemsByTicket = new Map<number, TicketItemRow[]>();
+
+  if (ticketIds.length > 0) {
+    const placeholders = ticketIds.map(() => '?').join(',');
+    const itemsRes = await db
+      .prepare(`SELECT * FROM solicitudes_tickets_items WHERE ticket_id IN (${placeholders}) ORDER BY id ASC`)
+      .bind(...ticketIds)
+      .all<TicketItemRow>();
+
+    for (const item of itemsRes.results ?? []) {
+      const list = itemsByTicket.get(item.ticket_id) ?? [];
+      list.push(item);
+      itemsByTicket.set(item.ticket_id, list);
+    }
+  }
+
+  const tickets: TicketRow[] = ticketRows.map((row) => ({
+    ...row,
+    items: itemsByTicket.get(row.id) ?? [],
+  }));
+
+  const resumen = {
+    total: tickets.length,
+    pendientes: tickets.filter((t) => t.estado === 'pendiente').length,
+    observadas: tickets.filter((t) => t.estado === 'observada_parcial').length,
+    aprobadas: tickets.filter((t) => t.estado === 'aprobada').length,
+    entregadas: tickets.filter((t) => t.estado === 'entregada').length,
+  };
+
+  return NextResponse.json({ success: true, tickets, resumen }, { status: 200 });
+});
+
+export const POST = withApi(async (req: NextRequest) => {
+  const sessionUser = await requireSession(req);
+  const body = await req.json();
+
+  const areaDestino = (
+    typeof body?.area_destino === 'string' ? body.area_destino.trim() : 'inventario'
+  ) as AreaTicket;
+  if (!AREAS_TICKET.includes(areaDestino)) {
+    throw new ValidationError('area_destino inválida');
+  }
+
+  const prioridad = (
+    typeof body?.prioridad === 'string' ? body.prioridad.trim() : 'normal'
+  ) as PrioridadTicket;
+  if (!PRIORIDADES_TICKET.includes(prioridad)) {
+    throw new ValidationError('prioridad inválida');
+  }
+
+  const titulo =
+    typeof body?.titulo === 'string' && body.titulo.trim()
+      ? body.titulo.trim().slice(0, 180)
+      : `Solicitud de ${areaDestino}`;
+
+  const solicitanteNombre =
+    typeof body?.solicitante_nombre === 'string' && body.solicitante_nombre.trim()
+      ? body.solicitante_nombre.trim().slice(0, 120)
+      : sessionUser.nombre || sessionUser.username;
+
+  const solicitanteRut =
+    typeof body?.solicitante_rut === 'string' ? body.solicitante_rut.trim().slice(0, 20) : '';
+  const espacioId =
+    body?.espacio_id !== undefined && body?.espacio_id !== null && body?.espacio_id !== ''
+      ? Number(body.espacio_id)
+      : null;
+  const espacioNombre =
+    typeof body?.espacio_nombre === 'string' ? body.espacio_nombre.trim().slice(0, 120) : '';
+  const reservaEspacioId =
+    body?.reserva_espacio_id !== undefined &&
+    body?.reserva_espacio_id !== null &&
+    body?.reserva_espacio_id !== ''
+      ? Number(body.reserva_espacio_id)
+      : null;
+  const fechaActividad =
+    typeof body?.fecha_actividad === 'string' ? body.fecha_actividad.trim().slice(0, 20) : '';
+  const horaInicio =
+    typeof body?.hora_inicio === 'string' ? body.hora_inicio.trim().slice(0, 10) : '';
+  const horaFin =
+    typeof body?.hora_fin === 'string' ? body.hora_fin.trim().slice(0, 10) : '';
+  const observacionSolicitante =
+    typeof body?.observacion_solicitante === 'string'
+      ? body.observacion_solicitante.trim().slice(0, 600)
+      : '';
+
+  const rawItems = Array.isArray(body?.items) ? body.items : [];
+  const parsedItems: Array<{
+    item_id: number | null;
+    item_nombre: string;
+    cantidad_solicitada: number;
+  }> = [];
+
+  for (const raw of rawItems) {
+    const itemNombre = typeof raw?.item_nombre === 'string' ? raw.item_nombre.trim() : '';
+    const qty = Number(raw?.cantidad_solicitada ?? raw?.cantidad ?? 0);
+    if (!itemNombre || !Number.isInteger(qty) || qty <= 0) {
+      throw new ValidationError('Cada insumo debe tener nombre y cantidad entera positiva');
+    }
+    parsedItems.push({
+      item_id: raw?.item_id ? Number(raw.item_id) : null,
+      item_nombre: itemNombre.slice(0, 140),
+      cantidad_solicitada: qty,
+    });
+  }
+
+  if (areaDestino === 'inventario' && parsedItems.length === 0) {
+    throw new ValidationError('Una solicitud de inventario requiere al menos un insumo');
+  }
+
+  const now = obtenerFechaHoraChile().timestamp;
+  const db = await getTicketsD1();
+
+  if (!db) {
+    const store = getTicketsMemoryStore();
+    const id = store.nextTicketId++;
+    const folio = buildFolio(id);
+    const items: TicketItemRow[] = parsedItems.map((it) => ({
+      id: store.nextItemId++,
+      ticket_id: id,
+      item_id: it.item_id,
+      item_nombre: it.item_nombre,
+      cantidad_solicitada: it.cantidad_solicitada,
+      cantidad_aprobada: null,
+      observacion_item: '',
+    }));
+
+    const ticket: TicketRow = {
+      id,
+      folio,
+      area_destino: areaDestino,
+      prioridad,
+      titulo,
+      reserva_espacio_id: reservaEspacioId,
+      espacio_id: espacioId,
+      espacio_nombre: espacioNombre,
+      solicitante_nombre: solicitanteNombre,
+      solicitante_rut: solicitanteRut,
+      fecha_actividad: fechaActividad,
+      hora_inicio: horaInicio,
+      hora_fin: horaFin,
+      estado: 'pendiente',
+      observacion_solicitante: observacionSolicitante,
+      observacion_respuesta: '',
+      respondido_por: '',
+      calendario_evento_id: null,
+      created_at: now,
+      updated_at: now,
+      items,
+    };
+    store.tickets.push(ticket);
+    return NextResponse.json({ success: true, ticket }, { status: 201 });
+  }
+
+  await ensureTicketsTables(db);
+
+  const countRes = await db
+    .prepare('SELECT COUNT(*) as total FROM solicitudes_tickets')
+    .first<{ total: number }>();
+  const folio = buildFolio((countRes?.total ?? 0) + 1);
+
+  const insertRes = await db
+    .prepare(
+      `INSERT INTO solicitudes_tickets (
+        folio, area_destino, prioridad, titulo, reserva_espacio_id,
+        espacio_id, espacio_nombre, solicitante_nombre, solicitante_rut,
+        fecha_actividad, hora_inicio, hora_fin, estado,
+        observacion_solicitante, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?, ?)`
+    )
+    .bind(
+      folio,
+      areaDestino,
+      prioridad,
+      titulo,
+      reservaEspacioId,
+      espacioId,
+      espacioNombre,
+      solicitanteNombre,
+      solicitanteRut,
+      fechaActividad,
+      horaInicio,
+      horaFin,
+      observacionSolicitante,
+      now,
+      now
+    )
+    .run();
+
+  const ticketId = Number(insertRes.meta.last_row_id);
+  const savedItems: TicketItemRow[] = [];
+
+  for (const it of parsedItems) {
+    const itemRes = await db
+      .prepare(
+        `INSERT INTO solicitudes_tickets_items (
+          ticket_id, item_id, item_nombre, cantidad_solicitada, cantidad_aprobada, observacion_item
+        ) VALUES (?, ?, ?, ?, NULL, '')`
+      )
+      .bind(ticketId, it.item_id, it.item_nombre, it.cantidad_solicitada)
+      .run();
+
+    savedItems.push({
+      id: Number(itemRes.meta.last_row_id),
+      ticket_id: ticketId,
+      item_id: it.item_id,
+      item_nombre: it.item_nombre,
+      cantidad_solicitada: it.cantidad_solicitada,
+      cantidad_aprobada: null,
+      observacion_item: '',
+    });
+  }
+
+  await registrarAuditoria({
+    usuario: sessionUser.username,
+    rol: sessionUser.rol,
+    accion: 'CREAR_TICKET',
+    entidad: 'solicitudes_tickets',
+    detalle: `${folio} (${areaDestino}) — ${titulo}`,
+  });
+
+  const ticket: TicketRow = {
+    id: ticketId,
+    folio,
+    area_destino: areaDestino,
+    prioridad,
+    titulo,
+    reserva_espacio_id: reservaEspacioId,
+    espacio_id: espacioId,
+    espacio_nombre: espacioNombre,
+    solicitante_nombre: solicitanteNombre,
+    solicitante_rut: solicitanteRut,
+    fecha_actividad: fechaActividad,
+    hora_inicio: horaInicio,
+    hora_fin: horaFin,
+    estado: 'pendiente',
+    observacion_solicitante: observacionSolicitante,
+    observacion_respuesta: '',
+    respondido_por: '',
+    calendario_evento_id: null,
+    created_at: now,
+    updated_at: now,
+    items: savedItems,
+  };
+
+  return NextResponse.json({ success: true, ticket }, { status: 201 });
+});

@@ -158,6 +158,34 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const [notas, setNotas] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Solicitud de insumos vinculada a la reserva (Ticketera)
+  const [inventarioOptions, setInventarioOptions] = useState<
+    Array<{ id: number; nombre: string; stock_disponible: number }>
+  >([]);
+  const [insumosReserva, setInsumosReserva] = useState<
+    Array<{ item_id: number | null; item_nombre: string; cantidad_solicitada: number }>
+  >([]);
+  const [insumoSelectId, setInsumoSelectId] = useState('');
+  const [insumoCustom, setInsumoCustom] = useState('');
+  const [insumoQty, setInsumoQty] = useState(1);
+
+  useEffect(() => {
+    fetch('/api/inventario', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.items && Array.isArray(d.items)) {
+          setInventarioOptions(
+            d.items.map((it: { id: number; nombre: string; stock_disponible: number }) => ({
+              id: Number(it.id),
+              nombre: String(it.nombre),
+              stock_disponible: Number(it.stock_disponible ?? 0),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Table filter & sorting state
   const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
 
@@ -534,10 +562,46 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         });
         return;
       }
+      // Si el usuario agregó insumos, crear ticket pendiente en la Ticketera
+      let ticketMsg = '';
+      if (insumosReserva.length > 0) {
+        const espObj = espacios.find((e) => String(e.id) === String(espacioId));
+        try {
+          const tRes = await fetch('/api/tickets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              area_destino: 'inventario',
+              titulo: `Insumos para ${espObj?.nombre || 'Sala'} (${fecha})`,
+              reserva_espacio_id: data?.reserva?.id ?? data?.id ?? null,
+              espacio_id: Number(espacioId) || null,
+              espacio_nombre: espObj?.nombre || '',
+              solicitante_nombre: solicitante.trim(),
+              solicitante_rut: rut.trim(),
+              fecha_actividad: fecha,
+              hora_inicio: effectiveHoraInicio,
+              hora_fin: effectiveHoraFin,
+              observacion_solicitante: notas.trim(),
+              items: insumosReserva,
+            }),
+          });
+          if (tRes.ok) {
+            const tData = await tRes.json().catch(() => ({}));
+            ticketMsg = ` · Ticket ${tData?.ticket?.folio || ''} enviado a Inventario (Pendiente)`;
+          }
+        } catch {
+          ticketMsg = ' (aviso: no se pudo enviar el ticket de insumos)';
+        }
+      }
+
       setNotas('');
       setRut('');
       setSelectedResponsableId('');
-      setFeedback({ type: 'success', message: 'Reserva registrada correctamente' });
+      setInsumosReserva([]);
+      setFeedback({
+        type: 'success',
+        message: `Reserva registrada correctamente${ticketMsg}`,
+      });
       await cargarDatos();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al crear la reserva' });
@@ -860,6 +924,91 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
               placeholder="Ej. Partido amistoso vóleibol, entrenamiento equipo"
               className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
             />
+          </div>
+
+          {/* Solicitud de insumos / equipamiento adicional (Ticketera) */}
+          <div className="sm:col-span-2 lg:col-span-6 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3 space-y-2">
+            <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              Solicitar insumos o equipamiento adicional para esta reserva (envía ticket a Inventario)
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={insumoSelectId}
+                onChange={(e) => {
+                  setInsumoSelectId(e.target.value);
+                  if (e.target.value) setInsumoCustom('');
+                }}
+                className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="">-- Elegir del inventario --</option>
+                {inventarioOptions.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.nombre} (Disp: {it.stock_disponible})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={insumoCustom}
+                onChange={(e) => {
+                  setInsumoCustom(e.target.value);
+                  if (e.target.value) setInsumoSelectId('');
+                }}
+                placeholder="O escribir ej: Parlante, Alargador"
+                className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100"
+              />
+              <input
+                type="number"
+                min={1}
+                value={insumoQty}
+                onChange={(e) => setInsumoQty(Math.max(1, Number(e.target.value) || 1))}
+                className="w-20 px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (insumoSelectId) {
+                    const found = inventarioOptions.find((i) => i.id === Number(insumoSelectId));
+                    if (!found) return;
+                    setInsumosReserva((prev) => [
+                      ...prev,
+                      { item_id: found.id, item_nombre: found.nombre, cantidad_solicitada: Math.max(1, insumoQty) },
+                    ]);
+                    setInsumoSelectId('');
+                    setInsumoQty(1);
+                  } else if (insumoCustom.trim()) {
+                    setInsumosReserva((prev) => [
+                      ...prev,
+                      { item_id: null, item_nombre: insumoCustom.trim(), cantidad_solicitada: Math.max(1, insumoQty) },
+                    ]);
+                    setInsumoCustom('');
+                    setInsumoQty(1);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-zinc-800 dark:bg-zinc-700 text-white text-xs font-medium hover:bg-zinc-700 dark:hover:bg-zinc-600 cursor-pointer"
+              >
+                + Agregar insumo
+              </button>
+            </div>
+            {insumosReserva.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {insumosReserva.map((it, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs text-emerald-800 dark:text-emerald-200"
+                  >
+                    <strong className="tabular-nums">{it.cantidad_solicitada}×</strong> {it.item_nombre}
+                    <button
+                      type="button"
+                      onClick={() => setInsumosReserva((prev) => prev.filter((_, i) => i !== idx))}
+                      className="hover:text-rose-500 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex items-end">
