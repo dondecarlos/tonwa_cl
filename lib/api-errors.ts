@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getSessionUserFromRequest } from '@/lib/auth';
 
 export class AppError extends Error {
   constructor(
@@ -34,17 +35,22 @@ export async function requireSession(
 ) {
   let user = userOrReq;
 
-  // Si es un Request, extrae el usuario del header X-User
+  // Si es un Request / NextRequest, valida la cookie auth-token (con fallback a header x-user)
   if (userOrReq && typeof userOrReq.headers === 'object') {
-    const userHeader = userOrReq.headers.get?.('x-user') ||
-                       userOrReq.headers['x-user'];
-    if (!userHeader) {
-      throw new AppError('AUTH_REQUIRED', 401, 'Session required');
-    }
-    try {
-      user = typeof userHeader === 'string' ? JSON.parse(userHeader) : userHeader;
-    } catch {
-      throw new AppError('AUTH_REQUIRED', 401, 'Invalid session');
+    const cookieUser = await getSessionUserFromRequest(userOrReq);
+    if (cookieUser) {
+      user = { ...cookieUser, username: cookieUser.usuario };
+    } else {
+      const userHeader = userOrReq.headers.get?.('x-user') ||
+                         userOrReq.headers['x-user'];
+      if (!userHeader) {
+        throw new AppError('AUTH_REQUIRED', 401, 'Session required');
+      }
+      try {
+        user = typeof userHeader === 'string' ? JSON.parse(userHeader) : userHeader;
+      } catch {
+        throw new AppError('AUTH_REQUIRED', 401, 'Invalid session');
+      }
     }
   }
 
