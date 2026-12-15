@@ -102,15 +102,33 @@ const ESTADO_OPERATIVO_META: Record<
   },
 };
 
-const DIAS_SEMANA: { code: DiaSemanaCode; label: string }[] = [
-  { code: 'L', label: 'Lunes' },
-  { code: 'M', label: 'Martes' },
-  { code: 'X', label: 'Miércoles' },
-  { code: 'J', label: 'Jueves' },
-  { code: 'V', label: 'Viernes' },
-  { code: 'S', label: 'Sábado' },
-  { code: 'D', label: 'Domingo' },
+const DIAS_SEMANA: { code: DiaSemanaCode; short: string; label: string }[] = [
+  { code: 'L', short: 'Lun', label: 'Lunes' },
+  { code: 'M', short: 'Mar', label: 'Martes' },
+  { code: 'X', short: 'Mié', label: 'Miércoles' },
+  { code: 'J', short: 'Jue', label: 'Jueves' },
+  { code: 'V', short: 'Vie', label: 'Viernes' },
+  { code: 'S', short: 'Sáb', label: 'Sábado' },
+  { code: 'D', short: 'Dom', label: 'Domingo' },
 ];
+
+const DIA_SHORT_BY_CODE: Record<DiaSemanaCode, string> = {
+  L: 'Lun',
+  M: 'Mar',
+  X: 'Mié',
+  J: 'Jue',
+  V: 'Vie',
+  S: 'Sáb',
+  D: 'Dom',
+};
+
+const LUN_VIE_CODES: DiaSemanaCode[] = ['L', 'M', 'X', 'J', 'V'];
+
+const TIME_OPTIONS_30M: string[] = Array.from({ length: 32 }, (_, i) => {
+  const h = Math.floor(i / 2) + 7;
+  const m = i % 2 === 0 ? '00' : '30';
+  return `${String(h).padStart(2, '0')}:${m}`;
+});
 
 const VALID_DIAS_SET = new Set<DiaSemanaCode>(['L', 'M', 'X', 'J', 'V', 'S', 'D']);
 
@@ -402,6 +420,12 @@ export default function EspaciosPanel({
             );
         return { ...act, dias: nextDias };
       })
+    );
+  };
+
+  const handleSetActividadLunVie = (index: number) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => (idx === index ? { ...act, dias: [...LUN_VIE_CODES] } : act))
     );
   };
 
@@ -1088,14 +1112,14 @@ export default function EspaciosPanel({
               </div>
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-6 p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-3">
+            <div className="sm:col-span-2 lg:col-span-6 p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
                     Programación de Actividades (Días y Horarios)
                   </h4>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                    Define actividades programadas, días de la semana y uno o más bloques horarios.
+                    Indica cada actividad que se realiza aquí, en qué días de la semana y en qué horarios.
                   </p>
                 </div>
                 <button
@@ -1108,157 +1132,190 @@ export default function EspaciosPanel({
               </div>
 
               {programacionActividades.length === 0 ? (
-                <div className="px-3 py-2.5 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/50 text-xs text-zinc-500 dark:text-zinc-400">
-                  Sin actividades programadas. Usa &ldquo;+ Agregar actividad&rdquo; para añadir clases o bloques recurrentes.
+                <div className="px-3 py-3 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/50 text-xs text-zinc-500 dark:text-zinc-400">
+                  Aún no hay actividades cargadas. Presiona &ldquo;+ Agregar actividad&rdquo; para definir clases o talleres con sus días y horarios.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {programacionActividades.map((act, actIndex) => (
-                    <div
-                      key={actIndex}
-                      className="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
-                        <div className="flex-1 min-w-0">
-                          <label
-                            htmlFor={`actividad-nombre-${actIndex}`}
-                            className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-                          >
-                            Actividad #{actIndex + 1}
-                          </label>
-                          <input
-                            id={`actividad-nombre-${actIndex}`}
-                            type="text"
-                            maxLength={100}
-                            value={act.nombre}
-                            onChange={(e) => handleActividadNombreChange(actIndex, e.target.value)}
-                            placeholder="Ej. Baile Entretenido, Yoga"
-                            className="w-full px-3 py-1.5 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                          />
-                        </div>
+                  {programacionActividades.map((act, actIndex) => {
+                    const isLunVieSelected =
+                      act.dias.length === LUN_VIE_CODES.length &&
+                      LUN_VIE_CODES.every((code) => act.dias.includes(code));
+                    const resumenNombre = act.nombre.trim() || 'Sin nombre';
+                    const resumenDias =
+                      act.dias.length > 0
+                        ? act.dias.map((code) => DIA_SHORT_BY_CODE[code]).join(', ')
+                        : 'Sin días seleccionados';
+                    const resumenHorarios =
+                      act.horarios.length > 0
+                        ? act.horarios.map((h) => `${h.inicio} a ${h.fin}`).join(', ')
+                        : 'Sin horario';
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveActividad(actIndex)}
-                          className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
-                        >
-                          Eliminar actividad
-                        </button>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
-                          Días:
-                        </span>
-                        {DIAS_SEMANA.map((dia) => {
-                          const isSelected = act.dias.includes(dia.code);
-                          return (
-                            <button
-                              key={dia.code}
-                              type="button"
-                              title={dia.label}
-                              aria-label={`${dia.label} para actividad ${actIndex + 1}`}
-                              aria-pressed={isSelected}
-                              onClick={() => handleToggleActividadDia(actIndex, dia.code)}
-                              className={`w-7 h-7 rounded-md text-xs font-semibold border transition cursor-pointer ${
-                                isSelected
-                                  ? 'bg-emerald-600 text-white border-emerald-600'
-                                  : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                              }`}
+                    return (
+                      <div
+                        key={actIndex}
+                        className="p-3.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3.5"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+                          <div className="flex-1 min-w-0">
+                            <label
+                              htmlFor={`actividad-nombre-${actIndex}`}
+                              className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
                             >
-                              {dia.code}
-                            </button>
-                          );
-                        })}
-                      </div>
+                              1. Nombre de la actividad
+                            </label>
+                            <input
+                              id={`actividad-nombre-${actIndex}`}
+                              type="text"
+                              maxLength={100}
+                              value={act.nombre}
+                              onChange={(e) => handleActividadNombreChange(actIndex, e.target.value)}
+                              placeholder="Ej: Baile Entretenido, Yoga, Básquetbol"
+                              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                            />
+                          </div>
 
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                            Horarios
-                          </span>
                           <button
                             type="button"
-                            onClick={() => handleAddHorario(actIndex)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border bg-zinc-50 dark:bg-zinc-950 text-emerald-700 dark:text-emerald-400 border-zinc-200 dark:border-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
+                            onClick={() => handleRemoveActividad(actIndex)}
+                            className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
                           >
-                            + Agregar horario
+                            Eliminar actividad
                           </button>
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
-                          {act.horarios.map((rango, horarioIndex) => (
-                            <div
-                              key={horarioIndex}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
-                            >
-                              <select
-                                aria-label={`Hora inicio ${horarioIndex + 1} de actividad ${actIndex + 1}`}
-                                value={rango.inicio}
-                                onChange={(e) =>
-                                  handleHorarioChange(actIndex, horarioIndex, 'inicio', e.target.value)
-                                }
-                                className="px-1.5 py-0.5 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
-                              >
-                                {Array.from({ length: 32 }, (_, i) => {
-                                  const h = Math.floor(i / 2) + 7;
-                                  const m = i % 2 === 0 ? '00' : '30';
-                                  const val = `${String(h).padStart(2, '0')}:${m}`;
-                                  return (
-                                    <option key={val} value={val}>
-                                      {val}
-                                    </option>
-                                  );
-                                })}
-                              </select>
-                              <span className="text-xs text-zinc-400 dark:text-zinc-500">–</span>
-                              <select
-                                aria-label={`Hora fin ${horarioIndex + 1} de actividad ${actIndex + 1}`}
-                                value={rango.fin}
-                                onChange={(e) =>
-                                  handleHorarioChange(actIndex, horarioIndex, 'fin', e.target.value)
-                                }
-                                className="px-1.5 py-0.5 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
-                              >
-                                {Array.from({ length: 32 }, (_, i) => {
-                                  const h = Math.floor(i / 2) + 7;
-                                  const m = i % 2 === 0 ? '00' : '30';
-                                  const val = `${String(h).padStart(2, '0')}:${m}`;
-                                  return (
-                                    <option key={val} value={val}>
-                                      {val}
-                                    </option>
-                                  );
-                                })}
-                              </select>
-                              {act.horarios.length > 1 && (
+                        <div className="space-y-1.5">
+                          <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                            2. ¿Qué días se realiza?
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {DIAS_SEMANA.map((dia) => {
+                              const isSelected = act.dias.includes(dia.code);
+                              return (
                                 <button
+                                  key={dia.code}
                                   type="button"
-                                  title="Quitar horario"
-                                  aria-label={`Quitar horario ${horarioIndex + 1}`}
-                                  onClick={() => handleRemoveHorario(actIndex, horarioIndex)}
-                                  className="ml-0.5 p-1 rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                                  title={dia.label}
+                                  aria-label={`${dia.label} para actividad ${actIndex + 1}`}
+                                  aria-pressed={isSelected}
+                                  onClick={() => handleToggleActividadDia(actIndex, dia.code)}
+                                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                      : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                  }`}
                                 >
-                                  <svg
-                                    className="w-3.5 h-3.5"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth={2}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  >
-                                    <line x1="18" y1="6" x2="6" y2="18" />
-                                    <line x1="6" y1="6" x2="18" y2="18" />
-                                  </svg>
+                                  {dia.short}
                                 </button>
-                              )}
-                            </div>
-                          ))}
+                              );
+                            })}
+                            <button
+                              type="button"
+                              aria-label={`Seleccionar de Lunes a Viernes para actividad ${actIndex + 1}`}
+                              aria-pressed={isLunVieSelected}
+                              onClick={() => handleSetActividadLunVie(actIndex)}
+                              className={`ml-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
+                                isLunVieSelected
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                              }`}
+                            >
+                              Lun–Vie
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                              3. ¿En qué horarios?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleAddHorario(actIndex)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border bg-zinc-50 dark:bg-zinc-950 text-emerald-700 dark:text-emerald-400 border-zinc-200 dark:border-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
+                            >
+                              + Otro horario
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            {act.horarios.map((rango, horarioIndex) => (
+                              <div
+                                key={horarioIndex}
+                                className="inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                              >
+                                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                  <span>Desde</span>
+                                  <select
+                                    aria-label={`Hora desde ${horarioIndex + 1} de actividad ${actIndex + 1}`}
+                                    value={rango.inicio}
+                                    onChange={(e) =>
+                                      handleHorarioChange(actIndex, horarioIndex, 'inicio', e.target.value)
+                                    }
+                                    className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                                  >
+                                    {TIME_OPTIONS_30M.map((val) => (
+                                      <option key={val} value={val}>
+                                        {val}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                  <span>Hasta</span>
+                                  <select
+                                    aria-label={`Hora hasta ${horarioIndex + 1} de actividad ${actIndex + 1}`}
+                                    value={rango.fin}
+                                    onChange={(e) =>
+                                      handleHorarioChange(actIndex, horarioIndex, 'fin', e.target.value)
+                                    }
+                                    className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                                  >
+                                    {TIME_OPTIONS_30M.map((val) => (
+                                      <option key={val} value={val}>
+                                        {val}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                {act.horarios.length > 1 && (
+                                  <button
+                                    type="button"
+                                    title="Quitar horario"
+                                    aria-label={`Quitar horario ${horarioIndex + 1}`}
+                                    onClick={() => handleRemoveHorario(actIndex, horarioIndex)}
+                                    className="p-1 rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                                  >
+                                    <svg
+                                      className="w-3.5 h-3.5"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth={2}
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <line x1="18" y1="6" x2="6" y2="18" />
+                                      <line x1="6" y1="6" x2="18" y2="18" />
+                                    </svg>
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 text-xs text-emerald-900 dark:text-emerald-200">
+                          <span className="font-semibold">Resumen:</span>
+                          <span>
+                            {resumenNombre} — {resumenDias} ·{' '}
+                            <span className="tabular-nums">{resumenHorarios}</span>
+                          </span>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
