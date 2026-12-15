@@ -1536,8 +1536,18 @@ export default function TicketeraPanel({
                         onClick={() => ejecutarAccion(t.id, 'aceptar_observacion')}
                         className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
                       >
-                        Aceptar disponibilidad (Crear en Calendario)
+                        Aceptar disponibilidad
                       </button>
+                      {canManage && (
+                        <button
+                          type="button"
+                          disabled={busyId === t.id}
+                          onClick={() => abrirRespuesta(t, 'observar')}
+                          className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50 cursor-pointer"
+                        >
+                          Regresar con observación
+                        </button>
+                      )}
                       {canManage && (
                         <>
                           <button
