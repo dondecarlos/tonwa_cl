@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withApi, requireSession, ValidationError } from '@/lib/api-errors';
-import { apiRateLimiter } from '@/middleware/rate-limit';
 import { registrarEntrada, registrarSalida, listarAsistencia, obtenerStats } from '@/lib/asistencia';
 
 export const GET = withApi(async (req: NextRequest) => {
-  console.log('[asistencia] GET /api/asistencia');
-  const sessionUser = await requireSession(req);
+  await requireSession(req);
 
   const { searchParams } = new URL(req.url);
   const espacio_id = searchParams.get('espacio_id') || undefined;

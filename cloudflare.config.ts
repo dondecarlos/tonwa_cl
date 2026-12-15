@@ -4,7 +4,7 @@ export default defineConfig({
   worker: defineWorker({
     name: "tonwa-gym",
     entrypoint: "vinext/server/fetch-handler",
-    compatibilityDate: "2026-12-08",
+    compatibilityDate: "2025-12-01",
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
