@@ -78,11 +78,59 @@ interface ResponsableOption {
   activo: number;
 }
 
+export interface InventarioConfigItem {
+  id: number;
+  codigo: string;
+  nombre: string;
+  activo: number | boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 interface InventarioPanelProps {
   user: AuthUser;
   canEdit?: boolean;
   initialTab?: 'stock' | 'prestamos' | 'movimientos' | 'ticketera';
 }
+
+const DEFAULT_CENTROS_COSTO: InventarioConfigItem[] = [
+  { id: 1, codigo: 'BOD', nombre: 'Bodega Central', activo: 1 },
+  { id: 2, codigo: 'GYM', nombre: 'Sala de Máquinas', activo: 1 },
+  { id: 3, codigo: 'CAN', nombre: 'Cancha Multipropósito', activo: 1 },
+  { id: 4, codigo: 'ESG', nombre: 'Sala de Esgrima', activo: 1 },
+  { id: 5, codigo: 'ADM', nombre: 'Administración', activo: 1 },
+];
+
+const DEFAULT_CATEGORIAS_CONFIG: InventarioConfigItem[] = [
+  { id: 1, codigo: 'BAL', nombre: 'Balones', activo: 1 },
+  { id: 2, codigo: 'RED', nombre: 'Redes y Mallas', activo: 1 },
+  { id: 3, codigo: 'EQP', nombre: 'Equipamiento Deportivo', activo: 1 },
+  { id: 4, codigo: 'ROP', nombre: 'Indumentaria / Petos', activo: 1 },
+  { id: 5, codigo: 'ACC', nombre: 'Accesorios y Conos', activo: 1 },
+  { id: 6, codigo: 'LIM', nombre: 'Limpieza', activo: 1 },
+  { id: 7, codigo: 'OTR', nombre: 'Otro', activo: 1 },
+];
+
+const CATEGORIA_CODIGO_TO_SLUG: Record<string, CategoriaInsumo> = {
+  BAL: 'balones',
+  RED: 'redes',
+  EQP: 'equipamiento',
+  EQU: 'equipamiento',
+  ROP: 'ropa',
+  ACC: 'accesorios',
+  LIM: 'limpieza',
+  OTR: 'otro',
+};
+
+const SLUG_TO_CATEGORIA_CODIGO: Record<CategoriaInsumo, string> = {
+  balones: 'BAL',
+  redes: 'RED',
+  equipamiento: 'EQP',
+  ropa: 'ROP',
+  accesorios: 'ACC',
+  limpieza: 'LIM',
+  otro: 'OTR',
+};
 
 const CATEGORIA_OPTIONS: { value: CategoriaInsumo; label: string }[] = [
   { value: 'balones', label: 'Balones' },
@@ -120,7 +168,7 @@ const CALIDAD_META: Record<CalidadInsumo, { label: string; badgeClass: string }>
   bueno: {
     label: 'Bueno',
     badgeClass:
-      'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60',
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
   },
   regular: {
     label: 'Regular',
@@ -150,7 +198,7 @@ const TIPO_MOVIMIENTO_META: Record<
   entrega_prestamo: {
     label: 'Entrega / Préstamo',
     badgeClass:
-      'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60',
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60',
   },
   devolucion: {
     label: 'Devolución',
@@ -160,7 +208,7 @@ const TIPO_MOVIMIENTO_META: Record<
   ingreso_nuevo: {
     label: 'Ingreso Material',
     badgeClass:
-      'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border-teal-200 dark:border-teal-900/60',
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
   },
   danado: {
     label: 'Dañado / Pinchado',
@@ -170,7 +218,7 @@ const TIPO_MOVIMIENTO_META: Record<
   perdido: {
     label: 'Perdido',
     badgeClass:
-      'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-900/60',
+      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60',
   },
   baja: {
     label: 'Baja de Insumo',
@@ -249,6 +297,10 @@ export default function InventarioPanel({
   const [resumenApi, setResumenApi] = useState<InventarioResumen | null>(null);
   const [espacios, setEspacios] = useState<EspacioOption[]>([]);
   const [responsables, setResponsables] = useState<ResponsableOption[]>([]);
+  const [centrosCosto, setCentrosCosto] = useState<InventarioConfigItem[]>(DEFAULT_CENTROS_COSTO);
+  const [categoriasConfig, setCategoriasConfig] = useState<InventarioConfigItem[]>(
+    DEFAULT_CATEGORIAS_CONFIG
+  );
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
     null
@@ -271,6 +323,8 @@ export default function InventarioPanel({
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventarioItem | null>(null);
   const [itemCodigo, setItemCodigo] = useState('');
+  const [itemCentroCostoCodigo, setItemCentroCostoCodigo] = useState('BOD');
+  const [itemCategoriaCodigo, setItemCategoriaCodigo] = useState('BAL');
   const [itemNombre, setItemNombre] = useState('');
   const [itemCategoria, setItemCategoria] = useState<CategoriaInsumo>('balones');
   const [itemCalidad, setItemCalidad] = useState<CalidadInsumo>('bueno');
@@ -303,6 +357,18 @@ export default function InventarioPanel({
   const [movAutoPdf, setMovAutoPdf] = useState(false);
   const [savingMov, setSavingMov] = useState(false);
   const [movModalError, setMovModalError] = useState<string | null>(null);
+
+  // Modal: Centros de Costo y Categorías
+  const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [configTab, setConfigTab] = useState<'centros' | 'categorias'>('centros');
+  const [configModalError, setConfigModalError] = useState<string | null>(null);
+  const [configModalSuccess, setConfigModalSuccess] = useState<string | null>(null);
+  const [editingConfigKey, setEditingConfigKey] = useState<string | null>(null);
+  const [editingConfigNombre, setEditingConfigNombre] = useState('');
+  const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
+  const [newConfigCodigo, setNewConfigCodigo] = useState('');
+  const [newConfigNombre, setNewConfigNombre] = useState('');
+  const [creatingConfig, setCreatingConfig] = useState(false);
 
   const fetchInventario = useCallback(async (): Promise<{
     items: InventarioItem[] | null;
@@ -346,6 +412,35 @@ export default function InventarioPanel({
     setLoading(false);
   }, [fetchInventario]);
 
+  const fetchInventarioConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/inventario/config', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data) return;
+
+      const rawCentros = Array.isArray(data.centros_costo)
+        ? data.centros_costo
+        : Array.isArray(data.centrosCosto)
+          ? data.centrosCosto
+          : null;
+      const rawCategorias = Array.isArray(data.categorias)
+        ? data.categorias
+        : Array.isArray(data.categoriasConfig)
+          ? data.categoriasConfig
+          : null;
+
+      if (rawCentros && rawCentros.length > 0) {
+        setCentrosCosto(rawCentros);
+      }
+      if (rawCategorias && rawCategorias.length > 0) {
+        setCategoriasConfig(rawCategorias);
+      }
+    } catch {
+      // Mantener valores fallback por defecto
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
 
@@ -357,6 +452,8 @@ export default function InventarioPanel({
       if (result.error) setFeedback({ type: 'error', message: result.error });
       setLoading(false);
     });
+
+    void fetchInventarioConfig();
 
     fetch('/api/espacios?activos=true', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -383,7 +480,7 @@ export default function InventarioPanel({
     return () => {
       active = false;
     };
-  }, [fetchInventario]);
+  }, [fetchInventario, fetchInventarioConfig]);
 
   const resumen = useMemo<InventarioResumen>(() => {
     if (resumenApi) return resumenApi;
@@ -470,12 +567,54 @@ export default function InventarioPanel({
     });
   }, [movimientos, movSearch, movTipoFilter, movEstadoFilter]);
 
+  const activeCentrosCosto = useMemo(() => {
+    const activos = centrosCosto.filter((c) => c.activo !== 0 && c.activo !== false);
+    return activos.length > 0 ? activos : centrosCosto;
+  }, [centrosCosto]);
+
+  const activeCategoriasConfig = useMemo(() => {
+    const activos = categoriasConfig.filter((c) => c.activo !== 0 && c.activo !== false);
+    return activos.length > 0 ? activos : categoriasConfig;
+  }, [categoriasConfig]);
+
+  const categoriaLabelMap = useMemo(() => {
+    const map: Record<string, string> = { ...CATEGORIA_LABELS };
+    for (const cat of categoriasConfig) {
+      const slug = CATEGORIA_CODIGO_TO_SLUG[cat.codigo.toUpperCase()];
+      if (slug && cat.nombre?.trim()) {
+        map[slug] = cat.nombre.trim();
+      }
+    }
+    return map;
+  }, [categoriasConfig]);
+
+  const generatedCodigoPreview = useMemo(() => {
+    const cc = (itemCentroCostoCodigo || 'BOD').trim().toUpperCase();
+    const cat = (itemCategoriaCodigo || 'OTR').trim().toUpperCase();
+    const prefix = `INV-${cc}-${cat}-`;
+    let maxSeq = 0;
+    for (const item of items) {
+      const code = (item.codigo || '').trim().toUpperCase();
+      if (code.startsWith(prefix)) {
+        const parsed = Number.parseInt(code.slice(prefix.length), 10);
+        if (Number.isFinite(parsed) && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
+      }
+    }
+    return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+  }, [items, itemCentroCostoCodigo, itemCategoriaCodigo]);
+
   const openNewItemModal = () => {
     if (!canEdit) return;
+    const defaultCc = activeCentrosCosto[0]?.codigo ?? 'BOD';
+    const defaultCat = activeCategoriasConfig[0]?.codigo ?? 'BAL';
     setEditingItem(null);
     setItemCodigo('');
+    setItemCentroCostoCodigo(defaultCc);
+    setItemCategoriaCodigo(defaultCat);
     setItemNombre('');
-    setItemCategoria('balones');
+    setItemCategoria(CATEGORIA_CODIGO_TO_SLUG[defaultCat.toUpperCase()] ?? 'balones');
     setItemCalidad('bueno');
     setItemUbicacion(espacioOptions[0] ?? 'Bodega Central');
     setItemStockTotal('10');
@@ -494,6 +633,8 @@ export default function InventarioPanel({
     if (!canEdit) return;
     setEditingItem(item);
     setItemCodigo(item.codigo ?? '');
+    setItemCentroCostoCodigo(activeCentrosCosto[0]?.codigo ?? 'BOD');
+    setItemCategoriaCodigo(SLUG_TO_CATEGORIA_CODIGO[item.categoria] ?? 'OTR');
     setItemNombre(item.nombre ?? '');
     setItemCategoria(item.categoria ?? 'otro');
     setItemCalidad(item.estado_calidad ?? 'bueno');
@@ -547,21 +688,42 @@ export default function InventarioPanel({
     setFeedback(null);
 
     try {
-      const payload = {
-        ...(editingItem ? { id: editingItem.id } : {}),
-        codigo: codigoClean,
-        nombre: nombreClean,
-        categoria: itemCategoria,
-        stock_total: total,
-        stock_disponible: disp,
-        stock_en_uso: uso,
-        stock_danado: danado,
-        stock_perdido: perdido,
-        stock_baja: baja,
-        estado_calidad: itemCalidad,
-        ubicacion_base: itemUbicacion.trim() || 'Bodega Central',
-        notas: itemNotas.trim(),
-      };
+      const resolvedCategoria = editingItem
+        ? itemCategoria
+        : (CATEGORIA_CODIGO_TO_SLUG[itemCategoriaCodigo.toUpperCase()] ?? 'otro');
+
+      const payload = editingItem
+        ? {
+            id: editingItem.id,
+            codigo: codigoClean,
+            nombre: nombreClean,
+            categoria: resolvedCategoria,
+            stock_total: total,
+            stock_disponible: disp,
+            stock_en_uso: uso,
+            stock_danado: danado,
+            stock_perdido: perdido,
+            stock_baja: baja,
+            estado_calidad: itemCalidad,
+            ubicacion_base: itemUbicacion.trim() || 'Bodega Central',
+            notas: itemNotas.trim(),
+          }
+        : {
+            codigo: generatedCodigoPreview,
+            centro_costo_codigo: itemCentroCostoCodigo.trim().toUpperCase(),
+            categoria_codigo: itemCategoriaCodigo.trim().toUpperCase(),
+            nombre: nombreClean,
+            categoria: resolvedCategoria,
+            stock_total: total,
+            stock_disponible: disp,
+            stock_en_uso: uso,
+            stock_danado: danado,
+            stock_perdido: perdido,
+            stock_baja: baja,
+            estado_calidad: itemCalidad,
+            ubicacion_base: itemUbicacion.trim() || 'Bodega Central',
+            notas: itemNotas.trim(),
+          };
 
       const res = await fetch('/api/inventario', {
         method: editingItem ? 'PUT' : 'POST',
@@ -792,6 +954,121 @@ export default function InventarioPanel({
     }
   };
 
+  const openConfigModal = () => {
+    if (!canEdit) return;
+    setConfigModalError(null);
+    setConfigModalSuccess(null);
+    setEditingConfigKey(null);
+    setEditingConfigNombre('');
+    setNewConfigCodigo('');
+    setNewConfigNombre('');
+    setConfigModalOpen(true);
+  };
+
+  const handleCreateConfigItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit) return;
+    const tipo = configTab === 'centros' ? 'centro_costo' : 'categoria';
+    const codigo = newConfigCodigo.trim().toUpperCase();
+    const nombre = newConfigNombre.trim();
+
+    if (!/^[A-Z0-9]{2,6}$/.test(codigo)) {
+      setConfigModalError('El código debe tener entre 2 y 6 caracteres alfanuméricos.');
+      return;
+    }
+    if (nombre.length < 2 || nombre.length > 80) {
+      setConfigModalError('El nombre debe tener entre 2 y 80 caracteres.');
+      return;
+    }
+
+    setCreatingConfig(true);
+    setConfigModalError(null);
+    setConfigModalSuccess(null);
+
+    try {
+      const res = await fetch('/api/inventario/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo, codigo, nombre }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo crear el registro');
+      }
+
+      if (data.item) {
+        if (tipo === 'centro_costo') {
+          setCentrosCosto((prev) => [...prev, data.item as InventarioConfigItem]);
+        } else {
+          setCategoriasConfig((prev) => [...prev, data.item as InventarioConfigItem]);
+        }
+      }
+      await fetchInventarioConfig();
+      setNewConfigCodigo('');
+      setNewConfigNombre('');
+      setConfigModalSuccess(
+        tipo === 'centro_costo'
+          ? `Centro de costo [${codigo}] "${nombre}" creado`
+          : `Categoría [${codigo}] "${nombre}" creada`
+      );
+    } catch (err) {
+      setConfigModalError(err instanceof Error ? err.message : 'Error al guardar configuración');
+    } finally {
+      setCreatingConfig(false);
+    }
+  };
+
+  const handleSaveConfigEdit = async (
+    tipo: 'centro_costo' | 'categoria',
+    item: InventarioConfigItem
+  ) => {
+    if (!canEdit) return;
+    const nombre = editingConfigNombre.trim();
+    if (nombre.length < 2 || nombre.length > 80) {
+      setConfigModalError('El nombre debe tener entre 2 y 80 caracteres.');
+      return;
+    }
+    if (nombre === item.nombre) {
+      setEditingConfigKey(null);
+      return;
+    }
+
+    const key = `${tipo}:${item.id}`;
+    setSavingConfigKey(key);
+    setConfigModalError(null);
+    setConfigModalSuccess(null);
+
+    try {
+      const res = await fetch('/api/inventario/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo, id: item.id, nombre }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo actualizar el nombre');
+      }
+
+      const updatedItem = (data.item as InventarioConfigItem | undefined) ?? {
+        ...item,
+        nombre,
+      };
+
+      if (tipo === 'centro_costo') {
+        setCentrosCosto((prev) => prev.map((c) => (c.id === item.id ? updatedItem : c)));
+      } else {
+        setCategoriasConfig((prev) => prev.map((c) => (c.id === item.id ? updatedItem : c)));
+      }
+      setEditingConfigKey(null);
+      setEditingConfigNombre('');
+      setConfigModalSuccess(`Nombre actualizado a "${nombre}"`);
+    } catch (err) {
+      setConfigModalError(err instanceof Error ? err.message : 'Error al actualizar nombre');
+    } finally {
+      setSavingConfigKey(null);
+    }
+  };
+
   const selectedMovItem = movItemId ? itemById.get(Number(movItemId)) ?? null : null;
 
   return (
@@ -961,6 +1238,17 @@ export default function InventarioPanel({
 
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={openConfigModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span>Centros y Categorías</span>
+              </button>
               {items.length > 0 && (
                 <button
                   type="button"
@@ -1015,7 +1303,7 @@ export default function InventarioPanel({
                   <option value="todos">Todas las categorías</option>
                   {CATEGORIA_OPTIONS.map((c) => (
                     <option key={c.value} value={c.value}>
-                      {c.label}
+                      {categoriaLabelMap[c.value] ?? c.label}
                     </option>
                   ))}
                 </select>
@@ -1069,7 +1357,7 @@ export default function InventarioPanel({
                               </span>
                             )}
                             <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded">
-                              {CATEGORIA_LABELS[item.categoria] ?? item.categoria}
+                              {categoriaLabelMap[item.categoria] ?? item.categoria}
                             </span>
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${calidad.badgeClass}`}>
                               {calidad.label}
@@ -1476,16 +1764,28 @@ export default function InventarioPanel({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                    Código
+                    {editingItem ? 'Código' : 'Código (Auto)'}
                   </label>
-                  <input
-                    type="text"
-                    value={itemCodigo}
-                    onChange={(e) => setItemCodigo(e.target.value)}
-                    placeholder="Ej: BAL-VOL-01"
-                    maxLength={40}
-                    className="w-full px-3 py-2 rounded-lg text-xs font-mono bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                  />
+                  {editingItem ? (
+                    <input
+                      type="text"
+                      value={itemCodigo}
+                      onChange={(e) => setItemCodigo(e.target.value)}
+                      placeholder="Ej: INV-BOD-BAL-001"
+                      maxLength={40}
+                      className="w-full px-3 py-2 rounded-lg text-xs font-mono bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  ) : (
+                    <div
+                      title="Código correlativo generado automáticamente según Centro de Costo y Categoría"
+                      className="w-full px-3 py-2 rounded-lg text-xs font-mono font-semibold bg-zinc-100 dark:bg-zinc-950 text-emerald-700 dark:text-emerald-400 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate">{generatedCodigoPreview}</span>
+                      <span className="text-[10px] font-sans font-normal text-zinc-500 dark:text-zinc-400 shrink-0">
+                        Preview
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -1504,23 +1804,67 @@ export default function InventarioPanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                    Categoría
-                  </label>
-                  <select
-                    value={itemCategoria}
-                    onChange={(e) => setItemCategoria(e.target.value as CategoriaInsumo)}
-                    className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
-                  >
-                    {CATEGORIA_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+              {!editingItem && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                      Centro de Costo *
+                    </label>
+                    <select
+                      value={itemCentroCostoCodigo}
+                      onChange={(e) => setItemCentroCostoCodigo(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                    >
+                      {activeCentrosCosto.map((cc) => (
+                        <option key={cc.id} value={cc.codigo}>
+                          {cc.codigo} — {cc.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                      Categoría *
+                    </label>
+                    <select
+                      value={itemCategoriaCodigo}
+                      onChange={(e) => {
+                        const code = e.target.value;
+                        setItemCategoriaCodigo(code);
+                        setItemCategoria(CATEGORIA_CODIGO_TO_SLUG[code.toUpperCase()] ?? 'otro');
+                      }}
+                      className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                    >
+                      {activeCategoriasConfig.map((cat) => (
+                        <option key={cat.id} value={cat.codigo}>
+                          {cat.codigo} — {cat.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
+              )}
+
+              <div className={`grid grid-cols-1 ${editingItem ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
+                {editingItem && (
+                  <div>
+                    <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                      Categoría
+                    </label>
+                    <select
+                      value={itemCategoria}
+                      onChange={(e) => setItemCategoria(e.target.value as CategoriaInsumo)}
+                      className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                    >
+                      {CATEGORIA_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {categoriaLabelMap[opt.value] ?? opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
@@ -1614,7 +1958,7 @@ export default function InventarioPanel({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
                       En Uso (Salas)
                     </label>
                     <input
@@ -1640,7 +1984,7 @@ export default function InventarioPanel({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400 mb-1">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">
                       Perdidos
                     </label>
                     <input
@@ -1980,6 +2324,234 @@ export default function InventarioPanel({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Centros de Costo y Categorías */}
+      {configModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Centros de Costo y Categorías"
+        >
+          <div className="w-full max-w-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                  Centros de Costo y Categorías
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Administra códigos y edita nombres para la codificación INV-CC-CAT-NNN.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfigModalOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                aria-label="Cerrar modal"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="px-5 pt-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfigTab('centros');
+                  setEditingConfigKey(null);
+                  setConfigModalError(null);
+                  setConfigModalSuccess(null);
+                }}
+                className={`px-3 py-2 text-xs font-medium border-b-2 transition cursor-pointer ${
+                  configTab === 'centros'
+                    ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
+                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                Centros de Costo ({centrosCosto.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfigTab('categorias');
+                  setEditingConfigKey(null);
+                  setConfigModalError(null);
+                  setConfigModalSuccess(null);
+                }}
+                className={`px-3 py-2 text-xs font-medium border-b-2 transition cursor-pointer ${
+                  configTab === 'categorias'
+                    ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
+                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                Categorías ({categoriasConfig.length})
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto">
+              {configModalError && (
+                <div className="px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 text-xs">
+                  {configModalError}
+                </div>
+              )}
+              {configModalSuccess && (
+                <div className="px-3.5 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 text-xs">
+                  {configModalSuccess}
+                </div>
+              )}
+
+              <form
+                onSubmit={handleCreateConfigItem}
+                className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-2.5"
+              >
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                  {configTab === 'centros' ? 'Nuevo Centro de Costo' : 'Nueva Categoría'}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                  <div className="sm:col-span-3">
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                      Código *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newConfigCodigo}
+                      onChange={(e) =>
+                        setNewConfigCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+                      }
+                      placeholder={configTab === 'centros' ? 'Ej: PIS' : 'Ej: HID'}
+                      maxLength={6}
+                      className="w-full px-3 py-2 rounded-lg text-xs font-mono uppercase bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                  <div className="sm:col-span-6">
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                      Nombre *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newConfigNombre}
+                      onChange={(e) => setNewConfigNombre(e.target.value)}
+                      placeholder={
+                        configTab === 'centros' ? 'Ej: Piscina Temperada' : 'Ej: Hidratación'
+                      }
+                      maxLength={80}
+                      className="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={creatingConfig}
+                      className="w-full px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
+                    >
+                      {creatingConfig ? 'Creando...' : '+ Agregar'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+                {(configTab === 'centros' ? centrosCosto : categoriasConfig).map((row) => {
+                  const tipo = configTab === 'centros' ? 'centro_costo' : 'categoria';
+                  const rowKey = `${tipo}:${row.id}`;
+                  const isEditing = editingConfigKey === rowKey;
+                  const isSaving = savingConfigKey === rowKey;
+
+                  return (
+                    <div
+                      key={rowKey}
+                      className="px-3.5 py-2.5 bg-white dark:bg-zinc-900 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 shrink-0">
+                          {row.codigo}
+                        </span>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingConfigNombre}
+                            onChange={(e) => setEditingConfigNombre(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void handleSaveConfigEdit(tipo, row);
+                              } else if (e.key === 'Escape') {
+                                setEditingConfigKey(null);
+                                setEditingConfigNombre('');
+                              }
+                            }}
+                            maxLength={80}
+                            className="w-full px-2.5 py-1 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                          />
+                        ) : (
+                          <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                            {row.nombre}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => void handleSaveConfigEdit(tipo, row)}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
+                            >
+                              {isSaving ? 'Guardando...' : 'Guardar'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => {
+                                setEditingConfigKey(null);
+                                setEditingConfigNombre('');
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs transition cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfigModalError(null);
+                              setConfigModalSuccess(null);
+                              setEditingConfigKey(rowKey);
+                              setEditingConfigNombre(row.nombre);
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
+                          >
+                            Editar nombre
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConfigModalOpen(false)}
+                className="px-4 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

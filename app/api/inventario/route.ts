@@ -41,11 +41,22 @@ type EstadoCalidad = (typeof ESTADOS_CALIDAD)[number];
 type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
 type EstadoPrestamo = 'activo' | 'devuelto' | 'cerrado';
 
+const CATEGORIA_CODIGO_MAP: Record<CategoriaInventario, string> = {
+  balones: 'BAL',
+  redes: 'RED',
+  equipamiento: 'EQP',
+  ropa: 'ROP',
+  accesorios: 'ACC',
+  limpieza: 'LIM',
+  otro: 'OTR',
+};
+
 interface InventarioItemRow {
   id: number;
   codigo: string;
   nombre: string;
   categoria: CategoriaInventario;
+  centro_costo_codigo: string;
   stock_total: number;
   stock_disponible: number;
   stock_en_uso: number;
@@ -93,13 +104,14 @@ interface InventarioMemoryStore {
 }
 
 const SELECT_ITEM_FIELDS =
-  'id, codigo, nombre, categoria, stock_total, stock_disponible, stock_en_uso, stock_danado, stock_perdido, stock_baja, estado_calidad, ubicacion_base, notas, created_at, updated_at';
+  'id, codigo, nombre, categoria, centro_costo_codigo, stock_total, stock_disponible, stock_en_uso, stock_danado, stock_perdido, stock_baja, estado_calidad, ubicacion_base, notas, created_at, updated_at';
 
 const SELECT_MOVIMIENTO_FIELDS =
   'id, item_id, item_nombre, tipo, cantidad, espacio_destino, responsable_nombre, responsable_cargo, autorizado_por, estado_prestamo, motivo, fecha, created_at';
 
 const globalForInventario = globalThis as unknown as {
   __tonwaInventarioMemoryStore?: InventarioMemoryStore;
+  __tonwaInventarioCentroCostoEnsured?: boolean;
 };
 
 function getMemoryStore(): InventarioMemoryStore {
@@ -114,6 +126,7 @@ function getMemoryStore(): InventarioMemoryStore {
           codigo: 'INV-001',
           nombre: 'Balones de Vóleibol',
           categoria: 'balones',
+          centro_costo_codigo: 'BOD',
           stock_total: 10,
           stock_disponible: 0,
           stock_en_uso: 6,
@@ -132,6 +145,7 @@ function getMemoryStore(): InventarioMemoryStore {
           codigo: 'INV-002',
           nombre: 'Redes de Arco de Fútbol',
           categoria: 'redes',
+          centro_costo_codigo: 'BOD',
           stock_total: 4,
           stock_disponible: 1,
           stock_en_uso: 2,
@@ -150,6 +164,7 @@ function getMemoryStore(): InventarioMemoryStore {
           codigo: 'INV-003',
           nombre: 'Petos Deportivos (Ropa)',
           categoria: 'ropa',
+          centro_costo_codigo: 'BOD',
           stock_total: 30,
           stock_disponible: 26,
           stock_en_uso: 4,
@@ -167,6 +182,7 @@ function getMemoryStore(): InventarioMemoryStore {
           codigo: 'INV-004',
           nombre: 'Balones de Básquetbol',
           categoria: 'balones',
+          centro_costo_codigo: 'BOD',
           stock_total: 8,
           stock_disponible: 6,
           stock_en_uso: 2,
@@ -185,6 +201,22 @@ function getMemoryStore(): InventarioMemoryStore {
     };
   }
   return globalForInventario.__tonwaInventarioMemoryStore;
+}
+
+async function ensureCentroCostoColumn(db: D1Database): Promise<void> {
+  if (globalForInventario.__tonwaInventarioCentroCostoEnsured) {
+    return;
+  }
+  try {
+    await db
+      .prepare(
+        "ALTER TABLE inventario_items ADD COLUMN centro_costo_codigo TEXT NOT NULL DEFAULT 'BOD'"
+      )
+      .run();
+  } catch {
+    // La columna ya existe en la tabla
+  }
+  globalForInventario.__tonwaInventarioCentroCostoEnsured = true;
 }
 
 async function getD1Binding(): Promise<D1Database | null> {
@@ -261,6 +293,42 @@ function parseEnum<T extends string>(
     throw new ValidationError(`${field} inválido (use ${allowed.join(', ')})`);
   }
   return parsed as T;
+}
+
+function parseCodigoCorto(
+  value: unknown,
+  field: string,
+  defaultValue?: string
+): string {
+  if (value === undefined || value === null) {
+    if (defaultValue !== undefined) return defaultValue;
+    throw new ValidationError(`${field} es obligatorio`);
+  }
+  if (typeof value !== 'string') {
+    throw new ValidationError(`${field} debe ser texto`);
+  }
+  const normalized = value.trim().toUpperCase();
+  if (!normalized) {
+    if (defaultValue !== undefined) return defaultValue;
+    throw new ValidationError(`${field} es obligatorio`);
+  }
+  if (!/^[A-Z0-9]{2,6}$/.test(normalized)) {
+    throw new ValidationError(
+      `${field} debe tener entre 2 y 6 caracteres alfanuméricos`
+    );
+  }
+  return normalized;
+}
+
+function resolveCodigoAuto(prefix: string, existingCodes: string[]): string {
+  const existingSet = new Set(existingCodes);
+  let seq = existingCodes.length + 1;
+  let candidate = `${prefix}${String(seq).padStart(3, '0')}`;
+  while (existingSet.has(candidate)) {
+    seq += 1;
+    candidate = `${prefix}${String(seq).padStart(3, '0')}`;
+  }
+  return candidate;
 }
 
 function calcularStocksMovimiento(
@@ -370,6 +438,8 @@ export const GET = withApi(async (req: NextRequest) => {
     );
   }
 
+  await ensureCentroCostoColumn(db);
+
   const [itemsRes, movsRes] = await Promise.all([
     db
       .prepare(`SELECT ${SELECT_ITEM_FIELDS} FROM inventario_items ORDER BY id ASC`)
@@ -444,6 +514,8 @@ async function handleRegistrarMovimiento(
   let createdMovimiento: InventarioMovimientoRow | null = null;
 
   if (db) {
+    await ensureCentroCostoColumn(db);
+
     const existing = await db
       .prepare(`SELECT ${SELECT_ITEM_FIELDS} FROM inventario_items WHERE id = ?`)
       .bind(itemId)
@@ -587,13 +659,27 @@ export const POST = withApi(async (req: NextRequest) => {
     return handleRegistrarMovimiento(body, sessionUser, db);
   }
 
-  const codigo = parseOptionalText(body.codigo, 'codigo', 50);
+  const rawCodigo = parseOptionalText(body.codigo, 'codigo', 50);
   const nombre = parseRequiredText(body.nombre, 'nombre', 150);
   const categoria = parseEnum(
     body.categoria,
     CATEGORIAS_INVENTARIO,
     'categoria'
   );
+  const centroCostoCodigo = parseCodigoCorto(
+    body.centro_costo_codigo,
+    'centro_costo_codigo',
+    'BOD'
+  );
+  const categoriaCodigo = parseCodigoCorto(
+    body.categoria_codigo,
+    'categoria_codigo',
+    CATEGORIA_CODIGO_MAP[categoria] ?? categoria.slice(0, 3).toUpperCase()
+  );
+  const shouldAutoGenerateCodigo =
+    !rawCodigo || rawCodigo.toUpperCase() === 'AUTO';
+  const autoPrefix = `INV-${centroCostoCodigo}-${categoriaCodigo}-`;
+
   const stockTotal = parseNonNegativeInt(body.stock_total, 'stock_total', 0);
   const stockDisponible = parseNonNegativeInt(
     body.stock_disponible,
@@ -620,22 +706,37 @@ export const POST = withApi(async (req: NextRequest) => {
   );
   const notas = parseOptionalText(body.notas, 'notas', 1000);
 
+  let codigo = rawCodigo;
   let created: InventarioItemRow | null = null;
 
   if (db) {
+    await ensureCentroCostoColumn(db);
+
+    if (shouldAutoGenerateCodigo) {
+      const existingPrefixRes = await db
+        .prepare('SELECT codigo FROM inventario_items WHERE codigo LIKE ?')
+        .bind(`${autoPrefix}%`)
+        .all<{ codigo: string }>();
+      const existingCodes = (existingPrefixRes.results ?? []).map(
+        (row) => row.codigo
+      );
+      codigo = resolveCodigoAuto(autoPrefix, existingCodes);
+    }
+
     created = await db
       .prepare(
         `INSERT INTO inventario_items (
-           codigo, nombre, categoria, stock_total, stock_disponible,
+           codigo, nombre, categoria, centro_costo_codigo, stock_total, stock_disponible,
            stock_en_uso, stock_danado, stock_perdido, stock_baja,
            estado_calidad, ubicacion_base, notas
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING ${SELECT_ITEM_FIELDS}`
       )
       .bind(
         codigo,
         nombre,
         categoria,
+        centroCostoCodigo,
         stockTotal,
         stockDisponible,
         stockEnUso,
@@ -649,12 +750,20 @@ export const POST = withApi(async (req: NextRequest) => {
       .first<InventarioItemRow>();
   } else {
     const store = getMemoryStore();
+    if (shouldAutoGenerateCodigo) {
+      const existingCodes = store.items
+        .filter((item) => item.codigo.startsWith(autoPrefix))
+        .map((item) => item.codigo);
+      codigo = resolveCodigoAuto(autoPrefix, existingCodes);
+    }
+
     const now = obtenerFechaHoraChile().timestamp;
     created = {
       id: store.nextItemId++,
       codigo,
       nombre,
       categoria,
+      centro_costo_codigo: centroCostoCodigo,
       stock_total: stockTotal,
       stock_disponible: stockDisponible,
       stock_en_uso: stockEnUso,
@@ -707,6 +816,14 @@ function mergeItemUpdate(
       body.categoria !== undefined
         ? parseEnum(body.categoria, CATEGORIAS_INVENTARIO, 'categoria')
         : existing.categoria,
+    centro_costo_codigo:
+      body.centro_costo_codigo !== undefined
+        ? parseCodigoCorto(
+            body.centro_costo_codigo,
+            'centro_costo_codigo',
+            existing.centro_costo_codigo || 'BOD'
+          )
+        : existing.centro_costo_codigo || 'BOD',
     stock_total:
       body.stock_total !== undefined
         ? parseNonNegativeInt(
@@ -783,9 +900,12 @@ export const PUT = withApi(async (req: NextRequest) => {
   const id = parsePositiveInt(body.id);
 
   const db = await getD1Binding();
+  let previousNombre = '';
   let updated: InventarioItemRow | null = null;
 
   if (db) {
+    await ensureCentroCostoColumn(db);
+
     const existing = await db
       .prepare(`SELECT ${SELECT_ITEM_FIELDS} FROM inventario_items WHERE id = ?`)
       .bind(id)
@@ -795,11 +915,12 @@ export const PUT = withApi(async (req: NextRequest) => {
       throw new NotFoundError('Insumo de inventario no encontrado');
     }
 
+    previousNombre = existing.nombre;
     const next = mergeItemUpdate(existing, body);
     updated = await db
       .prepare(
         `UPDATE inventario_items
-         SET codigo = ?, nombre = ?, categoria = ?, stock_total = ?, stock_disponible = ?,
+         SET codigo = ?, nombre = ?, categoria = ?, centro_costo_codigo = ?, stock_total = ?, stock_disponible = ?,
              stock_en_uso = ?, stock_danado = ?, stock_perdido = ?, stock_baja = ?,
              estado_calidad = ?, ubicacion_base = ?, notas = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ?
@@ -809,6 +930,7 @@ export const PUT = withApi(async (req: NextRequest) => {
         next.codigo,
         next.nombre,
         next.categoria,
+        next.centro_costo_codigo,
         next.stock_total,
         next.stock_disponible,
         next.stock_en_uso,
@@ -829,6 +951,7 @@ export const PUT = withApi(async (req: NextRequest) => {
     }
 
     const existing = store.items[idx];
+    previousNombre = existing.nombre;
     const next = mergeItemUpdate(existing, body);
     const nextRow: InventarioItemRow = {
       ...existing,
@@ -843,12 +966,17 @@ export const PUT = withApi(async (req: NextRequest) => {
     throw new NotFoundError('Insumo de inventario no encontrado');
   }
 
+  const nombreCambio =
+    previousNombre !== updated.nombre
+      ? ` · nombre: "${previousNombre}" -> "${updated.nombre}"`
+      : '';
+
   await registrarAuditoria({
     usuario: sessionUser.usuario,
     rol: sessionUser.rol,
     accion: 'ACTUALIZAR',
     entidad: 'inventario_items',
-    detalle: `Insumo #${updated.id} "${updated.nombre}" actualizado (total=${updated.stock_total}, disp=${updated.stock_disponible}, calidad=${updated.estado_calidad})`,
+    detalle: `Insumo #${updated.id} "${updated.nombre}" actualizado${nombreCambio} (total=${updated.stock_total}, disp=${updated.stock_disponible}, calidad=${updated.estado_calidad})`,
   });
 
   return NextResponse.json(
