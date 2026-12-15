@@ -6,16 +6,25 @@ type TipoEspacio = 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro';
 type EstadoOperativo = 'operativo' | 'en_mantenimiento' | 'fuera_de_servicio';
 type FiltroEstado = 'todos' | 'activos' | 'inactivos';
 type DiaSemanaCode = 'L' | 'M' | 'X' | 'J' | 'V' | 'S' | 'D';
+type TipoFrecuenciaActividad = 'continuada' | 'aleatoria';
 
 interface ActividadHorarioRango {
   inicio: string;
   fin: string;
 }
 
+interface ActividadFechaAleatoria {
+  fecha: string;
+  inicio: string;
+  fin: string;
+}
+
 interface ActividadProgramada {
   nombre: string;
+  tipo_frecuencia: TipoFrecuenciaActividad;
   dias: DiaSemanaCode[];
   horarios: ActividadHorarioRango[];
+  fechas_aleatorias: ActividadFechaAleatoria[];
 }
 
 interface EspacioItem {
@@ -123,6 +132,7 @@ const DIA_SHORT_BY_CODE: Record<DiaSemanaCode, string> = {
 };
 
 const LUN_VIE_CODES: DiaSemanaCode[] = ['L', 'M', 'X', 'J', 'V'];
+const LUN_SAB_CODES: DiaSemanaCode[] = ['L', 'M', 'X', 'J', 'V', 'S'];
 
 const TIME_OPTIONS_30M: string[] = Array.from({ length: 32 }, (_, i) => {
   const h = Math.floor(i / 2) + 7;
@@ -131,6 +141,16 @@ const TIME_OPTIONS_30M: string[] = Array.from({ length: 32 }, (_, i) => {
 });
 
 const VALID_DIAS_SET = new Set<DiaSemanaCode>(['L', 'M', 'X', 'J', 'V', 'S', 'D']);
+
+function formatFechaCorta(fecha: string): string {
+  const trimmed = fecha.trim();
+  if (!trimmed) return 'Sin fecha';
+  const parts = trimmed.split('-');
+  if (parts.length === 3 && parts[0].length === 4) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return trimmed;
+}
 
 function parseProgramacionActividades(raw?: string | null): ActividadProgramada[] {
   if (!raw || typeof raw !== 'string') return [];
@@ -144,11 +164,13 @@ function parseProgramacionActividades(raw?: string | null): ActividadProgramada[
       if (!entry || typeof entry !== 'object') continue;
       const obj = entry as Record<string, unknown>;
       const nombreRaw =
-        typeof obj.nombre === 'string'
+        typeof obj.nombre === 'string' && obj.nombre.trim()
           ? obj.nombre
           : typeof obj.actividad === 'string'
           ? obj.actividad
           : '';
+      const tipo_frecuencia: TipoFrecuenciaActividad =
+        obj.tipo_frecuencia === 'aleatoria' ? 'aleatoria' : 'continuada';
       const diasRaw = Array.isArray(obj.dias) ? obj.dias : [];
       const dias: DiaSemanaCode[] = [];
       for (const d of diasRaw) {
@@ -170,10 +192,28 @@ function parseProgramacionActividades(raw?: string | null): ActividadProgramada[
           horarios.push({ inicio: inicio || '09:00', fin: fin || '10:00' });
         }
       }
+      const fechasRaw = Array.isArray(obj.fechas_aleatorias) ? obj.fechas_aleatorias : [];
+      const fechas_aleatorias: ActividadFechaAleatoria[] = [];
+      for (const f of fechasRaw) {
+        if (!f || typeof f !== 'object') continue;
+        const fObj = f as Record<string, unknown>;
+        const fecha = typeof fObj.fecha === 'string' ? fObj.fecha.trim() : '';
+        const inicio = typeof fObj.inicio === 'string' ? fObj.inicio.trim() : '';
+        const fin = typeof fObj.fin === 'string' ? fObj.fin.trim() : '';
+        if (fecha || inicio || fin) {
+          fechas_aleatorias.push({
+            fecha,
+            inicio: inicio || '09:00',
+            fin: fin || '10:00',
+          });
+        }
+      }
       result.push({
         nombre: nombreRaw,
-        dias,
+        tipo_frecuencia,
+        dias: tipo_frecuencia === 'aleatoria' ? [] : dias,
         horarios: horarios.length > 0 ? horarios : [{ inicio: '09:00', fin: '10:00' }],
+        fechas_aleatorias,
       });
     }
     return result;
@@ -185,8 +225,10 @@ function parseProgramacionActividades(raw?: string | null): ActividadProgramada[
 function createEmptyActividad(): ActividadProgramada {
   return {
     nombre: '',
+    tipo_frecuencia: 'continuada',
     dias: ['L', 'X', 'V'],
     horarios: [{ inicio: '09:00', fin: '10:00' }],
+    fechas_aleatorias: [{ fecha: '', inicio: '09:00', fin: '10:00' }],
   };
 }
 
@@ -408,6 +450,34 @@ export default function EspaciosPanel({
     );
   };
 
+  const handleActividadTipoFrecuenciaChange = (
+    index: number,
+    tipoFrecuencia: TipoFrecuenciaActividad
+  ) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => {
+        if (idx !== index) return act;
+        if (tipoFrecuencia === 'aleatoria') {
+          return {
+            ...act,
+            tipo_frecuencia: 'aleatoria',
+            fechas_aleatorias:
+              act.fechas_aleatorias.length > 0
+                ? act.fechas_aleatorias
+                : [{ fecha: '', inicio: '09:00', fin: '10:00' }],
+          };
+        }
+        return {
+          ...act,
+          tipo_frecuencia: 'continuada',
+          dias: act.dias.length > 0 ? act.dias : ['L', 'X', 'V'],
+          horarios:
+            act.horarios.length > 0 ? act.horarios : [{ inicio: '09:00', fin: '10:00' }],
+        };
+      })
+    );
+  };
+
   const handleToggleActividadDia = (index: number, dia: DiaSemanaCode) => {
     setProgramacionActividades((prev) =>
       prev.map((act, idx) => {
@@ -426,6 +496,12 @@ export default function EspaciosPanel({
   const handleSetActividadLunVie = (index: number) => {
     setProgramacionActividades((prev) =>
       prev.map((act, idx) => (idx === index ? { ...act, dias: [...LUN_VIE_CODES] } : act))
+    );
+  };
+
+  const handleSetActividadLunSab = (index: number) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => (idx === index ? { ...act, dias: [...LUN_SAB_CODES] } : act))
     );
   };
 
@@ -470,6 +546,53 @@ export default function EspaciosPanel({
     );
   };
 
+  const handleAddFechaAleatoria = (actIndex: number) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) =>
+        idx === actIndex
+          ? {
+              ...act,
+              fechas_aleatorias: [
+                ...act.fechas_aleatorias,
+                { fecha: '', inicio: '09:00', fin: '10:00' },
+              ],
+            }
+          : act
+      )
+    );
+  };
+
+  const handleRemoveFechaAleatoria = (actIndex: number, fechaIndex: number) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => {
+        if (idx !== actIndex) return act;
+        return {
+          ...act,
+          fechas_aleatorias: act.fechas_aleatorias.filter((_, fIdx) => fIdx !== fechaIndex),
+        };
+      })
+    );
+  };
+
+  const handleFechaAleatoriaChange = (
+    actIndex: number,
+    fechaIndex: number,
+    field: 'fecha' | 'inicio' | 'fin',
+    value: string
+  ) => {
+    setProgramacionActividades((prev) =>
+      prev.map((act, idx) => {
+        if (idx !== actIndex) return act;
+        return {
+          ...act,
+          fechas_aleatorias: act.fechas_aleatorias.map((f, fIdx) =>
+            fIdx === fechaIndex ? { ...f, [field]: value } : f
+          ),
+        };
+      })
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
@@ -493,7 +616,13 @@ export default function EspaciosPanel({
       return;
     }
 
-    const cleanedProgramacion: ActividadProgramada[] = [];
+    const cleanedProgramacion: Array<{
+      actividad: string;
+      tipo_frecuencia: TipoFrecuenciaActividad;
+      dias: DiaSemanaCode[];
+      horarios: ActividadHorarioRango[];
+      fechas_aleatorias?: ActividadFechaAleatoria[];
+    }> = [];
     for (let i = 0; i < programacionActividades.length; i += 1) {
       const act = programacionActividades[i];
       const actNombre = act.nombre.trim();
@@ -504,38 +633,78 @@ export default function EspaciosPanel({
         });
         return;
       }
-      if (act.dias.length === 0) {
-        setFeedback({
-          type: 'error',
-          message: `Selecciona al menos un día para "${actNombre}".`,
-        });
-        return;
-      }
-      if (act.horarios.length === 0) {
-        setFeedback({
-          type: 'error',
-          message: `Agrega al menos un bloque horario para "${actNombre}".`,
-        });
-        return;
-      }
-      const cleanedHorarios: ActividadHorarioRango[] = [];
-      for (const rango of act.horarios) {
-        const inicio = rango.inicio.trim();
-        const fin = rango.fin.trim();
-        if (!inicio || !fin || inicio >= fin) {
+
+      if (act.tipo_frecuencia === 'aleatoria') {
+        if (act.fechas_aleatorias.length === 0) {
           setFeedback({
             type: 'error',
-            message: `Revisa los horarios de "${actNombre}": la hora de inicio debe ser menor que la de fin.`,
+            message: `Agrega al menos una fecha puntual para "${actNombre}".`,
           });
           return;
         }
-        cleanedHorarios.push({ inicio, fin });
+        const cleanedFechas: ActividadFechaAleatoria[] = [];
+        for (const f of act.fechas_aleatorias) {
+          const fecha = f.fecha.trim();
+          const inicio = f.inicio.trim();
+          const fin = f.fin.trim();
+          if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+            setFeedback({
+              type: 'error',
+              message: `Selecciona una fecha válida en "${actNombre}".`,
+            });
+            return;
+          }
+          if (!inicio || !fin || inicio >= fin) {
+            setFeedback({
+              type: 'error',
+              message: `Revisa los horarios de "${actNombre}" (${formatFechaCorta(fecha)}): la hora de inicio debe ser menor que la de fin.`,
+            });
+            return;
+          }
+          cleanedFechas.push({ fecha, inicio, fin });
+        }
+        cleanedProgramacion.push({
+          actividad: actNombre,
+          tipo_frecuencia: 'aleatoria',
+          dias: [],
+          horarios: [],
+          fechas_aleatorias: cleanedFechas,
+        });
+      } else {
+        if (act.dias.length === 0) {
+          setFeedback({
+            type: 'error',
+            message: `Selecciona al menos un día para "${actNombre}".`,
+          });
+          return;
+        }
+        if (act.horarios.length === 0) {
+          setFeedback({
+            type: 'error',
+            message: `Agrega al menos un bloque horario para "${actNombre}".`,
+          });
+          return;
+        }
+        const cleanedHorarios: ActividadHorarioRango[] = [];
+        for (const rango of act.horarios) {
+          const inicio = rango.inicio.trim();
+          const fin = rango.fin.trim();
+          if (!inicio || !fin || inicio >= fin) {
+            setFeedback({
+              type: 'error',
+              message: `Revisa los horarios de "${actNombre}": la hora de inicio debe ser menor que la de fin.`,
+            });
+            return;
+          }
+          cleanedHorarios.push({ inicio, fin });
+        }
+        cleanedProgramacion.push({
+          actividad: actNombre,
+          tipo_frecuencia: 'continuada',
+          dias: act.dias,
+          horarios: cleanedHorarios,
+        });
       }
-      cleanedProgramacion.push({
-        nombre: actNombre,
-        dias: act.dias,
-        horarios: cleanedHorarios,
-      });
     }
 
     setSubmitting(true);
@@ -1138,9 +1307,13 @@ export default function EspaciosPanel({
               ) : (
                 <div className="space-y-3">
                   {programacionActividades.map((act, actIndex) => {
+                    const isAleatoria = act.tipo_frecuencia === 'aleatoria';
                     const isLunVieSelected =
                       act.dias.length === LUN_VIE_CODES.length &&
                       LUN_VIE_CODES.every((code) => act.dias.includes(code));
+                    const isLunSabSelected =
+                      act.dias.length === LUN_SAB_CODES.length &&
+                      LUN_SAB_CODES.every((code) => act.dias.includes(code));
                     const resumenNombre = act.nombre.trim() || 'Sin nombre';
                     const resumenDias =
                       act.dias.length > 0
@@ -1150,13 +1323,23 @@ export default function EspaciosPanel({
                       act.horarios.length > 0
                         ? act.horarios.map((h) => `${h.inicio} a ${h.fin}`).join(', ')
                         : 'Sin horario';
+                    const resumenFechas =
+                      act.fechas_aleatorias.length > 0
+                        ? act.fechas_aleatorias
+                            .map((f) => `${formatFechaCorta(f.fecha)} (${f.inicio}–${f.fin})`)
+                            .join(', ')
+                        : 'Sin fechas puntuales';
 
                     return (
                       <div
                         key={actIndex}
-                        className="p-3.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3.5"
+                        className={`p-3.5 rounded-lg border space-y-3.5 transition-colors ${
+                          isAleatoria
+                            ? 'bg-white dark:bg-zinc-900 border-amber-200 dark:border-amber-800/60'
+                            : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                        }`}
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+                        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5">
                           <div className="flex-1 min-w-0">
                             <label
                               htmlFor={`actividad-nombre-${actIndex}`}
@@ -1175,142 +1358,324 @@ export default function EspaciosPanel({
                             />
                           </div>
 
+                          <div className="w-full lg:w-64">
+                            <label
+                              htmlFor={`actividad-tipo-frecuencia-${actIndex}`}
+                              className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
+                            >
+                              Tipo de clase
+                            </label>
+                            <select
+                              id={`actividad-tipo-frecuencia-${actIndex}`}
+                              value={act.tipo_frecuencia}
+                              onChange={(e) =>
+                                handleActividadTipoFrecuenciaChange(
+                                  actIndex,
+                                  e.target.value as TipoFrecuenciaActividad
+                                )
+                              }
+                              className={`w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 cursor-pointer ${
+                                isAleatoria
+                                  ? 'border-amber-300 dark:border-amber-800 focus:ring-amber-500/20 focus:border-amber-500'
+                                  : 'border-zinc-200 dark:border-zinc-800 focus:ring-emerald-600/20 focus:border-emerald-600'
+                              }`}
+                            >
+                              <option value="continuada">Clase continuada (días fijos)</option>
+                              <option value="aleatoria">Clase aleatoria (fechas puntuales)</option>
+                            </select>
+                          </div>
+
                           <button
                             type="button"
                             onClick={() => handleRemoveActividad(actIndex)}
-                            className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
+                            className="self-start lg:self-auto inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer shrink-0"
                           >
                             Eliminar actividad
                           </button>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                            2. ¿Qué días se realiza?
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {DIAS_SEMANA.map((dia) => {
-                              const isSelected = act.dias.includes(dia.code);
-                              return (
+                        {!isAleatoria ? (
+                          <>
+                            <div className="space-y-1.5">
+                              <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                                2. ¿Qué días se realiza?
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {DIAS_SEMANA.map((dia) => {
+                                  const isSelected = act.dias.includes(dia.code);
+                                  return (
+                                    <button
+                                      key={dia.code}
+                                      type="button"
+                                      title={dia.label}
+                                      aria-label={`${dia.label} para actividad ${actIndex + 1}`}
+                                      aria-pressed={isSelected}
+                                      onClick={() => handleToggleActividadDia(actIndex, dia.code)}
+                                      className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
+                                        isSelected
+                                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                          : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                      }`}
+                                    >
+                                      {dia.short}
+                                    </button>
+                                  );
+                                })}
                                 <button
-                                  key={dia.code}
                                   type="button"
-                                  title={dia.label}
-                                  aria-label={`${dia.label} para actividad ${actIndex + 1}`}
-                                  aria-pressed={isSelected}
-                                  onClick={() => handleToggleActividadDia(actIndex, dia.code)}
-                                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
-                                    isSelected
-                                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                                      : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                  aria-label={`Seleccionar de Lunes a Viernes para actividad ${actIndex + 1}`}
+                                  aria-pressed={isLunVieSelected}
+                                  onClick={() => handleSetActividadLunVie(actIndex)}
+                                  className={`ml-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
+                                    isLunVieSelected
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                                      : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                                   }`}
                                 >
-                                  {dia.short}
+                                  Lun–Vie
                                 </button>
-                              );
-                            })}
-                            <button
-                              type="button"
-                              aria-label={`Seleccionar de Lunes a Viernes para actividad ${actIndex + 1}`}
-                              aria-pressed={isLunVieSelected}
-                              onClick={() => handleSetActividadLunVie(actIndex)}
-                              className={`ml-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
-                                isLunVieSelected
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                              }`}
-                            >
-                              Lun–Vie
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                              3. ¿En qué horarios?
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleAddHorario(actIndex)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border bg-zinc-50 dark:bg-zinc-950 text-emerald-700 dark:text-emerald-400 border-zinc-200 dark:border-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
-                            >
-                              + Otro horario
-                            </button>
-                          </div>
-
-                          <div className="flex flex-wrap gap-2">
-                            {act.horarios.map((rango, horarioIndex) => (
-                              <div
-                                key={horarioIndex}
-                                className="inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
-                              >
-                                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                                  <span>Desde</span>
-                                  <select
-                                    aria-label={`Hora desde ${horarioIndex + 1} de actividad ${actIndex + 1}`}
-                                    value={rango.inicio}
-                                    onChange={(e) =>
-                                      handleHorarioChange(actIndex, horarioIndex, 'inicio', e.target.value)
-                                    }
-                                    className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
-                                  >
-                                    {TIME_OPTIONS_30M.map((val) => (
-                                      <option key={val} value={val}>
-                                        {val}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                                  <span>Hasta</span>
-                                  <select
-                                    aria-label={`Hora hasta ${horarioIndex + 1} de actividad ${actIndex + 1}`}
-                                    value={rango.fin}
-                                    onChange={(e) =>
-                                      handleHorarioChange(actIndex, horarioIndex, 'fin', e.target.value)
-                                    }
-                                    className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
-                                  >
-                                    {TIME_OPTIONS_30M.map((val) => (
-                                      <option key={val} value={val}>
-                                        {val}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                                {act.horarios.length > 1 && (
-                                  <button
-                                    type="button"
-                                    title="Quitar horario"
-                                    aria-label={`Quitar horario ${horarioIndex + 1}`}
-                                    onClick={() => handleRemoveHorario(actIndex, horarioIndex)}
-                                    className="p-1 rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
-                                  >
-                                    <svg
-                                      className="w-3.5 h-3.5"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth={2}
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    >
-                                      <line x1="18" y1="6" x2="6" y2="18" />
-                                      <line x1="6" y1="6" x2="18" y2="18" />
-                                    </svg>
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  aria-label={`Seleccionar de Lunes a Sábado para actividad ${actIndex + 1}`}
+                                  aria-pressed={isLunSabSelected}
+                                  onClick={() => handleSetActividadLunSab(actIndex)}
+                                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
+                                    isLunSabSelected
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                                      : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                  }`}
+                                >
+                                  Lun–Sáb
+                                </button>
                               </div>
-                            ))}
-                          </div>
-                        </div>
+                            </div>
 
-                        <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 text-xs text-emerald-900 dark:text-emerald-200">
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                                  3. ¿En qué horarios?
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddHorario(actIndex)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border bg-zinc-50 dark:bg-zinc-950 text-emerald-700 dark:text-emerald-400 border-zinc-200 dark:border-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
+                                >
+                                  + Otro horario
+                                </button>
+                              </div>
+
+                              <div className="flex flex-wrap gap-2">
+                                {act.horarios.map((rango, horarioIndex) => (
+                                  <div
+                                    key={horarioIndex}
+                                    className="inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                                  >
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                      <span>Desde</span>
+                                      <select
+                                        aria-label={`Hora desde ${horarioIndex + 1} de actividad ${actIndex + 1}`}
+                                        value={rango.inicio}
+                                        onChange={(e) =>
+                                          handleHorarioChange(actIndex, horarioIndex, 'inicio', e.target.value)
+                                        }
+                                        className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                                      >
+                                        {TIME_OPTIONS_30M.map((val) => (
+                                          <option key={val} value={val}>
+                                            {val}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                      <span>Hasta</span>
+                                      <select
+                                        aria-label={`Hora hasta ${horarioIndex + 1} de actividad ${actIndex + 1}`}
+                                        value={rango.fin}
+                                        onChange={(e) =>
+                                          handleHorarioChange(actIndex, horarioIndex, 'fin', e.target.value)
+                                        }
+                                        className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                                      >
+                                        {TIME_OPTIONS_30M.map((val) => (
+                                          <option key={val} value={val}>
+                                            {val}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    {act.horarios.length > 1 && (
+                                      <button
+                                        type="button"
+                                        title="Quitar horario"
+                                        aria-label={`Quitar horario ${horarioIndex + 1}`}
+                                        onClick={() => handleRemoveHorario(actIndex, horarioIndex)}
+                                        className="p-1 rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                                      >
+                                        <svg
+                                          className="w-3.5 h-3.5"
+                                          viewBox="0 0 24 24"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          strokeWidth={2}
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                        >
+                                          <line x1="18" y1="6" x2="6" y2="18" />
+                                          <line x1="6" y1="6" x2="18" y2="18" />
+                                        </svg>
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                                2. Fechas puntuales
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleAddFechaAleatoria(actIndex)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100 dark:hover:bg-amber-950/80 transition cursor-pointer"
+                              >
+                                + Agregar fecha
+                              </button>
+                            </div>
+
+                            {act.fechas_aleatorias.length === 0 ? (
+                              <div className="px-3 py-2.5 rounded-lg border border-dashed border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 text-xs text-zinc-600 dark:text-zinc-400">
+                                Sin fechas agregadas. Presiona &ldquo;+ Agregar fecha&rdquo; para indicar los días puntuales de esta clase.
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {act.fechas_aleatorias.map((itemFecha, fechaIndex) => (
+                                  <div
+                                    key={fechaIndex}
+                                    className="inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-amber-200/80 dark:border-amber-800/50"
+                                  >
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                      <span>Fecha</span>
+                                      <input
+                                        type="date"
+                                        aria-label={`Fecha puntual ${fechaIndex + 1} de actividad ${actIndex + 1}`}
+                                        value={itemFecha.fecha}
+                                        onChange={(e) =>
+                                          handleFechaAleatoriaChange(
+                                            actIndex,
+                                            fechaIndex,
+                                            'fecha',
+                                            e.target.value
+                                          )
+                                        }
+                                        className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 cursor-pointer"
+                                      />
+                                    </label>
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                      <span>Desde</span>
+                                      <select
+                                        aria-label={`Hora desde fecha ${fechaIndex + 1} de actividad ${actIndex + 1}`}
+                                        value={itemFecha.inicio}
+                                        onChange={(e) =>
+                                          handleFechaAleatoriaChange(
+                                            actIndex,
+                                            fechaIndex,
+                                            'inicio',
+                                            e.target.value
+                                          )
+                                        }
+                                        className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 cursor-pointer"
+                                      >
+                                        {TIME_OPTIONS_30M.map((val) => (
+                                          <option key={val} value={val}>
+                                            {val}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                                      <span>Hasta</span>
+                                      <select
+                                        aria-label={`Hora hasta fecha ${fechaIndex + 1} de actividad ${actIndex + 1}`}
+                                        value={itemFecha.fin}
+                                        onChange={(e) =>
+                                          handleFechaAleatoriaChange(
+                                            actIndex,
+                                            fechaIndex,
+                                            'fin',
+                                            e.target.value
+                                          )
+                                        }
+                                        className="px-2 py-1 rounded text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 cursor-pointer"
+                                      >
+                                        {TIME_OPTIONS_30M.map((val) => (
+                                          <option key={val} value={val}>
+                                            {val}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    {act.fechas_aleatorias.length > 1 && (
+                                      <button
+                                        type="button"
+                                        title="Quitar fecha"
+                                        aria-label={`Quitar fecha ${fechaIndex + 1}`}
+                                        onClick={() =>
+                                          handleRemoveFechaAleatoria(actIndex, fechaIndex)
+                                        }
+                                        className="p-1 rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                                      >
+                                        <svg
+                                          className="w-3.5 h-3.5"
+                                          viewBox="0 0 24 24"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          strokeWidth={2}
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                        >
+                                          <line x1="18" y1="6" x2="6" y2="18" />
+                                          <line x1="6" y1="6" x2="18" y2="18" />
+                                        </svg>
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div
+                          className={`inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs ${
+                            isAleatoria
+                              ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
+                              : 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                          }`}
+                        >
                           <span className="font-semibold">Resumen:</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide border ${
+                              isAleatoria
+                                ? 'bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                                : 'bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                            }`}
+                          >
+                            {isAleatoria ? 'Aleatoria' : 'Continuada'}
+                          </span>
                           <span>
-                            {resumenNombre} — {resumenDias} ·{' '}
-                            <span className="tabular-nums">{resumenHorarios}</span>
+                            {resumenNombre} —{' '}
+                            {isAleatoria ? (
+                              <span className="tabular-nums">{resumenFechas}</span>
+                            ) : (
+                              <>
+                                {resumenDias} ·{' '}
+                                <span className="tabular-nums">{resumenHorarios}</span>
+                              </>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -1490,23 +1855,60 @@ export default function EspaciosPanel({
                           <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                             Programación de Actividades
                           </div>
-                          <ul className="space-y-1">
-                            {scheduledActivities.map((act, idx) => (
-                              <li
-                                key={`${esp.id}-act-${idx}`}
-                                className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed"
-                              >
-                                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                                  {act.nombre || 'Actividad'}
-                                </span>
-                                {' — '}
-                                <span>{act.dias.join(', ')}</span>
-                                {' · '}
-                                <span className="tabular-nums text-zinc-600 dark:text-zinc-400">
-                                  {act.horarios.map((h) => `${h.inicio}–${h.fin}`).join(', ')}
-                                </span>
-                              </li>
-                            ))}
+                          <ul className="space-y-1.5">
+                            {scheduledActivities.map((act, idx) => {
+                              const isAleatoria = act.tipo_frecuencia === 'aleatoria';
+                              return (
+                                <li
+                                  key={`${esp.id}-act-${idx}`}
+                                  className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed flex flex-wrap items-center gap-1.5"
+                                >
+                                  <span
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide border ${
+                                      isAleatoria
+                                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/60'
+                                        : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                                    }`}
+                                  >
+                                    {isAleatoria ? 'Aleatoria' : 'Continuada'}
+                                  </span>
+                                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                                    {act.nombre || 'Actividad'}
+                                  </span>
+                                  <span aria-hidden="true">—</span>
+                                  {isAleatoria ? (
+                                    <span className="tabular-nums text-zinc-600 dark:text-zinc-400">
+                                      {act.fechas_aleatorias.length > 0
+                                        ? act.fechas_aleatorias
+                                            .map(
+                                              (f) =>
+                                                `${formatFechaCorta(f.fecha)} (${f.inicio}–${f.fin})`
+                                            )
+                                            .join(', ')
+                                        : 'Sin fechas puntuales'}
+                                    </span>
+                                  ) : (
+                                    <>
+                                      <span>
+                                        {act.dias.length > 0
+                                          ? act.dias
+                                              .map((d) => DIA_SHORT_BY_CODE[d] ?? d)
+                                              .join(', ')
+                                          : 'Sin días'}
+                                      </span>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="tabular-nums text-zinc-600 dark:text-zinc-400">
+                                        {act.horarios.length > 0
+                                          ? act.horarios
+                                              .map((h) => `${h.inicio}–${h.fin}`)
+                                              .join(', ')
+                                          : 'Sin horario'}
+                                      </span>
+                                    </>
+                                  )}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       )}
