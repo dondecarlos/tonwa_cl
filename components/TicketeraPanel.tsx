@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export type AreaTicket = 'inventario' | 'mantenimiento' | 'espacios' | 'general';
+export type AreaTicket =
+  | 'inventario'
+  | 'aseo'
+  | 'seguridad'
+  | 'mantenimiento'
+  | 'profesores'
+  | 'administrativo'
+  | 'comunicados'
+  | 'objetos_perdidos'
+  | 'general';
+export type PrioridadTicket = 'normal' | 'alta' | 'urgente';
 export type EstadoTicket =
   | 'pendiente'
   | 'observada_parcial'
@@ -26,7 +36,9 @@ export interface Ticket {
   id: number;
   folio: string;
   area_destino: AreaTicket;
-  prioridad: 'normal' | 'alta' | 'urgente';
+  prioridad: PrioridadTicket;
+  roles_destino?: string | null;
+  difundir_calendarios?: boolean | number | null;
   titulo: string;
   reserva_espacio_id: number | null;
   espacio_id: number | null;
@@ -87,9 +99,94 @@ const ESTADO_STYLES: Record<EstadoTicket, { label: string; cls: string }> = {
 
 const AREA_LABELS: Record<AreaTicket, string> = {
   inventario: 'Inventario',
+  aseo: 'Aseo',
+  seguridad: 'Seguridad',
   mantenimiento: 'Mantenimiento',
-  espacios: 'Espacios',
+  profesores: 'Profesores',
+  administrativo: 'Administrativo',
+  comunicados: 'Comunicados',
+  objetos_perdidos: 'Objetos Perdidos',
   general: 'General',
+};
+
+const AREA_OPTIONS = Object.keys(AREA_LABELS) as AreaTicket[];
+
+const ROLES_DESTINO_OPTIONS = [
+  { value: 'todos', label: 'Todos los equipos' },
+  { value: 'administrador,digitador', label: 'Administración y Digitadores' },
+  { value: 'usuario', label: 'Profesores y Usuarios' },
+] as const;
+
+const ROLES_DESTINO_LABELS: Record<string, string> = Object.fromEntries(
+  ROLES_DESTINO_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+const PRIORIDAD_STYLES: Record<PrioridadTicket, { label: string; cls: string }> = {
+  normal: {
+    label: 'Normal',
+    cls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+  },
+  alta: {
+    label: 'Alta',
+    cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  },
+  urgente: {
+    label: 'Urgente',
+    cls: 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+  },
+};
+
+const AREA_HELP_BULLETS: Record<'todas' | AreaTicket, [string, string, string]> = {
+  todas: [
+    'Filtra por área o estado para revisar las solicitudes dirigidas a cada equipo.',
+    'Usa "+ Nueva Solicitud" para enviar requerimientos de insumos, soporte o comunicados con folio único.',
+    'Las solicitudes aprobadas con fecha y bloque horario se sincronizan automáticamente con el calendario.',
+  ],
+  inventario: [
+    'Solicita insumos del catálogo o ítems libres indicando cantidad, espacio y horario de uso.',
+    'Si no alcanza el stock completo, Inventario puede negociar una cantidad parcial observada para tu confirmación.',
+    'Al aprobarse se agenda en calendario; al marcar entrega y devolución se descuenta y restaura el stock.',
+  ],
+  aseo: [
+    'Reporta limpieza de salas, reposición de artículos de higiene o desinfección programada.',
+    'Indica el espacio, fecha y bloque horario para coordinar sin interrumpir actividades.',
+    'Selecciona prioridad Alta o Urgente ante derrames o incidentes sanitarios inmediatos.',
+  ],
+  seguridad: [
+    'Informa novedades de accesos, portería, cámaras o resguardo de las instalaciones.',
+    'Detalla la ubicación exacta y hora de referencia en las observaciones para trazabilidad.',
+    'Usa prioridad Urgente cuando se requiera atención inmediata en terreno.',
+  ],
+  mantenimiento: [
+    'Reporta fallas eléctricas, de climatización, infraestructura o reparación de equipamiento.',
+    'Señala la sala afectada y un horario disponible para facilitar la revisión técnica.',
+    'Las mantenciones aprobadas con horario quedan reflejadas en el calendario para evitar topes.',
+  ],
+  profesores: [
+    'Canaliza solicitudes docentes, apoyo de clases, coordinaciones académicas o reemplazos.',
+    'Asocia el espacio y bloque horario cuando la gestión corresponda a una sesión específica.',
+    'El equipo responsable responde directamente en el ticket dejando registro del acuerdo.',
+  ],
+  administrativo: [
+    'Solicita gestiones administrativas, autorizaciones, compras o trámites internos.',
+    'Incluye antecedentes y plazos esperados en las observaciones para agilizar la respuesta.',
+    'Cada ticket mantiene trazabilidad de folio, responsable y estado hasta su resolución.',
+  ],
+  comunicados: [
+    'Publica avisos oficiales o citaciones de reunión segmentadas por equipo o rol.',
+    'Con la difusión activa, las reuniones y comunicados con fecha se sincronizan automáticamente en los calendarios.',
+    'Destaca comunicados críticos con prioridad Alta o Urgente y verifica el público en su insignia.',
+  ],
+  objetos_perdidos: [
+    'Registra artículos encontrados o reporta pertenencias extraviadas indicando lugar y fecha.',
+    'Describe rasgos clave del objeto (color, marca, detalles) para validar su entrega.',
+    'Actualiza el estado del ticket una vez que el artículo sea retirado por su propietario.',
+  ],
+  general: [
+    'Utiliza esta bandeja para solicitudes transversales que no correspondan a un área específica.',
+    'Especifica claramente el requerimiento, espacio de referencia y prioridad de atención.',
+    'Haz seguimiento del estado y responde observaciones directamente desde la tarjeta del ticket.',
+  ],
 };
 
 export default function TicketeraPanel({
@@ -104,6 +201,7 @@ export default function TicketeraPanel({
   const [error, setError] = useState('');
   const [filtroArea, setFiltroArea] = useState<'todas' | AreaTicket>(areaInicial);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
+  const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const [respondingTicket, setRespondingTicket] = useState<Ticket | null>(null);
@@ -115,6 +213,9 @@ export default function TicketeraPanel({
   const [newArea, setNewArea] = useState<AreaTicket>(
     areaInicial === 'todas' ? 'inventario' : areaInicial
   );
+  const [newPrioridad, setNewPrioridad] = useState<PrioridadTicket>('normal');
+  const [newRolesDestino, setNewRolesDestino] = useState<string>('todos');
+  const [newDifundirCalendarios, setNewDifundirCalendarios] = useState<boolean>(true);
   const [newTitulo, setNewTitulo] = useState('');
   const [newEspacio, setNewEspacio] = useState('');
   const [newFecha, setNewFecha] = useState(() => new Date().toISOString().slice(0, 10));
@@ -146,6 +247,11 @@ export default function TicketeraPanel({
       setLoading(false);
     }
   }, [filtroArea, filtroEstado]);
+
+  useEffect(() => {
+    setFiltroArea(areaInicial);
+    setNewArea(areaInicial === 'todas' ? 'inventario' : areaInicial);
+  }, [areaInicial]);
 
   useEffect(() => {
     cargarTickets();
@@ -221,27 +327,38 @@ export default function TicketeraPanel({
     setCreating(true);
     setError('');
     try {
+      const itemsToSend = newArea === 'inventario' ? newItems : [];
+      const payload: Record<string, unknown> = {
+        area_destino: newArea,
+        prioridad: newPrioridad,
+        titulo:
+          newTitulo.trim() ||
+          (itemsToSend.length > 0
+            ? `Solicitud: ${itemsToSend.map((i) => `${i.cantidad_solicitada}× ${i.item_nombre}`).join(', ')}`
+            : `${newArea === 'comunicados' ? 'Comunicado' : 'Solicitud'} de ${AREA_LABELS[newArea]}`),
+        espacio_nombre: newEspacio,
+        fecha_actividad: newFecha,
+        hora_inicio: newHoraInicio,
+        hora_fin: newHoraFin,
+        observacion_solicitante: newObs,
+        items: itemsToSend,
+      };
+      if (newArea === 'comunicados') {
+        payload.roles_destino = newRolesDestino;
+        payload.difundir_calendarios = newDifundirCalendarios;
+      }
+
       const res = await fetch('/api/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          area_destino: newArea,
-          titulo:
-            newTitulo.trim() ||
-            (newItems.length > 0
-              ? `Solicitud: ${newItems.map((i) => `${i.cantidad_solicitada}× ${i.item_nombre}`).join(', ')}`
-              : `Solicitud de ${AREA_LABELS[newArea]}`),
-          espacio_nombre: newEspacio,
-          fecha_actividad: newFecha,
-          hora_inicio: newHoraInicio,
-          hora_fin: newHoraFin,
-          observacion_solicitante: newObs,
-          items: newItems,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error creando solicitud');
       setShowNewForm(false);
+      setNewPrioridad('normal');
+      setNewRolesDestino('todos');
+      setNewDifundirCalendarios(true);
       setNewTitulo('');
       setNewObs('');
       setNewItems([]);
@@ -277,6 +394,38 @@ export default function TicketeraPanel({
         >
           {showNewForm ? 'Cerrar formulario' : '+ Nueva Solicitud'}
         </button>
+      </div>
+
+      {/* Guía colapsable por área */}
+      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60">
+        <button
+          type="button"
+          onClick={() => setShowHelpBanner((v) => !v)}
+          aria-expanded={showHelpBanner}
+          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+        >
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/70 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+              ?
+            </span>
+            <span>¿Cómo funciona esta bandeja?</span>
+            <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
+              {filtroArea === 'todas' ? 'Todas las áreas' : AREA_LABELS[filtroArea]}
+            </span>
+          </span>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0">
+            {showHelpBanner ? 'Ocultar ▲' : 'Ver guía ▼'}
+          </span>
+        </button>
+        {showHelpBanner && (
+          <div className="border-t border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5">
+            <ul className="list-disc pl-4 space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {(AREA_HELP_BULLETS[filtroArea] ?? AREA_HELP_BULLETS.todas).map((tip, idx) => (
+                <li key={idx}>{tip}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* KPIs en paleta oficial zinc + emerald + amber */}
@@ -325,10 +474,25 @@ export default function TicketeraPanel({
                 onChange={(e) => setNewArea(e.target.value as AreaTicket)}
                 className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
               >
-                <option value="inventario">Inventario / Insumos</option>
-                <option value="mantenimiento">Mantenimiento</option>
-                <option value="espacios">Espacios / Salas</option>
-                <option value="general">General / Soporte</option>
+                {AREA_OPTIONS.map((area) => (
+                  <option key={area} value={area}>
+                    {AREA_LABELS[area]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                Prioridad
+              </label>
+              <select
+                value={newPrioridad}
+                onChange={(e) => setNewPrioridad(e.target.value as PrioridadTicket)}
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="normal">Normal</option>
+                <option value="alta">Alta</option>
+                <option value="urgente">Urgente</option>
               </select>
             </div>
             <div>
@@ -348,18 +512,23 @@ export default function TicketeraPanel({
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
-                Título / Motivo
-              </label>
-              <input
-                type="text"
-                value={newTitulo}
-                onChange={(e) => setNewTitulo(e.target.value)}
-                placeholder="Ej: Parlante y alargador para evento"
-                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
-              />
-            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              Título / Motivo
+            </label>
+            <input
+              type="text"
+              value={newTitulo}
+              onChange={(e) => setNewTitulo(e.target.value)}
+              placeholder={
+                newArea === 'comunicados'
+                  ? 'Ej: Reunión de coordinación mensual'
+                  : 'Ej: Parlante y alargador para evento'
+              }
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -398,72 +567,106 @@ export default function TicketeraPanel({
             </div>
           </div>
 
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 space-y-2">
-            <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Insumos / Productos solicitados (catálogo o ítem libre como parlante/alargador)
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={selectedItemId}
-                onChange={(e) => {
-                  setSelectedItemId(e.target.value);
-                  if (e.target.value) setCustomItemName('');
-                }}
-                className="flex-1 min-w-[180px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
-              >
-                <option value="">-- Elegir del inventario --</option>
-                {inventarioItems.map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.nombre} (Disp: {it.stock_disponible})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={customItemName}
-                onChange={(e) => {
-                  setCustomItemName(e.target.value);
-                  if (e.target.value) setSelectedItemId('');
-                }}
-                placeholder="O escribir ej: Parlante / Alargador"
-                className="flex-1 min-w-[160px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
-              />
-              <input
-                type="number"
-                min={1}
-                value={selectedQty}
-                onChange={(e) => setSelectedQty(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 tabular-nums"
-              />
-              <button
-                type="button"
-                onClick={agregarInsumoALista}
-                className="rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 dark:hover:bg-zinc-600 cursor-pointer"
-              >
-                Agregar
-              </button>
-            </div>
-            {newItems.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {newItems.map((it, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
-                  >
-                    <strong className="tabular-nums">{it.cantidad_solicitada}×</strong>{' '}
-                    {it.item_nombre}
-                    <button
-                      type="button"
-                      onClick={() => setNewItems((prev) => prev.filter((_, i) => i !== idx))}
-                      className="hover:text-red-600 cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
+          {newArea === 'comunicados' && (
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 space-y-2.5">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                  Destinatarios del comunicado (roles_destino)
+                </label>
+                <select
+                  value={newRolesDestino}
+                  onChange={(e) => setNewRolesDestino(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100"
+                >
+                  {ROLES_DESTINO_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
-          </div>
+              <label className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newDifundirCalendarios}
+                  onChange={(e) => setNewDifundirCalendarios(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700 accent-emerald-600 cursor-pointer"
+                />
+                <span>
+                  Publicar automáticamente en los calendarios de Personal, Inventario y Mantenimiento
+                </span>
+              </label>
+            </div>
+          )}
+
+          {newArea === 'inventario' && (
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 space-y-2">
+              <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Insumos / Productos solicitados (catálogo o ítem libre como parlante/alargador)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={selectedItemId}
+                  onChange={(e) => {
+                    setSelectedItemId(e.target.value);
+                    if (e.target.value) setCustomItemName('');
+                  }}
+                  className="flex-1 min-w-[180px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                >
+                  <option value="">-- Elegir del inventario --</option>
+                  {inventarioItems.map((it) => (
+                    <option key={it.id} value={it.id}>
+                      {it.nombre} (Disp: {it.stock_disponible})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={customItemName}
+                  onChange={(e) => {
+                    setCustomItemName(e.target.value);
+                    if (e.target.value) setSelectedItemId('');
+                  }}
+                  placeholder="O escribir ej: Parlante / Alargador"
+                  className="flex-1 min-w-[160px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  value={selectedQty}
+                  onChange={(e) => setSelectedQty(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 tabular-nums"
+                />
+                <button
+                  type="button"
+                  onClick={agregarInsumoALista}
+                  className="rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 dark:hover:bg-zinc-600 cursor-pointer"
+                >
+                  Agregar
+                </button>
+              </div>
+              {newItems.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {newItems.map((it, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
+                    >
+                      <strong className="tabular-nums">{it.cantidad_solicitada}×</strong>{' '}
+                      {it.item_nombre}
+                      <button
+                        type="button"
+                        onClick={() => setNewItems((prev) => prev.filter((_, i) => i !== idx))}
+                        className="hover:text-red-600 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
@@ -504,10 +707,11 @@ export default function TicketeraPanel({
           className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
         >
           <option value="todas">Todas las áreas</option>
-          <option value="inventario">Inventario</option>
-          <option value="mantenimiento">Mantenimiento</option>
-          <option value="espacios">Espacios</option>
-          <option value="general">General</option>
+          {AREA_OPTIONS.map((area) => (
+            <option key={area} value={area}>
+              {AREA_LABELS[area]}
+            </option>
+          ))}
         </select>
         <select
           value={filtroEstado}
@@ -655,11 +859,23 @@ export default function TicketeraPanel({
                         {t.folio}
                       </span>
                       <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-700 dark:text-zinc-300">
-                        {AREA_LABELS[t.area_destino]}
+                        {AREA_LABELS[t.area_destino] ?? t.area_destino}
                       </span>
+                      {(t.prioridad === 'urgente' || t.prioridad === 'alta') && (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${PRIORIDAD_STYLES[t.prioridad].cls}`}
+                        >
+                          {PRIORIDAD_STYLES[t.prioridad].label}
+                        </span>
+                      )}
                       <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${st.cls}`}>
                         {st.label}
                       </span>
+                      {t.area_destino === 'comunicados' && (
+                        <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+                          {ROLES_DESTINO_LABELS[t.roles_destino || 'todos'] ?? t.roles_destino}
+                        </span>
+                      )}
                       {t.calendario_evento_id && (
                         <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
                           En Calendario

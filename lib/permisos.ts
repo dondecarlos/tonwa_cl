@@ -13,8 +13,16 @@ export type NavSection =
   | 'inventario'
   | 'inventario_prestamos'
   | 'inventario_trazabilidad'
-  | 'inventario_ticketera'
   | 'calendario_inventario'
+  | 'tickets_general'
+  | 'tickets_inventario'
+  | 'tickets_aseo'
+  | 'tickets_seguridad'
+  | 'tickets_mantenimiento'
+  | 'tickets_profesores'
+  | 'tickets_administrativo'
+  | 'tickets_comunicados'
+  | 'tickets_objetos_perdidos'
   | 'espacios'
   | 'reservas'
   | 'calendario'
@@ -34,6 +42,7 @@ export type NavGroupId =
   | 'personal'
   | 'inventario_mod'
   | 'mantenimiento_mod'
+  | 'ticketera_mod'
   | 'monitoreo_reportes'
   | 'administracion';
 
@@ -98,7 +107,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'inventario', label: 'Catálogo y Stock' },
       { id: 'inventario_prestamos', label: 'En Préstamo / Ubicación' },
       { id: 'inventario_trazabilidad', label: 'Trazabilidad' },
-      { id: 'inventario_ticketera', label: 'Ticketera de Solicitudes' },
       { id: 'calendario_inventario', label: 'Calendario de Inventario' },
     ],
   },
@@ -108,6 +116,21 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'mantenimiento', label: 'Mantenimiento Técnico' },
       { id: 'calendario_mantenimiento', label: 'Calendario de Mantenimiento' },
+    ],
+  },
+  {
+    id: 'ticketera_mod',
+    label: 'Módulo Ticketera',
+    items: [
+      { id: 'tickets_general', label: 'Bandeja General' },
+      { id: 'tickets_inventario', label: 'Solicitudes de Insumos' },
+      { id: 'tickets_aseo', label: 'Solicitudes de Aseo' },
+      { id: 'tickets_seguridad', label: 'Solicitudes de Seguridad' },
+      { id: 'tickets_mantenimiento', label: 'Solicitudes de Mantenimiento' },
+      { id: 'tickets_profesores', label: 'Solicitudes de Profesores' },
+      { id: 'tickets_administrativo', label: 'Equipo Administrativo' },
+      { id: 'tickets_comunicados', label: 'Comunicados y Reuniones' },
+      { id: 'tickets_objetos_perdidos', label: 'Objetos Perdidos' },
     ],
   },
   {
@@ -147,8 +170,16 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   inventario: 'Catálogo y Stock',
   inventario_prestamos: 'En Préstamo / Ubicación',
   inventario_trazabilidad: 'Trazabilidad de Inventario',
-  inventario_ticketera: 'Ticketera de Solicitudes',
   calendario_inventario: 'Calendario de Inventario',
+  tickets_general: 'Bandeja General',
+  tickets_inventario: 'Solicitudes de Insumos',
+  tickets_aseo: 'Solicitudes de Aseo',
+  tickets_seguridad: 'Solicitudes de Seguridad',
+  tickets_mantenimiento: 'Solicitudes de Mantenimiento',
+  tickets_profesores: 'Solicitudes de Profesores',
+  tickets_administrativo: 'Equipo Administrativo',
+  tickets_comunicados: 'Comunicados y Reuniones',
+  tickets_objetos_perdidos: 'Objetos Perdidos',
   espacios: 'Mantenedor de Espacios',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',
@@ -182,8 +213,16 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     inventario: { puede_ver: false, puede_editar: false },
     inventario_prestamos: { puede_ver: false, puede_editar: false },
     inventario_trazabilidad: { puede_ver: false, puede_editar: false },
-    inventario_ticketera: { puede_ver: true, puede_editar: false },
     calendario_inventario: { puede_ver: false, puede_editar: false },
+    tickets_general: { puede_ver: false, puede_editar: false },
+    tickets_inventario: { puede_ver: true, puede_editar: false },
+    tickets_aseo: { puede_ver: false, puede_editar: false },
+    tickets_seguridad: { puede_ver: false, puede_editar: false },
+    tickets_mantenimiento: { puede_ver: false, puede_editar: false },
+    tickets_profesores: { puede_ver: true, puede_editar: false },
+    tickets_administrativo: { puede_ver: false, puede_editar: false },
+    tickets_comunicados: { puede_ver: true, puede_editar: false },
+    tickets_objetos_perdidos: { puede_ver: true, puede_editar: false },
     espacios: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
     calendario: { puede_ver: true, puede_editar: false },
@@ -209,8 +248,16 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     inventario: { puede_ver: true, puede_editar: true },
     inventario_prestamos: { puede_ver: true, puede_editar: true },
     inventario_trazabilidad: { puede_ver: true, puede_editar: true },
-    inventario_ticketera: { puede_ver: true, puede_editar: true },
     calendario_inventario: { puede_ver: true, puede_editar: true },
+    tickets_general: { puede_ver: true, puede_editar: true },
+    tickets_inventario: { puede_ver: true, puede_editar: true },
+    tickets_aseo: { puede_ver: true, puede_editar: true },
+    tickets_seguridad: { puede_ver: true, puede_editar: true },
+    tickets_mantenimiento: { puede_ver: true, puede_editar: true },
+    tickets_profesores: { puede_ver: true, puede_editar: true },
+    tickets_administrativo: { puede_ver: true, puede_editar: true },
+    tickets_comunicados: { puede_ver: true, puede_editar: true },
+    tickets_objetos_perdidos: { puede_ver: true, puede_editar: true },
     espacios: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
@@ -236,8 +283,16 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     inventario: { puede_ver: true, puede_editar: true },
     inventario_prestamos: { puede_ver: true, puede_editar: true },
     inventario_trazabilidad: { puede_ver: true, puede_editar: true },
-    inventario_ticketera: { puede_ver: true, puede_editar: true },
     calendario_inventario: { puede_ver: true, puede_editar: true },
+    tickets_general: { puede_ver: true, puede_editar: true },
+    tickets_inventario: { puede_ver: true, puede_editar: true },
+    tickets_aseo: { puede_ver: true, puede_editar: true },
+    tickets_seguridad: { puede_ver: true, puede_editar: true },
+    tickets_mantenimiento: { puede_ver: true, puede_editar: true },
+    tickets_profesores: { puede_ver: true, puede_editar: true },
+    tickets_administrativo: { puede_ver: true, puede_editar: true },
+    tickets_comunicados: { puede_ver: true, puede_editar: true },
+    tickets_objetos_perdidos: { puede_ver: true, puede_editar: true },
     espacios: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },

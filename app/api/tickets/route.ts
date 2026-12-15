@@ -8,7 +8,17 @@ import {
 import { registrarAuditoria } from '@/lib/espacios';
 import { obtenerFechaHoraChile } from '@/lib/chile-time';
 
-export const AREAS_TICKET = ['inventario', 'mantenimiento', 'espacios', 'general'] as const;
+export const AREAS_TICKET = [
+  'inventario',
+  'aseo',
+  'seguridad',
+  'mantenimiento',
+  'profesores',
+  'administrativo',
+  'comunicados',
+  'objetos_perdidos',
+  'general',
+] as const;
 export const PRIORIDADES_TICKET = ['normal', 'alta', 'urgente'] as const;
 export const ESTADOS_TICKET = [
   'pendiente',
@@ -53,6 +63,8 @@ export interface TicketRow {
   observacion_respuesta: string;
   respondido_por: string;
   calendario_evento_id: number | null;
+  roles_destino: string;
+  difundir_calendarios: number;
   created_at: string;
   updated_at: string;
   items: TicketItemRow[];
@@ -112,11 +124,33 @@ export async function ensureTicketsTables(db: D1Database): Promise<void> {
         observacion_respuesta TEXT NOT NULL DEFAULT '',
         respondido_por TEXT NOT NULL DEFAULT '',
         calendario_evento_id INTEGER,
+        roles_destino TEXT NOT NULL DEFAULT 'todos',
+        difundir_calendarios INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`
     )
     .run();
+
+  try {
+    await db
+      .prepare(
+        "ALTER TABLE solicitudes_tickets ADD COLUMN roles_destino TEXT NOT NULL DEFAULT 'todos'"
+      )
+      .run();
+  } catch {
+    // Columna ya existe en tabla previa
+  }
+
+  try {
+    await db
+      .prepare(
+        'ALTER TABLE solicitudes_tickets ADD COLUMN difundir_calendarios INTEGER NOT NULL DEFAULT 0'
+      )
+      .run();
+  } catch {
+    // Columna ya existe en tabla previa
+  }
 
   await db
     .prepare(
@@ -216,6 +250,8 @@ export const GET = withApi(async (req: NextRequest) => {
 
   const tickets: TicketRow[] = ticketRows.map((row) => ({
     ...row,
+    roles_destino: row.roles_destino ?? 'todos',
+    difundir_calendarios: Number(row.difundir_calendarios ?? 0),
     items: itemsByTicket.get(row.id) ?? [],
   }));
 
@@ -282,6 +318,16 @@ export const POST = withApi(async (req: NextRequest) => {
     typeof body?.observacion_solicitante === 'string'
       ? body.observacion_solicitante.trim().slice(0, 600)
       : '';
+  const rolesDestino =
+    typeof body?.roles_destino === 'string' && body.roles_destino.trim()
+      ? body.roles_destino.trim().slice(0, 120)
+      : 'todos';
+  const difundirCalendarios =
+    body?.difundir_calendarios === 1 ||
+    body?.difundir_calendarios === true ||
+    body?.difundir_calendarios === '1'
+      ? 1
+      : 0;
 
   const rawItems = Array.isArray(body?.items) ? body.items : [];
   const parsedItems: Array<{
@@ -308,6 +354,9 @@ export const POST = withApi(async (req: NextRequest) => {
   }
 
   const now = obtenerFechaHoraChile().timestamp;
+  const shouldBroadcast =
+    areaDestino === 'comunicados' && difundirCalendarios === 1 && Boolean(fechaActividad);
+  const initialEstado: EstadoTicket = shouldBroadcast ? 'aprobada' : 'pendiente';
   const db = await getTicketsD1();
 
   if (!db) {
@@ -338,11 +387,13 @@ export const POST = withApi(async (req: NextRequest) => {
       fecha_actividad: fechaActividad,
       hora_inicio: horaInicio,
       hora_fin: horaFin,
-      estado: 'pendiente',
+      estado: initialEstado,
       observacion_solicitante: observacionSolicitante,
-      observacion_respuesta: '',
-      respondido_por: '',
+      observacion_respuesta: shouldBroadcast ? 'Comunicado difundido a calendarios' : '',
+      respondido_por: shouldBroadcast ? solicitanteNombre : '',
       calendario_evento_id: null,
+      roles_destino: rolesDestino,
+      difundir_calendarios: difundirCalendarios,
       created_at: now,
       updated_at: now,
       items,
@@ -357,6 +408,8 @@ export const POST = withApi(async (req: NextRequest) => {
     .prepare('SELECT COUNT(*) as total FROM solicitudes_tickets')
     .first<{ total: number }>();
   const folio = buildFolio((countRes?.total ?? 0) + 1);
+  const observacionRespuestaInit = shouldBroadcast ? 'Comunicado difundido a calendarios' : '';
+  const respondidoPorInit = shouldBroadcast ? solicitanteNombre : '';
 
   const insertRes = await db
     .prepare(
@@ -364,8 +417,9 @@ export const POST = withApi(async (req: NextRequest) => {
         folio, area_destino, prioridad, titulo, reserva_espacio_id,
         espacio_id, espacio_nombre, solicitante_nombre, solicitante_rut,
         fecha_actividad, hora_inicio, hora_fin, estado,
-        observacion_solicitante, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?, ?)`
+        observacion_solicitante, observacion_respuesta, respondido_por,
+        roles_destino, difundir_calendarios, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       folio,
@@ -380,7 +434,12 @@ export const POST = withApi(async (req: NextRequest) => {
       fechaActividad,
       horaInicio,
       horaFin,
+      initialEstado,
       observacionSolicitante,
+      observacionRespuestaInit,
+      respondidoPorInit,
+      rolesDestino,
+      difundirCalendarios,
       now,
       now
     )
@@ -410,6 +469,59 @@ export const POST = withApi(async (req: NextRequest) => {
     });
   }
 
+  let calendarioEventoId: number | null = null;
+  if (shouldBroadcast) {
+    const modulosDifusion = ['personal', 'inventario', 'mantenimiento'] as const;
+    const tituloEvento = `[Comunicado] ${titulo}`.slice(0, 180);
+    const horaInicioEvento = horaInicio || '09:00';
+    const horaFinEvento = horaFin || '10:00';
+    const notasEvento = [
+      rolesDestino !== 'todos' ? `Roles: ${rolesDestino}` : '',
+      observacionSolicitante,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, 500);
+
+    for (const modulo of modulosDifusion) {
+      try {
+        const evRes = await db
+          .prepare(
+            `INSERT INTO calendario_eventos (
+              modulo, titulo, responsable_nombre, area_o_recurso,
+              fecha, hora_inicio, hora_fin, estado, color, notas, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmado', 'emerald', ?, ?, ?)`
+          )
+          .bind(
+            modulo,
+            tituloEvento,
+            solicitanteNombre,
+            espacioNombre || 'Comunicado General',
+            fechaActividad,
+            horaInicioEvento,
+            horaFinEvento,
+            notasEvento,
+            now,
+            now
+          )
+          .run();
+
+        if (calendarioEventoId === null) {
+          calendarioEventoId = Number(evRes.meta.last_row_id);
+        }
+      } catch (err) {
+        console.error(`[tickets] No se pudo difundir comunicado al calendario (${modulo}):`, err);
+      }
+    }
+
+    if (calendarioEventoId !== null) {
+      await db
+        .prepare('UPDATE solicitudes_tickets SET calendario_evento_id = ? WHERE id = ?')
+        .bind(calendarioEventoId, ticketId)
+        .run();
+    }
+  }
+
   await registrarAuditoria({
     usuario: sessionUser.username,
     rol: sessionUser.rol,
@@ -432,11 +544,13 @@ export const POST = withApi(async (req: NextRequest) => {
     fecha_actividad: fechaActividad,
     hora_inicio: horaInicio,
     hora_fin: horaFin,
-    estado: 'pendiente',
+    estado: initialEstado,
     observacion_solicitante: observacionSolicitante,
-    observacion_respuesta: '',
-    respondido_por: '',
-    calendario_evento_id: null,
+    observacion_respuesta: observacionRespuestaInit,
+    respondido_por: respondidoPorInit,
+    calendario_evento_id: calendarioEventoId,
+    roles_destino: rolesDestino,
+    difundir_calendarios: difundirCalendarios,
     created_at: now,
     updated_at: now,
     items: savedItems,

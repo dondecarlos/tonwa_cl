@@ -336,6 +336,8 @@ export const PATCH = withApi(
 
     const ticket: TicketRow = {
       ...row,
+      roles_destino: row.roles_destino ?? 'todos',
+      difundir_calendarios: Number(row.difundir_calendarios ?? 0),
       estado: nuevoEstado,
       observacion_respuesta: nuevaObsRespuesta,
       respondido_por: respondidoPor,
