@@ -90,6 +90,7 @@ export const PATCH = withApi(
       'observar',
       'rechazar',
       'aceptar_observacion',
+      'reenviar',
       'cancelar',
       'entregar',
       'devolver',
@@ -144,6 +145,14 @@ export const PATCH = withApi(
         ticket.respondido_por = sessionUser.nombre || sessionUser.username;
       } else if (accion === 'aceptar_observacion') {
         ticket.estado = 'aprobada';
+      } else if (accion === 'reenviar') {
+        ticket.estado = 'pendiente';
+        if (typeof body?.titulo === 'string' && body.titulo.trim()) {
+          ticket.titulo = body.titulo.trim().slice(0, 180);
+        }
+        if (typeof body?.observacion_solicitante === 'string') {
+          ticket.observacion_solicitante = body.observacion_solicitante.trim().slice(0, 600);
+        }
       } else if (accion === 'cancelar') {
         ticket.estado = 'cancelada';
       } else if (accion === 'entregar') {
@@ -170,6 +179,8 @@ export const PATCH = withApi(
     const items = itemsRes.results ?? [];
 
     let nuevoEstado = row.estado;
+    let nuevoTitulo = row.titulo;
+    let nuevaObsSolicitante = row.observacion_solicitante;
     let nuevaObsRespuesta = row.observacion_respuesta;
     let respondidoPor = row.respondido_por;
     let calendarioEventoId = row.calendario_evento_id;
@@ -234,6 +245,14 @@ export const PATCH = withApi(
           items,
           now
         );
+      }
+    } else if (accion === 'reenviar') {
+      nuevoEstado = 'pendiente';
+      if (typeof body?.titulo === 'string' && body.titulo.trim()) {
+        nuevoTitulo = body.titulo.trim().slice(0, 180);
+      }
+      if (typeof body?.observacion_solicitante === 'string') {
+        nuevaObsSolicitante = body.observacion_solicitante.trim().slice(0, 600);
       }
     } else if (accion === 'cancelar') {
       nuevoEstado = 'cancelada';
@@ -319,11 +338,21 @@ export const PATCH = withApi(
     await db
       .prepare(
         `UPDATE solicitudes_tickets
-         SET estado = ?, observacion_respuesta = ?, respondido_por = ?,
+         SET estado = ?, titulo = ?, observacion_solicitante = ?,
+             observacion_respuesta = ?, respondido_por = ?,
              calendario_evento_id = ?, updated_at = ?
          WHERE id = ?`
       )
-      .bind(nuevoEstado, nuevaObsRespuesta, respondidoPor, calendarioEventoId, now, ticketId)
+      .bind(
+        nuevoEstado,
+        nuevoTitulo,
+        nuevaObsSolicitante,
+        nuevaObsRespuesta,
+        respondidoPor,
+        calendarioEventoId,
+        now,
+        ticketId
+      )
       .run();
 
     await registrarAuditoria({
@@ -336,6 +365,8 @@ export const PATCH = withApi(
 
     const ticket: TicketRow = {
       ...row,
+      titulo: nuevoTitulo,
+      observacion_solicitante: nuevaObsSolicitante,
       roles_destino: row.roles_destino ?? 'todos',
       difundir_calendarios: Number(row.difundir_calendarios ?? 0),
       estado: nuevoEstado,

@@ -209,6 +209,11 @@ export default function TicketeraPanel({
   const [obsTexto, setObsTexto] = useState('');
   const [ajustesQty, setAjustesQty] = useState<Record<number, number>>({});
 
+  // Edición y reenvío cuando un ticket fue observado
+  const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
+  const [editTitulo, setEditTitulo] = useState('');
+  const [editObsSolicitante, setEditObsSolicitante] = useState('');
+
   const [showNewForm, setShowNewForm] = useState(false);
   const [newArea, setNewArea] = useState<AreaTicket>(
     areaInicial === 'todas' ? 'inventario' : areaInicial
@@ -273,6 +278,7 @@ export default function TicketeraPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error actualizando ticket');
       setRespondingTicket(null);
+      setEditingTicket(null);
       setObsTexto('');
       await cargarTickets();
       onTicketUpdated?.();
@@ -977,7 +983,60 @@ export default function TicketeraPanel({
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2 pt-1">
+                {editingTicket?.id === t.id && (
+                  <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-zinc-50 dark:bg-zinc-950 p-3 space-y-2.5">
+                    <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Corregir y reenviar solicitud ({t.folio})
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-zinc-500 dark:text-zinc-400 mb-1">
+                        Título / Asunto
+                      </label>
+                      <input
+                        type="text"
+                        value={editTitulo}
+                        onChange={(e) => setEditTitulo(e.target.value)}
+                        className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-zinc-500 dark:text-zinc-400 mb-1">
+                        Especificación / Detalle actualizado
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={editObsSolicitante}
+                        onChange={(e) => setEditObsSolicitante(e.target.value)}
+                        placeholder="Detalla mejor el requerimiento según la observación recibida..."
+                        className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingTicket(null)}
+                        className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!editTitulo.trim() || busyId === t.id}
+                        onClick={() =>
+                          ejecutarAccion(t.id, 'reenviar', {
+                            titulo: editTitulo.trim(),
+                            observacion_solicitante: editObsSolicitante.trim(),
+                          })
+                        }
+                        className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        Guardar y reenviar
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   {t.estado === 'pendiente' && canManage && (
                     <>
                       <button
@@ -1009,6 +1068,18 @@ export default function TicketeraPanel({
 
                   {t.estado === 'observada_parcial' && (
                     <>
+                      <button
+                        type="button"
+                        disabled={busyId === t.id}
+                        onClick={() => {
+                          setEditingTicket(t);
+                          setEditTitulo(t.titulo);
+                          setEditObsSolicitante(t.observacion_solicitante || '');
+                        }}
+                        className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                      >
+                        Editar y reenviar
+                      </button>
                       <button
                         type="button"
                         disabled={busyId === t.id}
