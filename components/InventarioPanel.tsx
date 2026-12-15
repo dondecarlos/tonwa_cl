@@ -309,6 +309,7 @@ export default function InventarioPanel({
   // Filters: Stock
   const [stockSearch, setStockSearch] = useState('');
   const [categoriaFilter, setCategoriaFilter] = useState<'todos' | CategoriaInsumo>('todos');
+  const [centroCostoFilter, setCentroCostoFilter] = useState<string>('todos');
   const [calidadFilter, setCalidadFilter] = useState<'todos' | CalidadInsumo>('todos');
 
   // Filters: Movimientos
@@ -542,6 +543,12 @@ export default function InventarioPanel({
     const q = stockSearch.trim().toLowerCase();
     return items.filter((item) => {
       if (categoriaFilter !== 'todos' && item.categoria !== categoriaFilter) return false;
+      if (
+        centroCostoFilter !== 'todos' &&
+        (item.centro_costo_codigo || 'BOD').toUpperCase() !== centroCostoFilter
+      ) {
+        return false;
+      }
       if (calidadFilter !== 'todos' && item.estado_calidad !== calidadFilter) return false;
       if (q) {
         const hay =
@@ -550,7 +557,7 @@ export default function InventarioPanel({
       }
       return true;
     });
-  }, [items, stockSearch, categoriaFilter, calidadFilter]);
+  }, [items, stockSearch, categoriaFilter, centroCostoFilter, calidadFilter]);
 
   const filteredMovimientos = useMemo(() => {
     const q = movSearch.trim().toLowerCase();
@@ -1289,6 +1296,20 @@ export default function InventarioPanel({
                   placeholder="Buscar por código, nombre o sala..."
                   className="px-3 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 w-56 sm:w-64"
                 />
+
+                <select
+                  aria-label="Filtrar por centro de costo"
+                  value={centroCostoFilter}
+                  onChange={(e) => setCentroCostoFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                >
+                  <option value="todos">Todos los centros de costo</option>
+                  {centrosCosto.map((cc) => (
+                    <option key={cc.codigo} value={cc.codigo}>
+                      {cc.codigo} — {cc.nombre}
+                    </option>
+                  ))}
+                </select>
 
                 <select
                   aria-label="Filtrar por categoría"
