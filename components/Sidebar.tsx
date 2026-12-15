@@ -215,6 +215,7 @@ function NavIcon({ id }: { id: NavSection }): ReactNode {
         </svg>
       );
     case 'espacios':
+    case 'espacios_nuevo':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 21h18" />

@@ -861,7 +861,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               canEdit={canEditSection('calendario_mantenimiento')}
             />
           ) : effectiveActiveSection === 'espacios' && canViewSection('espacios') ? (
-            <EspaciosPanel canEdit={canEditSection('espacios')} />
+            <EspaciosPanel canEdit={canEditSection('espacios')} mode="list" />
+          ) : effectiveActiveSection === 'espacios_nuevo' && canViewSection('espacios_nuevo') ? (
+            <EspaciosPanel canEdit={canEditSection('espacios_nuevo')} mode="create" />
           ) : effectiveActiveSection === 'reservas' && canViewSection('reservas') ? (
             <ReservasPanel user={user} />
           ) : effectiveActiveSection === 'reportes' &&

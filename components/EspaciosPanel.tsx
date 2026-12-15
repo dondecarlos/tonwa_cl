@@ -26,6 +26,7 @@ interface EspacioItem {
 
 interface EspaciosPanelProps {
   canEdit?: boolean;
+  mode?: 'list' | 'create';
 }
 
 const TIPO_OPTIONS: { value: TipoEspacio; label: string }[] = [
@@ -157,7 +158,10 @@ function normalizeEspacio(raw: Record<string, unknown>): EspacioItem {
   };
 }
 
-export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
+export default function EspaciosPanel({
+  canEdit = true,
+  mode = 'list',
+}: EspaciosPanelProps) {
   const [espacios, setEspacios] = useState<EspacioItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
@@ -227,20 +231,7 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
     setLoading(false);
   }, [fetchEspacios]);
 
-  useEffect(() => {
-    let active = true;
-    void fetchEspacios().then(({ items, error }) => {
-      if (!active) return;
-      if (items) setEspacios(items);
-      if (error) setFeedback({ type: 'error', message: error });
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [fetchEspacios]);
-
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setEditingId(null);
     setNombre('');
     setTipo('sala_maquinas');
@@ -255,7 +246,25 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
     setAplicaColacion(false);
     setColacionInicio('13:00');
     setColacionFin('14:00');
-  };
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'create') {
+      resetForm();
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    void fetchEspacios().then(({ items, error }) => {
+      if (!active) return;
+      if (items) setEspacios(items);
+      if (error) setFeedback({ type: 'error', message: error });
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchEspacios, mode, resetForm]);
 
   const handleStartEdit = (item: EspacioItem) => {
     setEditingId(item.id);
@@ -318,7 +327,7 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
     };
 
     try {
-      const isEditing = editingId !== null;
+      const isEditing = mode === 'list' && editingId !== null;
       const url = isEditing ? `/api/espacios/${editingId}` : '/api/espacios';
       const method = isEditing ? 'PUT' : 'POST';
 
@@ -348,7 +357,9 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
           data.message ||
           (isEditing ? 'Espacio actualizado correctamente' : 'Espacio creado correctamente'),
       });
-      await cargarEspacios();
+      if (mode === 'list') {
+        await cargarEspacios();
+      }
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al guardar espacio' });
     } finally {
@@ -462,10 +473,14 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
     { id: 'inactivos', label: 'Inactivos', count: stats.inactivos },
   ];
 
+  const isEditing = mode === 'list' && editingId !== null;
+  const showForm = canEdit && (mode === 'create' || isEditing);
+
   return (
     <div className="space-y-6">
       {/* Header + Summary + Filters */}
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs space-y-4">
+      {mode === 'list' && (
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
@@ -579,6 +594,7 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
           </div>
         </div>
       </div>
+      )}
 
       {feedback && (
         <div
@@ -601,7 +617,7 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
       )}
 
       {/* Create / Edit Form */}
-      {canEdit && (
+      {showForm && (
         <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2.5">
@@ -615,7 +631,7 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  {editingId !== null ? (
+                  {isEditing ? (
                     <>
                       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -630,17 +646,17 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
               </div>
               <div>
                 <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-                  {editingId !== null ? 'Editar Espacio' : 'Nuevo Espacio'}
+                  {isEditing ? 'Editar Espacio' : 'Nuevo Espacio'}
                 </h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {editingId !== null
+                  {isEditing
                     ? 'Actualiza nombre, tipo, capacidad máxima o disponibilidad.'
                     : 'Registra una nueva sala, gimnasio o cancha para habilitar reservas.'}
                 </p>
               </div>
             </div>
 
-            {editingId !== null && (
+            {isEditing && (
               <button
                 type="button"
                 onClick={resetForm}
@@ -893,7 +909,7 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
                 <span>
                   {submitting
                     ? 'Guardando...'
-                    : editingId !== null
+                    : isEditing
                     ? 'Guardar Cambios'
                     : 'Agregar Espacio'}
                 </span>
@@ -903,8 +919,15 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
         </div>
       )}
 
+      {mode === 'create' && !canEdit && (
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs text-sm text-zinc-600 dark:text-zinc-400">
+          No tienes permisos para crear nuevos espacios.
+        </div>
+      )}
+
       {/* Spaces Table */}
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+      {mode === 'list' && (
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
@@ -1104,9 +1127,10 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
           </table>
         </div>
       </div>
+      )}
 
       {/* Delete Confirmation Modal */}
-      {deleteTarget && canEdit && (
+      {mode === 'list' && deleteTarget && canEdit && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
           role="dialog"
