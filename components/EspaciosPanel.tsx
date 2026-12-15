@@ -1309,155 +1309,60 @@ export default function EspaciosPanel({
         </div>
       )}
 
-      {/* Spaces Table */}
+      {/* Spaces Card Grid */}
       {mode === 'list' && (
         <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Espacios Registrados
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
-              Mostrando {filteredEspacios.length} de {espacios.length} espacios
-            </p>
+          <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                Espacios Registrados
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                Mostrando {filteredEspacios.length} de {espacios.length} espacios
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px]">
-            <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
-              <tr>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                  Espacio
-                </th>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                  Tipo
-                </th>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                  Capacidad máx.
-                </th>
-                <th className="px-5 py-3 text-left text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                  Estado
-                </th>
-                {canEdit && (
-                  <th className="px-5 py-3 text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                    Acciones
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={canEdit ? 5 : 4}
-                    className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
+          {loading ? (
+            <div className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              Cargando espacios...
+            </div>
+          ) : filteredEspacios.length === 0 ? (
+            <div className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              No hay espacios que coincidan con los filtros actuales.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5">
+              {filteredEspacios.map((esp) => {
+                const tipoMeta = TIPO_META[esp.tipo];
+                const isActive = esp.activo === 1;
+                const estadoOp = esp.estado_operativo ?? 'operativo';
+                const estadoOpMeta = ESTADO_OPERATIVO_META[estadoOp];
+                const scheduledActivities = parseProgramacionActividades(
+                  esp.programacion_actividades
+                );
+                return (
+                  <article
+                    key={esp.id}
+                    className={`rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between gap-3 transition-colors ${
+                      editingId === esp.id
+                        ? 'ring-2 ring-emerald-500/30 border-emerald-500/60 dark:border-emerald-500/50'
+                        : ''
+                    }`}
                   >
-                    Cargando espacios...
-                  </td>
-                </tr>
-              ) : filteredEspacios.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={canEdit ? 5 : 4}
-                    className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
-                  >
-                    No hay espacios que coincidan con los filtros actuales.
-                  </td>
-                </tr>
-              ) : (
-                filteredEspacios.map((item) => {
-                  const tipoMeta = TIPO_META[item.tipo];
-                  const isActive = item.activo === 1;
-                  const estadoOp = item.estado_operativo ?? 'operativo';
-                  const estadoOpMeta = ESTADO_OPERATIVO_META[estadoOp];
-                  const scheduledActivities = parseProgramacionActividades(
-                    item.programacion_actividades
-                  );
-                  return (
-                    <tr
-                      key={item.id}
-                      className={`hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors ${
-                        editingId === item.id ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : ''
-                      }`}
-                    >
-                      <td className="px-5 py-3.5 text-sm">
-                        <div className="font-medium text-zinc-900 dark:text-zinc-100">
-                          {item.nombre}
-                        </div>
-                        {(item.nivel_piso ||
-                          item.es_multiproposito === 1 ||
-                          item.aplica_colacion === 1 ||
-                          scheduledActivities.length > 0) && (
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                            {item.nivel_piso && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
-                                {item.nivel_piso}
-                              </span>
-                            )}
-                            {item.es_multiproposito === 1 && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
-                                Multipropósito
-                              </span>
-                            )}
-                            {item.aplica_colacion === 1 && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border tabular-nums bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60">
-                                Colación {item.colacion_inicio || '13:00'}–{item.colacion_fin || '14:00'}
-                              </span>
-                            )}
-                            {scheduledActivities.length > 0 && (
-                              <span
-                                title={scheduledActivities
-                                  .map((a) => a.nombre)
-                                  .filter(Boolean)
-                                  .join(', ')}
-                                className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border tabular-nums bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60"
-                              >
-                                {scheduledActivities.length}{' '}
-                                {scheduledActivities.length === 1
-                                  ? 'actividad programada'
-                                  : 'actividades programadas'}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {item.actividades_permitidas && (
-                          <div className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                            Actividades: {item.actividades_permitidas}
-                          </div>
-                        )}
-                        {item.descripcion && (
-                          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {item.descripcion}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-sm whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${tipoMeta.badgeClass}`}
-                        >
-                          {tipoMeta.label}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-800 dark:text-zinc-200 whitespace-nowrap">
-                        {item.capacidad_default} personas
-                      </td>
-                      <td className="px-5 py-3.5 text-sm whitespace-nowrap">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
-                              isActive
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
-                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                isActive ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
-                              }`}
-                            />
-                            {isActive ? 'Activo' : 'Inactivo'}
-                          </span>
+                    <div className="space-y-2.5">
+                      {/* Top row */}
+                      <div className="flex items-start justify-between gap-3">
+                        <h4 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 leading-snug">
+                          {esp.nombre}
+                        </h4>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                          {!isActive && (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-500" />
+                              Inactivo
+                            </span>
+                          )}
                           <span
                             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${estadoOpMeta.badgeClass}`}
                           >
@@ -1465,25 +1370,106 @@ export default function EspaciosPanel({
                             {estadoOpMeta.label}
                           </span>
                         </div>
-                        {estadoOp !== 'operativo' && item.motivo_estado && (
-                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 whitespace-normal max-w-[240px]">
-                            Motivo: {item.motivo_estado}
-                          </div>
+                      </div>
+
+                      {/* Meta line */}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                        {esp.nivel_piso && (
+                          <>
+                            <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                              {esp.nivel_piso}
+                            </span>
+                            <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">
+                              ·
+                            </span>
+                          </>
                         )}
-                      </td>
-                      {canEdit && (
-                        <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                        <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                          {tipoMeta.label}
+                        </span>
+                        <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="tabular-nums">
+                          Capacidad: {esp.capacidad_default} cupos
+                        </span>
+                        {esp.es_multiproposito === 1 && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
+                            Multipropósito
+                          </span>
+                        )}
+                        {esp.aplica_colacion === 1 && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border tabular-nums bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60">
+                            Colación {esp.colacion_inicio || '13:00'}–{esp.colacion_fin || '14:00'}
+                          </span>
+                        )}
+                      </div>
+
+                      {(esp.descripcion || esp.actividades_permitidas) && (
+                        <div className="space-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                          {esp.actividades_permitidas && (
+                            <p>Actividades: {esp.actividades_permitidas}</p>
+                          )}
+                          {esp.descripcion && <p>{esp.descripcion}</p>}
+                        </div>
+                      )}
+
+                      {/* Motivo estado */}
+                      {estadoOp !== 'operativo' && esp.motivo_estado && (
+                        <div
+                          className={`px-3 py-2 rounded-lg border text-xs ${
+                            estadoOp === 'fuera_de_servicio'
+                              ? 'bg-red-50/70 dark:bg-red-950/30 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300'
+                              : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          <span className="font-semibold">Motivo:</span> {esp.motivo_estado}
+                        </div>
+                      )}
+
+                      {/* Programación de Actividades */}
+                      {scheduledActivities.length > 0 && (
+                        <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 space-y-1.5">
+                          <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                            Programación de Actividades
+                          </div>
+                          <ul className="space-y-1">
+                            {scheduledActivities.map((act, idx) => (
+                              <li
+                                key={`${esp.id}-act-${idx}`}
+                                className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed"
+                              >
+                                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                                  {act.nombre || 'Actividad'}
+                                </span>
+                                {' — '}
+                                <span>{act.dias.join(', ')}</span>
+                                {' · '}
+                                <span className="tabular-nums text-zinc-600 dark:text-zinc-400">
+                                  {act.horarios.map((h) => `${h.inicio}–${h.fin}`).join(', ')}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Footer */}
+                    {canEdit && (
+                      <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          disabled={togglingId === esp.id}
+                          onClick={() => handleToggleActivo(esp)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                        >
+                          <span>{isActive ? 'Desactivar' : 'Activar'}</span>
+                        </button>
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            disabled={togglingId === item.id}
-                            onClick={() => handleToggleActivo(item)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer disabled:opacity-50"
-                          >
-                            <span>{isActive ? 'Desactivar' : 'Activar'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStartEdit(item)}
+                            onClick={() => handleStartEdit(esp)}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
                           >
                             <svg
@@ -1502,7 +1488,7 @@ export default function EspaciosPanel({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget(item)}
+                            onClick={() => setDeleteTarget(esp)}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
                           >
                             <svg
@@ -1519,16 +1505,15 @@ export default function EspaciosPanel({
                             </svg>
                             <span>Eliminar</span>
                           </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
-      </div>
       )}
 
       {/* Delete Confirmation Modal */}
