@@ -484,6 +484,18 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     [espacios, selectedEspacioId]
   );
 
+  const espaciosParaQuickEntry = useMemo(
+    () =>
+      espacios.map((esp) => ({
+        id: esp.id,
+        nombre: esp.nombre,
+        tipo: esp.tipo ?? null,
+        nivel_piso: esp.nivel_piso != null ? String(esp.nivel_piso) : null,
+        estado_operativo: esp.estado_operativo ?? null,
+      })),
+    [espacios]
+  );
+
   const actividadesPermitidas = useMemo(() => {
     if (!selectedEspacio || selectedEspacio.es_multiproposito !== 1) return [];
     return parseActividadesPermitidas(selectedEspacio.actividades_permitidas);
@@ -1352,7 +1364,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           onRegistered={() => cargarAsistentes(turnoSeleccionado)}
           espacioNombre={selectedEspacio?.nombre}
           actividadNombre={selectedActividad || undefined}
-          espacios={espacios}
+          espacios={espaciosParaQuickEntry}
           selectedEspacioId={selectedEspacioId === '' ? '' : String(selectedEspacioId)}
           onSelectEspacio={(id) => {
             const parsed = Number(id);

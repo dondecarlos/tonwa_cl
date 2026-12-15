@@ -24,6 +24,7 @@ export interface QuickEntryEspacioInfo {
   id: number;
   nombre: string;
   tipo?: string | null;
+  nivel_piso?: string | null;
   estado_operativo?: string | null;
 }
 
@@ -52,6 +53,11 @@ function normalizeSpaceText(value?: string | null): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
+}
+
+function getEspacioNivel(nivel?: string | null): string {
+  const trimmed = nivel?.trim();
+  return trimmed ? trimmed : 'Piso 1';
 }
 
 function isOperationalSpace(estado?: string | null): boolean {
@@ -158,9 +164,12 @@ export default function QuickEntryModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
   const [sessionCount, setSessionCount] = useState(0);
+  const [selectedNivel, setSelectedNivel] = useState<string>('__all__');
+  const [spaceSearch, setSpaceSearch] = useState('');
 
   const rutInputRef = useRef<HTMLInputElement | null>(null);
   const nombreInputRef = useRef<HTMLInputElement | null>(null);
+  const spaceSearchRef = useRef<HTMLInputElement | null>(null);
   const validateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -193,6 +202,8 @@ export default function QuickEntryModal({
     if (isOpen) {
       setSuccessBanner(null);
       setSessionCount(0);
+      setSelectedNivel('__all__');
+      setSpaceSearch('');
       resetForm(true);
     } else {
       if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
@@ -211,13 +222,17 @@ export default function QuickEntryModal({
     return () => clearTimeout(t);
   }, [errorMsg]);
 
-  // Escape key closes modal
+  // Escape key closes modal, F3 focuses space search
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+      } else if (e.key === 'F3') {
+        e.preventDefault();
+        spaceSearchRef.current?.focus();
+        spaceSearchRef.current?.select();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -374,6 +389,21 @@ export default function QuickEntryModal({
   const showSpaceSwitcher = Boolean(
     espacios && espacios.length > 0 && onSelectEspacio && operationalEspacios.length > 0
   );
+  const niveles = Array.from(
+    new Set(operationalEspacios.map((esp) => getEspacioNivel(esp.nivel_piso)))
+  ).sort((a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }));
+  const effectiveNivel =
+    selectedNivel !== '__all__' && niveles.includes(selectedNivel) ? selectedNivel : '__all__';
+  const spaceSearchNorm = normalizeSpaceText(spaceSearch);
+  const filteredEspacios = operationalEspacios.filter((esp) => {
+    if (effectiveNivel !== '__all__' && getEspacioNivel(esp.nivel_piso) !== effectiveNivel) {
+      return false;
+    }
+    if (spaceSearchNorm && !normalizeSpaceText(esp.nombre).includes(spaceSearchNorm)) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <div
@@ -437,40 +467,138 @@ export default function QuickEntryModal({
 
         {/* 1-click space selector */}
         {showSpaceSwitcher && (
-          <div className="px-5 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
-              Espacio:
-            </span>
-            {operationalEspacios.map((esp) => {
-              const espIdStr = String(esp.id);
-              const isSelected = espIdStr === String(selectedEspacioId ?? '');
-              const espTone = getSpaceTone(esp.nombre, esp.tipo);
-              return (
-                <button
-                  key={esp.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectEspacio?.(espIdStr);
-                    setTimeout(() => {
-                      rutInputRef.current?.focus();
-                    }, 10);
-                  }}
-                  aria-pressed={isSelected}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
-                    isSelected
-                      ? espTone.pillActive
-                      : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                  }`}
+          <div className="px-5 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1 min-w-0">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
+                  Espacio:
+                </span>
+                {niveles.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNivel('__all__')}
+                      aria-pressed={effectiveNivel === '__all__'}
+                      className={`px-2 py-0.5 rounded text-[11px] font-medium border transition cursor-pointer ${
+                        effectiveNivel === '__all__'
+                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      Todos
+                    </button>
+                    {niveles.map((nivel) => {
+                      const isActiveNivel = effectiveNivel === nivel;
+                      return (
+                        <button
+                          key={nivel}
+                          type="button"
+                          onClick={() => setSelectedNivel(nivel)}
+                          aria-pressed={isActiveNivel}
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium border transition cursor-pointer ${
+                            isActiveNivel
+                              ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                          }`}
+                        >
+                          {nivel}
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-44 shrink-0">
+                <svg
+                  className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      isSelected ? 'bg-current opacity-80' : espTone.topBar
-                    }`}
-                  />
-                  <span className="truncate max-w-[160px]">{esp.nombre}</span>
-                </button>
-              );
-            })}
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  ref={spaceSearchRef}
+                  type="text"
+                  value={spaceSearch}
+                  onChange={(e) => setSpaceSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const firstMatch = filteredEspacios[0];
+                      if (firstMatch) {
+                        onSelectEspacio?.(String(firstMatch.id));
+                        setSpaceSearch('');
+                        rutInputRef.current?.focus();
+                      }
+                    }
+                  }}
+                  placeholder="Buscar sala (F3)..."
+                  aria-label="Buscar sala"
+                  className="w-full pl-7 pr-6 py-1 rounded-md text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
+                />
+                {spaceSearch && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda de sala"
+                    onClick={() => {
+                      setSpaceSearch('');
+                      spaceSearchRef.current?.focus();
+                    }}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                  >
+                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {filteredEspacios.length === 0 ? (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 py-0.5">
+                Sin salas que coincidan con &ldquo;{spaceSearch.trim()}&rdquo;.
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto">
+                {filteredEspacios.map((esp) => {
+                  const espIdStr = String(esp.id);
+                  const isSelected = espIdStr === String(selectedEspacioId ?? '');
+                  const espTone = getSpaceTone(esp.nombre, esp.tipo);
+                  return (
+                    <button
+                      key={esp.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectEspacio?.(espIdStr);
+                        setTimeout(() => {
+                          rutInputRef.current?.focus();
+                        }, 10);
+                      }}
+                      aria-pressed={isSelected}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                        isSelected
+                          ? espTone.pillActive
+                          : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          isSelected ? 'bg-current opacity-80' : espTone.topBar
+                        }`}
+                      />
+                      <span className="truncate max-w-[160px]">{esp.nombre}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
