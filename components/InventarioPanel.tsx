@@ -589,21 +589,19 @@ export default function InventarioPanel({
   }, [categoriasConfig]);
 
   const generatedCodigoPreview = useMemo(() => {
-    const cc = (itemCentroCostoCodigo || 'BOD').trim().toUpperCase();
-    const cat = (itemCategoriaCodigo || 'OTR').trim().toUpperCase();
-    const prefix = `INV-${cc}-${cat}-`;
     let maxSeq = 0;
     for (const item of items) {
       const code = (item.codigo || '').trim().toUpperCase();
-      if (code.startsWith(prefix)) {
-        const parsed = Number.parseInt(code.slice(prefix.length), 10);
+      const match = code.match(/^INV-(\d+)$/);
+      if (match) {
+        const parsed = Number.parseInt(match[1], 10);
         if (Number.isFinite(parsed) && parsed > maxSeq) {
           maxSeq = parsed;
         }
       }
     }
-    return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
-  }, [items, itemCentroCostoCodigo, itemCategoriaCodigo]);
+    return `INV-${String(maxSeq + 1).padStart(5, '0')}`;
+  }, [items]);
 
   const openNewItemModal = () => {
     if (!canEdit) return;
