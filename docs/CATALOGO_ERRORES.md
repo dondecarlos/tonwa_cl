@@ -1,0 +1,12 @@
+# Catálogo de Errores y Soluciones Rápidas — TONWA (`tonwa_cl`)
+
+Guía de referencia rápida para diagnosticar y resolver errores recurrentes en segundos.
+
+| Código / Error | Síntoma observable | Causa raíz | Solución exacta |
+|---|---|---|---|
+| **ERR-AUTH-401** | Usuario logueado en Dashboard recibe `401 Unauthorized` en `/api/asistencia`, `/api/roles-permisos`, `/api/inventario` o `/api/tickets`. | `requireSession()` en `lib/api-errors.ts` no está leyendo la cookie `auth-token` (o el secret `AUTH_SECRET` cambió). | Verificar que `requireSession()` en `lib/api-errors.ts` llame a `getSessionUserFromRequest(req)` de `lib/auth.ts`. Si el usuario tenía cookie vieja, cerrar sesión y volver a entrar. |
+| **ERR-SSR-JSXDEV-500** | `https://gym.tonwa.cl` devuelve `HTTP 500` y el build muestra `TypeError: (0 , __.jsxDEV) is not a function`. | `vite build` corrió sin `NODE_ENV=production`. | Ejecutar `NODE_ENV=production npm run build:vinext`, copiar `.cloudflare/output/v1/workers/default/{bundle,assets}` a `dist-cf/`, borrar `.cloudflare/output` y correr `npx wrangler deploy`. |
+| **ERR-CF-STALE-404** | Rutas `/api/*` nuevas devuelven `404` en producción pero existen en `app/api/`. | `wrangler.toml` apunta a `dist-cf/` desactualizado o Cloudflare no auto-desplegó desde GitHub. | Ejecutar el flujo de build+copia a `dist-cf/` y desplegar con `npx wrangler deploy`. Verificar con `curl -sS -o /dev/null -w "%{http_code}\n" https://gym.tonwa.cl/api/<ruta>` (debe dar `401`, no `404`). |
+| **ERR-CF-WRANGLER-OUTPUT** | `wrangler deploy` falla con: `Cloudflare Build Output was found at .cloudflare/output. Please run cf deploy instead.` | Existe la carpeta `.cloudflare/output` generada por `vite build` y `cf` no tiene token OAuth local. | Copiar `.cloudflare/output/v1/workers/default/{bundle,assets}` a `dist-cf/`, ejecutar `rm -rf .cloudflare/output` y desplegar con `npx wrangler deploy`. |
+| **ERR-CF-IMAGES-BINDING** | Warning en build/runtime: `The Cloudflare image optimizer requires an IMAGES binding.` | Falta `[images] binding = "IMAGES"` en `wrangler.toml`. | Mantener `[images]\nbinding = "IMAGES"` en `wrangler.toml` alineado con `cloudflare.config.ts`. |
+| **ERR-BLOCKED-CLIENT** | `vce701823e... Failed to load resource: net::ERR_BLOCKED_BY_CLIENT` en consola del navegador. | Bloqueador de anuncios bloqueando el beacon de analíticas de Cloudflare. | Inofensivo; no afecta funcionalidad de la app. |
