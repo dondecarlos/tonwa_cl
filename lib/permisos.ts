@@ -24,6 +24,7 @@ export type NavSection =
   | 'tickets_comunicados'
   | 'tickets_objetos_perdidos'
   | 'espacios'
+  | 'espacios_nuevo'
   | 'reservas'
   | 'calendario'
   | 'monitoreo'
@@ -90,7 +91,8 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'reservas_salas',
     label: 'Espacios y Reservas',
     items: [
-      { id: 'espacios', label: 'Mantenedor de Espacios' },
+      { id: 'espacios', label: 'Listado de Espacios' },
+      { id: 'espacios_nuevo', label: 'Crear Espacio' },
       { id: 'reservas', label: 'Reservar Espacio' },
       { id: 'calendario', label: 'Calendario de Salas' },
     ],
@@ -175,7 +177,8 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   tickets_administrativo: 'Equipo Administrativo',
   tickets_comunicados: 'Comunicados y Reuniones',
   tickets_objetos_perdidos: 'Objetos Perdidos',
-  espacios: 'Mantenedor de Espacios',
+  espacios: 'Listado de Espacios',
+  espacios_nuevo: 'Crear Espacio',
   reservas: 'Reservar Espacio',
   calendario: 'Calendario de Salas',
   monitoreo: 'Monitoreo Diario',
@@ -220,6 +223,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     tickets_comunicados: { puede_ver: true, puede_editar: false },
     tickets_objetos_perdidos: { puede_ver: true, puede_editar: false },
     espacios: { puede_ver: false, puede_editar: false },
+    espacios_nuevo: { puede_ver: false, puede_editar: false },
     reservas: { puede_ver: true, puede_editar: false },
     calendario: { puede_ver: true, puede_editar: false },
     monitoreo: { puede_ver: false, puede_editar: false },
@@ -256,6 +260,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     tickets_comunicados: { puede_ver: true, puede_editar: true },
     tickets_objetos_perdidos: { puede_ver: true, puede_editar: true },
     espacios: { puede_ver: true, puede_editar: true },
+    espacios_nuevo: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
@@ -266,6 +271,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     roles_permisos: { puede_ver: false, puede_editar: false },
     parametros: { puede_ver: false, puede_editar: false },
     correo: { puede_ver: true, puede_editar: false },
+    guia_uso: { puede_ver: true, puede_editar: false },
   },
   administrador: {
     dashboard_general: { puede_ver: true, puede_editar: true },
@@ -291,6 +297,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     tickets_comunicados: { puede_ver: true, puede_editar: true },
     tickets_objetos_perdidos: { puede_ver: true, puede_editar: true },
     espacios: { puede_ver: true, puede_editar: true },
+    espacios_nuevo: { puede_ver: true, puede_editar: true },
     reservas: { puede_ver: true, puede_editar: true },
     calendario: { puede_ver: true, puede_editar: true },
     monitoreo: { puede_ver: true, puede_editar: true },
