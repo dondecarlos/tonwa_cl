@@ -33,7 +33,8 @@ export type NavSection =
   | 'usuarios'
   | 'roles_permisos'
   | 'parametros'
-  | 'correo';
+  | 'correo'
+  | 'guia_uso';
 
 export type NavGroupId =
   | 'monitoreo_reportes'
@@ -144,6 +145,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'roles_permisos', label: 'Roles y Permisos' },
       { id: 'parametros', label: 'Parámetros' },
       { id: 'correo', label: 'Correo (carlos@tonwa.cl)' },
+      { id: 'guia_uso', label: 'Guía de Uso' },
     ],
   },
 ];
@@ -184,6 +186,7 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   roles_permisos: 'Roles y Permisos',
   parametros: 'Parámetros',
   correo: 'Correo (carlos@tonwa.cl)',
+  guia_uso: 'Guía de Uso del Sistema',
 };
 
 export const LOCKED_ADMIN_MODULES = new Set<NavSection>(['usuarios', 'roles_permisos']);
@@ -227,6 +230,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     roles_permisos: { puede_ver: false, puede_editar: false },
     parametros: { puede_ver: false, puede_editar: false },
     correo: { puede_ver: false, puede_editar: false },
+    guia_uso: { puede_ver: true, puede_editar: false },
   },
   digitador: {
     dashboard_general: { puede_ver: true, puede_editar: false },
@@ -297,6 +301,7 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     roles_permisos: { puede_ver: true, puede_editar: true },
     parametros: { puede_ver: true, puede_editar: true },
     correo: { puede_ver: true, puede_editar: true },
+    guia_uso: { puede_ver: true, puede_editar: false },
   },
 };
 
