@@ -275,13 +275,10 @@ function NavIcon({ id }: { id: NavSection }): ReactNode {
 
 function GroupIcon({ id }: { id: NavGroupId }): ReactNode {
   switch (id) {
-    case 'inicio':
+    case 'monitoreo_reportes':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
         </svg>
       );
     case 'control_asistencia':
@@ -333,12 +330,6 @@ function GroupIcon({ id }: { id: NavGroupId }): ReactNode {
           <path d="M13 11v2" />
         </svg>
       );
-    case 'monitoreo_reportes':
-      return (
-        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-        </svg>
-      );
     case 'administracion':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -377,32 +368,29 @@ export default function Sidebar({
   }, [effectivePermisos]);
 
   const [openGroups, setOpenGroups] = useState<Record<NavGroupId, boolean>>({
-    inicio: true,
+    monitoreo_reportes: true,
     control_asistencia: true,
     reservas_salas: false,
     personal: false,
     inventario_mod: false,
     mantenimiento_mod: false,
     ticketera_mod: false,
-    monitoreo_reportes: false,
     administracion: false,
   });
 
   const [hoveredRailGroup, setHoveredRailGroup] = useState<NavGroupId | null>(null);
-  const [hoveredRailItem, setHoveredRailItem] = useState<NavSection | null>(null);
 
   const toggleGroup = (groupId: NavGroupId) => {
     setOpenGroups((prev) => {
       const nextOpen = !prev[groupId];
       return {
-        inicio: false,
+        monitoreo_reportes: false,
         control_asistencia: false,
         reservas_salas: false,
         personal: false,
         inventario_mod: false,
         mantenimiento_mod: false,
         ticketera_mod: false,
-        monitoreo_reportes: false,
         administracion: false,
         [groupId]: nextOpen,
       };
@@ -478,36 +466,6 @@ export default function Sidebar({
       <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto" aria-label="Navegación principal">
         {visibleGroups.map((group) => {
           const hasActiveItem = group.items.some((i) => i.id === activeSection);
-          const isTopDirectGroup = group.id === 'inicio';
-
-          if (isTopDirectGroup) {
-            return (
-              <div key={group.id} className="pb-1.5 mb-1.5 border-b border-zinc-200/80 dark:border-zinc-800/80 space-y-1">
-                {group.items.map((item) => {
-                  const active = activeSection === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectSection(item.id);
-                        onCloseMobile();
-                      }}
-                      className={`group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 text-left cursor-pointer ${
-                        active
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
-                          : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-zinc-950 dark:hover:text-white'
-                      }`}
-                    >
-                      <NavIcon id={item.id} />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          }
-
           const isOpen = Boolean(openGroups[group.id]);
 
           return (
@@ -634,53 +592,6 @@ export default function Sidebar({
       {/* Rail Icons with Floating Popover */}
       <nav className="flex-1 flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navegación compacta">
         {visibleGroups.map((group) => {
-          if (group.id === 'inicio') {
-            return (
-              <div
-                key={group.id}
-                className="w-full flex flex-col items-center gap-1.5 pb-1.5 mb-0.5 border-b border-zinc-200/80 dark:border-zinc-800/80"
-              >
-                {group.items.map((item) => {
-                  const active = activeSection === item.id;
-                  const isItemHovered = hoveredRailItem === item.id;
-                  return (
-                    <div
-                      key={item.id}
-                      className="relative w-full flex justify-center"
-                      onMouseEnter={() => setHoveredRailItem(item.id)}
-                      onMouseLeave={() => setHoveredRailItem((cur) => (cur === item.id ? null : cur))}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectSection(item.id);
-                          setHoveredRailItem(null);
-                        }}
-                        aria-label={item.label}
-                        title={item.label}
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                          active
-                            ? 'bg-emerald-600/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/30'
-                            : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
-                        }`}
-                      >
-                        <NavIcon id={item.id} />
-                      </button>
-
-                      {isItemHovered && (
-                        <div className="absolute left-full top-1/2 -translate-y-1/2 pl-2 z-50 pointer-events-none">
-                          <div className="whitespace-nowrap rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-lg shadow-zinc-950/10 dark:shadow-black/40 px-2.5 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-100">
-                            {item.label}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          }
-
           const hasActiveItem = group.items.some((i) => i.id === activeSection);
           const isHovered = hoveredRailGroup === group.id;
 

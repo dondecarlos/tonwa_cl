@@ -36,14 +36,13 @@ export type NavSection =
   | 'correo';
 
 export type NavGroupId =
-  | 'inicio'
+  | 'monitoreo_reportes'
   | 'control_asistencia'
   | 'reservas_salas'
   | 'personal'
   | 'inventario_mod'
   | 'mantenimiento_mod'
   | 'ticketera_mod'
-  | 'monitoreo_reportes'
   | 'administracion';
 
 export interface PermisoModulo {
@@ -67,11 +66,15 @@ export interface NavGroupConfig {
 
 export const NAV_GROUPS: NavGroupConfig[] = [
   {
-    id: 'inicio',
-    label: 'Inicio',
+    id: 'monitoreo_reportes',
+    label: 'Dashboards y Monitoreo',
     items: [
       { id: 'dashboard_general', label: 'Dashboard General' },
       { id: 'actividad_hoy', label: 'Actividad de Hoy' },
+      { id: 'monitoreo', label: 'Monitoreo Diario' },
+      { id: 'kpis', label: 'Resumen KPIs' },
+      { id: 'reportes', label: 'Reportes y Trazabilidad' },
+      { id: 'bitacora', label: 'Bitácora e Incidentes' },
     ],
   },
   {
@@ -131,16 +134,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'tickets_administrativo', label: 'Equipo Administrativo' },
       { id: 'tickets_comunicados', label: 'Comunicados y Reuniones' },
       { id: 'tickets_objetos_perdidos', label: 'Objetos Perdidos' },
-    ],
-  },
-  {
-    id: 'monitoreo_reportes',
-    label: 'Monitoreo y Reportes',
-    items: [
-      { id: 'monitoreo', label: 'Monitoreo Diario' },
-      { id: 'kpis', label: 'Resumen KPIs' },
-      { id: 'reportes', label: 'Reportes y Trazabilidad' },
-      { id: 'bitacora', label: 'Bitácora e Incidentes' },
     ],
   },
   {

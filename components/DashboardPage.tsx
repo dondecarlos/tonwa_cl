@@ -74,6 +74,78 @@ interface DiaEspecialInfo {
   motivo: string;
 }
 
+interface EspacioSelectorInfo {
+  id: number;
+  nombre: string;
+  nivel_piso?: string | number | null;
+  estado_operativo?: string | null;
+  es_multiproposito?: number | null;
+  actividades_permitidas?: string | string[] | null;
+  aplica_colacion?: number | null;
+  colacion_inicio?: string | null;
+  colacion_fin?: string | null;
+}
+
+type EstadoOperativoKey = 'operativo' | 'mantencion' | 'fuera_servicio';
+
+const ESTADO_OPERATIVO_BADGE: Record<
+  EstadoOperativoKey,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  operativo: {
+    label: 'Operativo',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+    dotClass: 'bg-emerald-500',
+  },
+  mantencion: {
+    label: 'En Mantención',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60',
+    dotClass: 'bg-amber-500',
+  },
+  fuera_servicio: {
+    label: 'Fuera de Servicio',
+    badgeClass:
+      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60',
+    dotClass: 'bg-red-500',
+  },
+};
+
+function normalizeEstadoOperativo(raw?: string | null): EstadoOperativoKey {
+  const clean = (raw ?? 'operativo').trim().toLowerCase();
+  if (clean.includes('mantenc') || clean === 'mantenimiento' || clean === 'en_mantencion') {
+    return 'mantencion';
+  }
+  if (clean.includes('fuera') || clean === 'cerrado' || clean === 'inactivo') {
+    return 'fuera_servicio';
+  }
+  return 'operativo';
+}
+
+function parseActividadesPermitidas(raw?: string | string[] | null): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item).trim()).filter(Boolean);
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(Boolean);
+      }
+    } catch {
+      // Fallback to delimited split
+    }
+  }
+  return trimmed
+    .split(/[,;|]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 const TICKET_AREA_BY_SECTION: Partial<Record<NavSection, 'todas' | AreaTicket>> = {
   tickets_general: 'todas',
   tickets_inventario: 'inventario',
@@ -289,6 +361,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [diaEspecialHoy, setDiaEspecialHoy] = useState<DiaEspecialInfo | null>(null);
   const fechaActualTexto = formatFechaActualLarga();
 
+  // Selector de Espacio & Actividad
+  const [espacios, setEspacios] = useState<EspacioSelectorInfo[]>([]);
+  const [loadingEspacios, setLoadingEspacios] = useState(true);
+  const [selectedEspacioId, setSelectedEspacioId] = useState<number | ''>('');
+  const [selectedActividad, setSelectedActividad] = useState<string>('');
+
   // Modal de Ingreso Rápido (RF-2 + RF-6)
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
@@ -359,6 +437,65 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       active = false;
     };
   }, [effectiveActiveSection]);
+
+  useEffect(() => {
+    let active = true;
+    const cargarEspacios = async () => {
+      try {
+        const res = await fetch('/api/espacios', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const lista: EspacioSelectorInfo[] = Array.isArray(data?.espacios) ? data.espacios : [];
+        if (!active) return;
+        setEspacios(lista);
+        if (lista.length > 0) {
+          const preferred =
+            lista.find((esp) => {
+              const name = esp.nombre.toLowerCase();
+              return (
+                (name.includes('sala de máquinas') || name.includes('sala de maquinas')) &&
+                normalizeEstadoOperativo(esp.estado_operativo) === 'operativo'
+              );
+            }) ??
+            lista.find((esp) => {
+              const name = esp.nombre.toLowerCase();
+              return name.includes('sala de máquinas') || name.includes('sala de maquinas');
+            }) ??
+            lista.find((esp) => normalizeEstadoOperativo(esp.estado_operativo) === 'operativo') ??
+            lista[0];
+          setSelectedEspacioId((cur) => (cur === '' ? preferred.id : cur));
+        }
+      } catch {
+        // ignore transient error
+      } finally {
+        if (active) setLoadingEspacios(false);
+      }
+    };
+    void cargarEspacios();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedEspacio = useMemo(
+    () => espacios.find((esp) => esp.id === selectedEspacioId) ?? null,
+    [espacios, selectedEspacioId]
+  );
+
+  const actividadesPermitidas = useMemo(() => {
+    if (!selectedEspacio || selectedEspacio.es_multiproposito !== 1) return [];
+    return parseActividadesPermitidas(selectedEspacio.actividades_permitidas);
+  }, [selectedEspacio]);
+
+  useEffect(() => {
+    if (actividadesPermitidas.length === 0) {
+      setSelectedActividad('');
+      return;
+    }
+    setSelectedActividad((cur) =>
+      cur && actividadesPermitidas.includes(cur) ? cur : actividadesPermitidas[0]
+    );
+  }, [actividadesPermitidas]);
 
   // Atajo de teclado global (F2 o Alt+N) para abrir Ingreso Rápido
   useEffect(() => {
@@ -769,6 +906,112 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
               )}
 
+              {/* Selector de Espacio & Actividad */}
+              <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+                <div className="flex flex-wrap items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="selector-espacio-activo"
+                      className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                    >
+                      Espacio
+                    </label>
+                    <select
+                      id="selector-espacio-activo"
+                      aria-label="Seleccionar espacio activo"
+                      value={selectedEspacioId}
+                      disabled={loadingEspacios || espacios.length === 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setSelectedEspacioId(Number.isNaN(val) ? '' : val);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-60"
+                    >
+                      {loadingEspacios ? (
+                        <option value="">Cargando espacios...</option>
+                      ) : espacios.length === 0 ? (
+                        <option value="">Sin espacios</option>
+                      ) : (
+                        espacios.map((esp) => {
+                          const pisoRaw = esp.nivel_piso != null ? String(esp.nivel_piso).trim() : '';
+                          const pisoLabel = pisoRaw
+                            ? pisoRaw.toLowerCase().includes('piso')
+                              ? pisoRaw
+                              : `Piso ${pisoRaw}`
+                            : '';
+                          return (
+                            <option key={esp.id} value={esp.id}>
+                              {pisoLabel ? `${esp.nombre} · ${pisoLabel}` : esp.nombre}
+                            </option>
+                          );
+                        })
+                      )}
+                    </select>
+                  </div>
+
+                  {selectedEspacio?.es_multiproposito === 1 && actividadesPermitidas.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor="selector-actividad-activa"
+                        className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                      >
+                        Actividad
+                      </label>
+                      <select
+                        id="selector-actividad-activa"
+                        aria-label="Seleccionar actividad activa"
+                        value={selectedActividad}
+                        onChange={(e) => setSelectedActividad(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+                      >
+                        {actividadesPermitidas.map((act) => (
+                          <option key={act} value={act}>
+                            {act}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {selectedEspacio && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const estadoMeta =
+                        ESTADO_OPERATIVO_BADGE[normalizeEstadoOperativo(selectedEspacio.estado_operativo)];
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${estadoMeta.badgeClass}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`} />
+                          <span>{estadoMeta.label}</span>
+                        </span>
+                      );
+                    })()}
+                    {selectedEspacio.aplica_colacion === 1 && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium tabular-nums bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+                        <svg
+                          className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.75}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <circle cx="12" cy="12" r="10" />
+                          <polyline points="12 6 12 12 16 14" />
+                        </svg>
+                        <span>
+                          Colación {selectedEspacio.colacion_inicio || '13:00'}–
+                          {selectedEspacio.colacion_fin || '14:00'}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* KPIs */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Presentes */}
@@ -1101,6 +1344,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           turno={turno}
           turnoSeleccionado={turnoSeleccionado}
           onRegistered={() => cargarAsistentes(turnoSeleccionado)}
+          espacioNombre={selectedEspacio?.nombre}
+          actividadNombre={selectedActividad || undefined}
         />
       )}
 

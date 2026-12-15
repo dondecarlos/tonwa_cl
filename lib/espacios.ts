@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import {
   auditoria,
@@ -8,6 +8,10 @@ import {
 } from './schema';
 
 export type TipoEspacio = 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro';
+export type EstadoOperativoEspacio =
+  | 'operativo'
+  | 'en_mantenimiento'
+  | 'fuera_de_servicio';
 export type EstadoReservaEspacio = 'confirmada' | 'pendiente' | 'cancelada';
 
 export const TIPOS_ESPACIO: readonly TipoEspacio[] = [
@@ -15,6 +19,12 @@ export const TIPOS_ESPACIO: readonly TipoEspacio[] = [
   'sala_maquinas',
   'cancha_voleibol',
   'otro',
+] as const;
+
+export const ESTADOS_OPERATIVOS_ESPACIO: readonly EstadoOperativoEspacio[] = [
+  'operativo',
+  'en_mantenimiento',
+  'fuera_de_servicio',
 ] as const;
 
 export const ESTADOS_RESERVA_ESPACIO: readonly EstadoReservaEspacio[] = [
@@ -29,6 +39,14 @@ export interface EspacioRecord {
   tipo: TipoEspacio;
   capacidad_default: number;
   activo: number;
+  nivel_piso: string;
+  estado_operativo: EstadoOperativoEspacio;
+  motivo_estado: string;
+  es_multiproposito: number;
+  actividades_permitidas: string;
+  aplica_colacion: number;
+  colacion_inicio: string;
+  colacion_fin: string;
   created_at: string | null;
 }
 
@@ -121,10 +139,70 @@ function getMemoryStore(): EspaciosMemoryStore {
     globalForEspacios.__tonwaEspaciosMemoryStore = {
       espaciosNextId: 5,
       espacios: [
-        { id: 1, nombre: 'Gimnasio Principal', tipo: 'gimnasio', capacidad_default: 25, activo: 1, created_at: now },
-        { id: 2, nombre: 'Sala de Máquinas 1', tipo: 'sala_maquinas', capacidad_default: 20, activo: 1, created_at: now },
-        { id: 3, nombre: 'Sala de Máquinas 2', tipo: 'sala_maquinas', capacidad_default: 25, activo: 1, created_at: now },
-        { id: 4, nombre: 'Cancha de Vóleibol', tipo: 'cancha_voleibol', capacidad_default: 14, activo: 1, created_at: now },
+        {
+          id: 1,
+          nombre: 'Gimnasio Principal',
+          tipo: 'gimnasio',
+          capacidad_default: 25,
+          activo: 1,
+          nivel_piso: 'Piso 1',
+          estado_operativo: 'operativo',
+          motivo_estado: '',
+          es_multiproposito: 0,
+          actividades_permitidas: '',
+          aplica_colacion: 0,
+          colacion_inicio: '13:00',
+          colacion_fin: '14:00',
+          created_at: now,
+        },
+        {
+          id: 2,
+          nombre: 'Sala de Máquinas 1',
+          tipo: 'sala_maquinas',
+          capacidad_default: 20,
+          activo: 1,
+          nivel_piso: 'Piso 1',
+          estado_operativo: 'operativo',
+          motivo_estado: '',
+          es_multiproposito: 0,
+          actividades_permitidas: '',
+          aplica_colacion: 0,
+          colacion_inicio: '13:00',
+          colacion_fin: '14:00',
+          created_at: now,
+        },
+        {
+          id: 3,
+          nombre: 'Sala de Máquinas 2',
+          tipo: 'sala_maquinas',
+          capacidad_default: 25,
+          activo: 1,
+          nivel_piso: 'Piso 1',
+          estado_operativo: 'operativo',
+          motivo_estado: '',
+          es_multiproposito: 0,
+          actividades_permitidas: '',
+          aplica_colacion: 0,
+          colacion_inicio: '13:00',
+          colacion_fin: '14:00',
+          created_at: now,
+        },
+        {
+          id: 4,
+          nombre: 'Cancha de Vóleibol',
+          tipo: 'cancha_voleibol',
+          capacidad_default: 14,
+          activo: 1,
+          nivel_piso: 'Piso 1',
+          estado_operativo: 'operativo',
+          motivo_estado: '',
+          es_multiproposito: 0,
+          actividades_permitidas: '',
+          aplica_colacion: 0,
+          colacion_inicio: '13:00',
+          colacion_fin: '14:00',
+          created_at: now,
+        },
       ],
       horariosNextId: 5,
       horarios: [
@@ -145,13 +223,236 @@ function getMemoryStore(): EspaciosMemoryStore {
   return globalForEspacios.__tonwaEspaciosMemoryStore;
 }
 
-function mapEspacio(r: typeof espacios.$inferSelect): EspacioRecord {
+interface RawEspacioRow {
+  id: number;
+  nombre: string;
+  tipo: string;
+  capacidad_default: number;
+  activo: number;
+  nivel_piso?: string | null;
+  estado_operativo?: string | null;
+  motivo_estado?: string | null;
+  es_multiproposito?: number | null;
+  actividades_permitidas?: string | null;
+  aplica_colacion?: number | null;
+  colacion_inicio?: string | null;
+  colacion_fin?: string | null;
+  created_at?: string | null;
+}
+
+export interface CrearEspacioInput {
+  nombre: string;
+  tipo: TipoEspacio;
+  capacidad_default?: number;
+  activo?: number;
+  nivel_piso?: string;
+  estado_operativo?: EstadoOperativoEspacio;
+  motivo_estado?: string;
+  es_multiproposito?: number;
+  actividades_permitidas?: string;
+  aplica_colacion?: number;
+  colacion_inicio?: string;
+  colacion_fin?: string;
+}
+
+export interface ActualizarEspacioInput {
+  nombre?: string;
+  tipo?: TipoEspacio;
+  capacidad_default?: number;
+  activo?: number;
+  nivel_piso?: string;
+  estado_operativo?: EstadoOperativoEspacio;
+  motivo_estado?: string;
+  es_multiproposito?: number;
+  actividades_permitidas?: string;
+  aplica_colacion?: number;
+  colacion_inicio?: string;
+  colacion_fin?: string;
+}
+
+function normalizeEstadoOperativo(value?: string | null): EstadoOperativoEspacio {
+  if (
+    value === 'operativo' ||
+    value === 'en_mantenimiento' ||
+    value === 'fuera_de_servicio'
+  ) {
+    return value;
+  }
+  return 'operativo';
+}
+
+function parseFlagInput(value: unknown): number {
+  return value === true || value === 1 || value === '1' || value === 'true' ? 1 : 0;
+}
+
+function sanitizeEspacioUpdates(updates: ActualizarEspacioInput): ActualizarEspacioInput {
+  const clean: ActualizarEspacioInput = {};
+  if (updates.nombre !== undefined) clean.nombre = updates.nombre;
+  if (updates.tipo !== undefined) clean.tipo = updates.tipo;
+  if (updates.capacidad_default !== undefined) clean.capacidad_default = updates.capacidad_default;
+  if (updates.activo !== undefined) clean.activo = updates.activo ? 1 : 0;
+  if (updates.nivel_piso !== undefined) clean.nivel_piso = updates.nivel_piso.trim() || 'Piso 1';
+  if (updates.estado_operativo !== undefined) {
+    clean.estado_operativo = normalizeEstadoOperativo(updates.estado_operativo);
+  }
+  if (updates.motivo_estado !== undefined) clean.motivo_estado = updates.motivo_estado.trim();
+  if (updates.es_multiproposito !== undefined) {
+    clean.es_multiproposito = updates.es_multiproposito ? 1 : 0;
+  }
+  if (updates.actividades_permitidas !== undefined) {
+    clean.actividades_permitidas = updates.actividades_permitidas.trim();
+  }
+  if (updates.aplica_colacion !== undefined) {
+    clean.aplica_colacion = updates.aplica_colacion ? 1 : 0;
+  }
+  if (updates.colacion_inicio !== undefined) {
+    clean.colacion_inicio = updates.colacion_inicio.trim() || '13:00';
+  }
+  if (updates.colacion_fin !== undefined) {
+    clean.colacion_fin = updates.colacion_fin.trim() || '14:00';
+  }
+  return clean;
+}
+
+/**
+ * Valida y normaliza los campos extendidos de espacio recibidos en payloads HTTP.
+ */
+export function parseEspacioExtraPayload(
+  body: Record<string, unknown>,
+  mode: 'create' | 'update'
+): { data: Omit<ActualizarEspacioInput, 'nombre' | 'tipo' | 'capacidad_default' | 'activo'> } | { error: string } {
+  const data: Omit<ActualizarEspacioInput, 'nombre' | 'tipo' | 'capacidad_default' | 'activo'> = {};
+  const horaRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+  if (body.nivel_piso !== undefined) {
+    if (body.nivel_piso !== null && typeof body.nivel_piso !== 'string') {
+      return { error: 'nivel_piso debe ser texto' };
+    }
+    const nivel = typeof body.nivel_piso === 'string' ? body.nivel_piso.trim() : '';
+    if (nivel.length > 60) {
+      return { error: 'nivel_piso no puede superar 60 caracteres' };
+    }
+    data.nivel_piso = nivel || 'Piso 1';
+  } else if (mode === 'create') {
+    data.nivel_piso = 'Piso 1';
+  }
+
+  if (body.estado_operativo !== undefined) {
+    const estado = typeof body.estado_operativo === 'string' ? body.estado_operativo.trim() : '';
+    if (!ESTADOS_OPERATIVOS_ESPACIO.includes(estado as EstadoOperativoEspacio)) {
+      return {
+        error: 'estado_operativo inválido (use operativo, en_mantenimiento o fuera_de_servicio)',
+      };
+    }
+    data.estado_operativo = estado as EstadoOperativoEspacio;
+  } else if (mode === 'create') {
+    data.estado_operativo = 'operativo';
+  }
+
+  if (body.motivo_estado !== undefined) {
+    if (body.motivo_estado !== null && typeof body.motivo_estado !== 'string') {
+      return { error: 'motivo_estado debe ser texto' };
+    }
+    const motivo = typeof body.motivo_estado === 'string' ? body.motivo_estado.trim() : '';
+    if (motivo.length > 300) {
+      return { error: 'motivo_estado no puede superar 300 caracteres' };
+    }
+    data.motivo_estado = motivo;
+  } else if (mode === 'create') {
+    data.motivo_estado = '';
+  }
+
+  if (body.es_multiproposito !== undefined) {
+    data.es_multiproposito = parseFlagInput(body.es_multiproposito);
+  } else if (mode === 'create') {
+    data.es_multiproposito = 0;
+  }
+
+  if (body.actividades_permitidas !== undefined) {
+    let actividades = '';
+    if (Array.isArray(body.actividades_permitidas)) {
+      actividades = body.actividades_permitidas
+        .map((item) => (typeof item === 'string' ? item.trim() : ''))
+        .filter(Boolean)
+        .join(', ');
+    } else if (body.actividades_permitidas === null) {
+      actividades = '';
+    } else if (typeof body.actividades_permitidas === 'string') {
+      actividades = body.actividades_permitidas.trim();
+    } else {
+      return { error: 'actividades_permitidas debe ser texto o lista de textos' };
+    }
+    if (actividades.length > 500) {
+      return { error: 'actividades_permitidas no puede superar 500 caracteres' };
+    }
+    data.actividades_permitidas = actividades;
+  } else if (mode === 'create') {
+    data.actividades_permitidas = '';
+  }
+
+  if (body.aplica_colacion !== undefined) {
+    data.aplica_colacion = parseFlagInput(body.aplica_colacion);
+  } else if (mode === 'create') {
+    data.aplica_colacion = 0;
+  }
+
+  if (body.colacion_inicio !== undefined) {
+    if (body.colacion_inicio !== null && typeof body.colacion_inicio !== 'string') {
+      return { error: 'colacion_inicio debe ser texto en formato HH:mm' };
+    }
+    const inicio =
+      typeof body.colacion_inicio === 'string' ? body.colacion_inicio.trim() : '';
+    const resolvedInicio = inicio || '13:00';
+    if (!horaRegex.test(resolvedInicio)) {
+      return { error: 'colacion_inicio debe tener formato HH:mm' };
+    }
+    data.colacion_inicio = resolvedInicio;
+  } else if (mode === 'create') {
+    data.colacion_inicio = '13:00';
+  }
+
+  if (body.colacion_fin !== undefined) {
+    if (body.colacion_fin !== null && typeof body.colacion_fin !== 'string') {
+      return { error: 'colacion_fin debe ser texto en formato HH:mm' };
+    }
+    const fin = typeof body.colacion_fin === 'string' ? body.colacion_fin.trim() : '';
+    const resolvedFin = fin || '14:00';
+    if (!horaRegex.test(resolvedFin)) {
+      return { error: 'colacion_fin debe tener formato HH:mm' };
+    }
+    data.colacion_fin = resolvedFin;
+  } else if (mode === 'create') {
+    data.colacion_fin = '14:00';
+  }
+
+  if (
+    data.colacion_inicio !== undefined &&
+    data.colacion_fin !== undefined &&
+    data.aplica_colacion !== 0 &&
+    data.colacion_inicio >= data.colacion_fin
+  ) {
+    return { error: 'colacion_inicio debe ser menor que colacion_fin' };
+  }
+
+  return { data };
+}
+
+function mapEspacio(r: RawEspacioRow): EspacioRecord {
   return {
-    id: r.id,
+    id: Number(r.id),
     nombre: r.nombre,
     tipo: r.tipo as TipoEspacio,
-    capacidad_default: r.capacidad_default,
-    activo: r.activo,
+    capacidad_default: Number(r.capacidad_default ?? 25),
+    activo: Number(r.activo ?? 1),
+    nivel_piso: r.nivel_piso && r.nivel_piso.trim() ? r.nivel_piso : 'Piso 1',
+    estado_operativo: normalizeEstadoOperativo(r.estado_operativo),
+    motivo_estado: r.motivo_estado ?? '',
+    es_multiproposito: Number(r.es_multiproposito ?? 0) ? 1 : 0,
+    actividades_permitidas: r.actividades_permitidas ?? '',
+    aplica_colacion: Number(r.aplica_colacion ?? 0) ? 1 : 0,
+    colacion_inicio:
+      r.colacion_inicio && r.colacion_inicio.trim() ? r.colacion_inicio : '13:00',
+    colacion_fin: r.colacion_fin && r.colacion_fin.trim() ? r.colacion_fin : '14:00',
     created_at: r.created_at ?? null,
   };
 }
@@ -214,16 +515,51 @@ function mapAuditoria(r: typeof auditoria.$inferSelect): AuditoriaRecord {
 
 // ==================== ESPACIOS ====================
 
+/**
+ * Garantiza de forma idempotente que la tabla `espacios` en D1 tenga las
+ * columnas extendidas de multipropósito, piso, estado operativo y colación.
+ */
+export async function ensureEspaciosExtraColumns(
+  db: DB | { prepare: (query: string) => { run: () => Promise<unknown> } }
+): Promise<void> {
+  const statements = [
+    "ALTER TABLE espacios ADD COLUMN nivel_piso TEXT NOT NULL DEFAULT 'Piso 1'",
+    "ALTER TABLE espacios ADD COLUMN estado_operativo TEXT NOT NULL DEFAULT 'operativo'",
+    "ALTER TABLE espacios ADD COLUMN motivo_estado TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE espacios ADD COLUMN es_multiproposito INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE espacios ADD COLUMN actividades_permitidas TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE espacios ADD COLUMN aplica_colacion INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE espacios ADD COLUMN colacion_inicio TEXT NOT NULL DEFAULT '13:00'",
+    "ALTER TABLE espacios ADD COLUMN colacion_fin TEXT NOT NULL DEFAULT '14:00'",
+  ];
+
+  for (const statement of statements) {
+    try {
+      if ('prepare' in db && typeof db.prepare === 'function') {
+        await db.prepare(statement).run();
+      } else {
+        await (db as DB).run(sql.raw(statement));
+      }
+    } catch {
+      // Columna ya existe en tabla D1 previa
+    }
+  }
+}
+
 export async function listarEspacios(
   options?: { soloActivos?: boolean },
   env?: Record<string, unknown>
 ): Promise<EspacioRecord[]> {
   const db = await resolveDb(env);
   if (db) {
-    const query = options?.soloActivos
-      ? db.select().from(espacios).where(eq(espacios.activo, 1)).orderBy(asc(espacios.id))
-      : db.select().from(espacios).orderBy(asc(espacios.id));
-    const rows = await query;
+    await ensureEspaciosExtraColumns(db);
+    const rows = options?.soloActivos
+      ? await db.all<RawEspacioRow>(
+          sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE activo = 1 ORDER BY id ASC`
+        )
+      : await db.all<RawEspacioRow>(
+          sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios ORDER BY id ASC`
+        );
     return rows.map(mapEspacio);
   }
 
@@ -239,34 +575,49 @@ export async function obtenerEspacioPorId(
 ): Promise<EspacioRecord | null> {
   const db = await resolveDb(env);
   if (db) {
-    const rows = await db.select().from(espacios).where(eq(espacios.id, id)).limit(1);
-    return rows[0] ? mapEspacio(rows[0]) : null;
+    await ensureEspaciosExtraColumns(db);
+    const row = await db.get<RawEspacioRow>(
+      sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE id = ${id} LIMIT 1`
+    );
+    return row ? mapEspacio(row) : null;
   }
   return getMemoryStore().espacios.find((e) => e.id === id) ?? null;
 }
 
 export async function crearEspacio(
-  input: {
-    nombre: string;
-    tipo: TipoEspacio;
-    capacidad_default?: number;
-    activo?: number;
-  },
+  input: CrearEspacioInput,
   env?: Record<string, unknown>
 ): Promise<EspacioRecord> {
   const capacidad = input.capacidad_default ?? 25;
   const activo = input.activo ?? 1;
+  const nivel_piso = input.nivel_piso?.trim() || 'Piso 1';
+  const estado_operativo = normalizeEstadoOperativo(input.estado_operativo);
+  const motivo_estado = (input.motivo_estado ?? '').trim();
+  const es_multiproposito = input.es_multiproposito ? 1 : 0;
+  const actividades_permitidas = (input.actividades_permitidas ?? '').trim();
+  const aplica_colacion = input.aplica_colacion ? 1 : 0;
+  const colacion_inicio = input.colacion_inicio?.trim() || '13:00';
+  const colacion_fin = input.colacion_fin?.trim() || '14:00';
+
   const db = await resolveDb(env);
   if (db) {
-    const [inserted] = await db
-      .insert(espacios)
-      .values({
-        nombre: input.nombre,
-        tipo: input.tipo,
-        capacidad_default: capacidad,
-        activo,
-      })
-      .returning();
+    await ensureEspaciosExtraColumns(db);
+    const inserted = await db.get<RawEspacioRow>(
+      sql`INSERT INTO espacios (
+        nombre, tipo, capacidad_default, activo,
+        nivel_piso, estado_operativo, motivo_estado,
+        es_multiproposito, actividades_permitidas,
+        aplica_colacion, colacion_inicio, colacion_fin
+      ) VALUES (
+        ${input.nombre}, ${input.tipo}, ${capacidad}, ${activo},
+        ${nivel_piso}, ${estado_operativo}, ${motivo_estado},
+        ${es_multiproposito}, ${actividades_permitidas},
+        ${aplica_colacion}, ${colacion_inicio}, ${colacion_fin}
+      ) RETURNING id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at`
+    );
+    if (!inserted) {
+      throw new Error('No se pudo crear el espacio');
+    }
     return mapEspacio(inserted);
   }
 
@@ -280,6 +631,14 @@ export async function crearEspacio(
     tipo: input.tipo,
     capacidad_default: capacidad,
     activo,
+    nivel_piso,
+    estado_operativo,
+    motivo_estado,
+    es_multiproposito,
+    actividades_permitidas,
+    aplica_colacion,
+    colacion_inicio,
+    colacion_fin,
     created_at: new Date().toISOString(),
   };
   store.espacios.push(record);
@@ -288,32 +647,62 @@ export async function crearEspacio(
 
 export async function actualizarEspacio(
   id: number,
-  updates: {
-    nombre?: string;
-    tipo?: TipoEspacio;
-    capacidad_default?: number;
-    activo?: number;
-  },
+  updates: ActualizarEspacioInput,
   env?: Record<string, unknown>
 ): Promise<EspacioRecord | null> {
+  const cleanUpdates = sanitizeEspacioUpdates(updates);
   const db = await resolveDb(env);
   if (db) {
-    const existing = await db.select().from(espacios).where(eq(espacios.id, id)).limit(1);
-    if (!existing[0]) return null;
-    if (Object.keys(updates).length === 0) return mapEspacio(existing[0]);
+    await ensureEspaciosExtraColumns(db);
+    const existing = await db.get<RawEspacioRow>(
+      sql`SELECT id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at FROM espacios WHERE id = ${id} LIMIT 1`
+    );
+    if (!existing) return null;
 
-    const [updated] = await db
-      .update(espacios)
-      .set(updates)
-      .where(eq(espacios.id, id))
-      .returning();
+    const assignments: SQL[] = [];
+    if (cleanUpdates.nombre !== undefined) assignments.push(sql`nombre = ${cleanUpdates.nombre}`);
+    if (cleanUpdates.tipo !== undefined) assignments.push(sql`tipo = ${cleanUpdates.tipo}`);
+    if (cleanUpdates.capacidad_default !== undefined) {
+      assignments.push(sql`capacidad_default = ${cleanUpdates.capacidad_default}`);
+    }
+    if (cleanUpdates.activo !== undefined) assignments.push(sql`activo = ${cleanUpdates.activo}`);
+    if (cleanUpdates.nivel_piso !== undefined) {
+      assignments.push(sql`nivel_piso = ${cleanUpdates.nivel_piso}`);
+    }
+    if (cleanUpdates.estado_operativo !== undefined) {
+      assignments.push(sql`estado_operativo = ${cleanUpdates.estado_operativo}`);
+    }
+    if (cleanUpdates.motivo_estado !== undefined) {
+      assignments.push(sql`motivo_estado = ${cleanUpdates.motivo_estado}`);
+    }
+    if (cleanUpdates.es_multiproposito !== undefined) {
+      assignments.push(sql`es_multiproposito = ${cleanUpdates.es_multiproposito}`);
+    }
+    if (cleanUpdates.actividades_permitidas !== undefined) {
+      assignments.push(sql`actividades_permitidas = ${cleanUpdates.actividades_permitidas}`);
+    }
+    if (cleanUpdates.aplica_colacion !== undefined) {
+      assignments.push(sql`aplica_colacion = ${cleanUpdates.aplica_colacion}`);
+    }
+    if (cleanUpdates.colacion_inicio !== undefined) {
+      assignments.push(sql`colacion_inicio = ${cleanUpdates.colacion_inicio}`);
+    }
+    if (cleanUpdates.colacion_fin !== undefined) {
+      assignments.push(sql`colacion_fin = ${cleanUpdates.colacion_fin}`);
+    }
+
+    if (assignments.length === 0) return mapEspacio(existing);
+
+    const updated = await db.get<RawEspacioRow>(
+      sql`UPDATE espacios SET ${sql.join(assignments, sql`, `)} WHERE id = ${id} RETURNING id, nombre, tipo, capacidad_default, activo, nivel_piso, estado_operativo, motivo_estado, es_multiproposito, actividades_permitidas, aplica_colacion, colacion_inicio, colacion_fin, created_at`
+    );
     return updated ? mapEspacio(updated) : null;
   }
 
   const store = getMemoryStore();
   const idx = store.espacios.findIndex((e) => e.id === id);
   if (idx === -1) return null;
-  store.espacios[idx] = { ...store.espacios[idx], ...updates };
+  store.espacios[idx] = { ...store.espacios[idx], ...cleanUpdates };
   return store.espacios[idx];
 }
 

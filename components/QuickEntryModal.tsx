@@ -26,6 +26,8 @@ interface QuickEntryModalProps {
   turno: QuickEntryTurnoInfo;
   turnoSeleccionado: string;
   onRegistered: () => Promise<void> | void;
+  espacioNombre?: string;
+  actividadNombre?: string;
 }
 
 function cleanRutChars(value: string): string {
@@ -50,6 +52,8 @@ export default function QuickEntryModal({
   turno,
   turnoSeleccionado,
   onRegistered,
+  espacioNombre,
+  actividadNombre,
 }: QuickEntryModalProps) {
   const [rut, setRut] = useState('');
   const [rutStatus, setRutStatus] = useState<'idle' | 'short' | 'validating' | 'valid' | 'invalid'>('idle');
@@ -298,6 +302,11 @@ export default function QuickEntryModal({
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
               {formatFechaDDMMYYYY(turno.fecha)} · Turno {turno.horaInicio}–{turno.horaFin}
+              {espacioNombre
+                ? ` · ${espacioNombre}${actividadNombre ? ` (${actividadNombre})` : ''}`
+                : actividadNombre
+                ? ` · ${actividadNombre}`
+                : ''}
             </p>
           </div>
 

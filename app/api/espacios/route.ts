@@ -3,6 +3,7 @@ import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   crearEspacio,
   listarEspacios,
+  parseEspacioExtraPayload,
   registrarAuditoria,
   TIPOS_ESPACIO,
   type TipoEspacio,
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, unknown>;
     const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : '';
     const tipo = typeof body?.tipo === 'string' ? body.tipo.trim() : '';
     const capacidad =
@@ -66,11 +67,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const extraParsed = parseEspacioExtraPayload(body ?? {}, 'create');
+    if ('error' in extraParsed) {
+      return NextResponse.json({ error: extraParsed.error }, { status: 400 });
+    }
+
     const created = await crearEspacio({
       nombre,
       tipo: tipo as TipoEspacio,
       capacidad_default: capacidad,
       activo,
+      ...extraParsed.data,
     });
 
     await registrarAuditoria({
@@ -78,7 +85,7 @@ export async function POST(req: NextRequest) {
       rol: sessionUser.rol,
       accion: 'CREAR',
       entidad: 'espacios',
-      detalle: `Espacio #${created.id} "${created.nombre}" (${created.tipo}, cap. ${created.capacidad_default})`,
+      detalle: `Espacio #${created.id} "${created.nombre}" (${created.tipo}, cap. ${created.capacidad_default}, ${created.nivel_piso}, ${created.estado_operativo})`,
     });
 
     return NextResponse.json(

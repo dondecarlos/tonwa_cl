@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type TipoEspacio = 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro';
+type EstadoOperativo = 'operativo' | 'en_mantenimiento' | 'fuera_de_servicio';
 type FiltroEstado = 'todos' | 'activos' | 'inactivos';
 
 interface EspacioItem {
@@ -13,6 +14,14 @@ interface EspacioItem {
   descripcion: string;
   activo: number;
   created_at: string | null;
+  nivel_piso?: string;
+  estado_operativo?: EstadoOperativo;
+  motivo_estado?: string;
+  es_multiproposito?: number;
+  actividades_permitidas?: string;
+  aplica_colacion?: number;
+  colacion_inicio?: string;
+  colacion_fin?: string;
 }
 
 interface EspaciosPanelProps {
@@ -40,7 +49,7 @@ const TIPO_META: Record<TipoEspacio, { label: string; badgeClass: string }> = {
   cancha_voleibol: {
     label: 'Cancha de Vóleibol',
     badgeClass:
-      'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60',
+      'bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700',
   },
   otro: {
     label: 'Otro',
@@ -48,6 +57,44 @@ const TIPO_META: Record<TipoEspacio, { label: string; badgeClass: string }> = {
       'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60',
   },
 };
+
+const ESTADO_OPERATIVO_OPTIONS: { value: EstadoOperativo; label: string }[] = [
+  { value: 'operativo', label: 'Operativo' },
+  { value: 'en_mantenimiento', label: 'En Mantención' },
+  { value: 'fuera_de_servicio', label: 'Fuera de Servicio' },
+];
+
+const ESTADO_OPERATIVO_META: Record<
+  EstadoOperativo,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  operativo: {
+    label: 'Operativo',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+    dotClass: 'bg-emerald-500',
+  },
+  en_mantenimiento: {
+    label: 'En Mantención',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60',
+    dotClass: 'bg-amber-500',
+  },
+  fuera_de_servicio: {
+    label: 'Fuera de Servicio',
+    badgeClass:
+      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60',
+    dotClass: 'bg-red-500',
+  },
+};
+
+function normalizeEstadoOperativo(raw: unknown): EstadoOperativo {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  if (clean === 'en_mantenimiento' || clean === 'fuera_de_servicio' || clean === 'operativo') {
+    return clean;
+  }
+  return 'operativo';
+}
 
 function normalizeTipoEspacio(raw: unknown): TipoEspacio {
   const clean = String(raw ?? '').trim().toLowerCase();
@@ -71,6 +118,11 @@ function normalizeEspacio(raw: Record<string, unknown>): EspacioItem {
       ? 1
       : 0;
 
+  const parseFlag = (val: unknown, fallback = 0): number => {
+    if (val === undefined || val === null) return fallback;
+    return val === true || val === 1 || val === '1' ? 1 : 0;
+  };
+
   return {
     id: Number(raw.id),
     nombre: String(raw.nombre ?? ''),
@@ -79,6 +131,29 @@ function normalizeEspacio(raw: Record<string, unknown>): EspacioItem {
     descripcion: typeof raw.descripcion === 'string' ? raw.descripcion : '',
     activo,
     created_at: typeof raw.created_at === 'string' ? raw.created_at : null,
+    nivel_piso:
+      typeof raw.nivel_piso === 'string' && raw.nivel_piso.trim()
+        ? raw.nivel_piso.trim()
+        : undefined,
+    estado_operativo: normalizeEstadoOperativo(raw.estado_operativo),
+    motivo_estado:
+      typeof raw.motivo_estado === 'string' && raw.motivo_estado.trim()
+        ? raw.motivo_estado.trim()
+        : undefined,
+    es_multiproposito: parseFlag(raw.es_multiproposito, 0),
+    actividades_permitidas:
+      typeof raw.actividades_permitidas === 'string' && raw.actividades_permitidas.trim()
+        ? raw.actividades_permitidas.trim()
+        : undefined,
+    aplica_colacion: parseFlag(raw.aplica_colacion, 0),
+    colacion_inicio:
+      typeof raw.colacion_inicio === 'string' && raw.colacion_inicio.trim()
+        ? raw.colacion_inicio.trim()
+        : undefined,
+    colacion_fin:
+      typeof raw.colacion_fin === 'string' && raw.colacion_fin.trim()
+        ? raw.colacion_fin.trim()
+        : undefined,
   };
 }
 
@@ -100,6 +175,14 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
   const [capacidadDefault, setCapacidadDefault] = useState('25');
   const [descripcion, setDescripcion] = useState('');
   const [activo, setActivo] = useState(true);
+  const [nivelPiso, setNivelPiso] = useState('');
+  const [estadoOperativo, setEstadoOperativo] = useState<EstadoOperativo>('operativo');
+  const [motivoEstado, setMotivoEstado] = useState('');
+  const [esMultiproposito, setEsMultiproposito] = useState(false);
+  const [actividadesPermitidas, setActividadesPermitidas] = useState('');
+  const [aplicaColacion, setAplicaColacion] = useState(false);
+  const [colacionInicio, setColacionInicio] = useState('13:00');
+  const [colacionFin, setColacionFin] = useState('14:00');
   const [submitting, setSubmitting] = useState(false);
 
   // Delete modal & quick toggle state
@@ -164,6 +247,14 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
     setCapacidadDefault('25');
     setDescripcion('');
     setActivo(true);
+    setNivelPiso('');
+    setEstadoOperativo('operativo');
+    setMotivoEstado('');
+    setEsMultiproposito(false);
+    setActividadesPermitidas('');
+    setAplicaColacion(false);
+    setColacionInicio('13:00');
+    setColacionFin('14:00');
   };
 
   const handleStartEdit = (item: EspacioItem) => {
@@ -173,6 +264,14 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
     setCapacidadDefault(String(item.capacidad_default));
     setDescripcion(item.descripcion);
     setActivo(item.activo !== 0);
+    setNivelPiso(item.nivel_piso ?? '');
+    setEstadoOperativo(item.estado_operativo ?? 'operativo');
+    setMotivoEstado(item.motivo_estado ?? '');
+    setEsMultiproposito(item.es_multiproposito === 1);
+    setActividadesPermitidas(item.actividades_permitidas ?? '');
+    setAplicaColacion(item.aplica_colacion === 1);
+    setColacionInicio(item.colacion_inicio || '13:00');
+    setColacionFin(item.colacion_fin || '14:00');
     setFeedback(null);
   };
 
@@ -208,6 +307,14 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
       capacidad_default: cap,
       descripcion: descripcion.trim() || null,
       activo: activo ? 1 : 0,
+      nivel_piso: nivelPiso.trim() || null,
+      estado_operativo: estadoOperativo,
+      motivo_estado: estadoOperativo !== 'operativo' ? motivoEstado.trim() || null : null,
+      es_multiproposito: esMultiproposito ? 1 : 0,
+      actividades_permitidas: actividadesPermitidas.trim() || null,
+      aplica_colacion: aplicaColacion ? 1 : 0,
+      colacion_inicio: aplicaColacion ? colacionInicio.trim() || '13:00' : null,
+      colacion_fin: aplicaColacion ? colacionFin.trim() || '14:00' : null,
     };
 
     try {
@@ -342,7 +449,9 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
       return (
         e.nombre.toLowerCase().includes(term) ||
         tipoLabel.includes(term) ||
-        e.descripcion.toLowerCase().includes(term)
+        e.descripcion.toLowerCase().includes(term) ||
+        (e.nivel_piso ?? '').toLowerCase().includes(term) ||
+        (e.actividades_permitidas ?? '').toLowerCase().includes(term)
       );
     });
   }, [espacios, filtroEstado, busqueda]);
@@ -620,6 +729,140 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
               />
             </div>
 
+            <div>
+              <label
+                htmlFor="espacio-nivel-piso"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              >
+                Nivel / Piso
+              </label>
+              <input
+                id="espacio-nivel-piso"
+                type="text"
+                maxLength={60}
+                value={nivelPiso}
+                onChange={(e) => setNivelPiso(e.target.value)}
+                placeholder="Ej. Piso 1, Piso 2, Techado"
+                className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="espacio-estado-operativo"
+                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+              >
+                Estado Operativo
+              </label>
+              <select
+                id="espacio-estado-operativo"
+                value={estadoOperativo}
+                onChange={(e) => setEstadoOperativo(e.target.value as EstadoOperativo)}
+                className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              >
+                {ESTADO_OPERATIVO_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {estadoOperativo !== 'operativo' && (
+              <div className="sm:col-span-2 lg:col-span-4">
+                <label
+                  htmlFor="espacio-motivo-estado"
+                  className="block text-[11px] font-medium uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1"
+                >
+                  Motivo de estado
+                </label>
+                <input
+                  id="espacio-motivo-estado"
+                  type="text"
+                  maxLength={200}
+                  value={motivoEstado}
+                  onChange={(e) => setMotivoEstado(e.target.value)}
+                  placeholder="Ej. Mantención preventiva de piso o reparación de iluminación"
+                  className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-amber-300 dark:border-amber-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+                />
+              </div>
+            )}
+
+            <div className="sm:col-span-2 lg:col-span-3 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2.5">
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={esMultiproposito}
+                  onChange={(e) => setEsMultiproposito(e.target.checked)}
+                  className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+                />
+                <span>Es multipropósito</span>
+              </label>
+              <div>
+                <label
+                  htmlFor="espacio-actividades-permitidas"
+                  className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                >
+                  Actividades permitidas
+                </label>
+                <input
+                  id="espacio-actividades-permitidas"
+                  type="text"
+                  maxLength={300}
+                  value={actividadesPermitidas}
+                  onChange={(e) => setActividadesPermitidas(e.target.value)}
+                  placeholder="Ej. Baile, Básquetbol, Vóleibol, Fútbol, Ajedrez"
+                  className="w-full px-3 py-1.5 rounded-lg text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-3 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2.5">
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={aplicaColacion}
+                  onChange={(e) => setAplicaColacion(e.target.checked)}
+                  className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+                />
+                <span>Aplica horario de colación</span>
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="espacio-colacion-inicio"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                  >
+                    Inicio colación
+                  </label>
+                  <input
+                    id="espacio-colacion-inicio"
+                    type="time"
+                    value={colacionInicio}
+                    disabled={!aplicaColacion}
+                    onChange={(e) => setColacionInicio(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-lg text-sm tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 disabled:opacity-50"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="espacio-colacion-fin"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                  >
+                    Fin colación
+                  </label>
+                  <input
+                    id="espacio-colacion-fin"
+                    type="time"
+                    value={colacionFin}
+                    disabled={!aplicaColacion}
+                    onChange={(e) => setColacionFin(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-lg text-sm tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 disabled:opacity-50"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="sm:col-span-2 lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
                 <input
@@ -719,6 +962,8 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
                 filteredEspacios.map((item) => {
                   const tipoMeta = TIPO_META[item.tipo];
                   const isActive = item.activo === 1;
+                  const estadoOp = item.estado_operativo ?? 'operativo';
+                  const estadoOpMeta = ESTADO_OPERATIVO_META[estadoOp];
                   return (
                     <tr
                       key={item.id}
@@ -730,6 +975,32 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
                         <div className="font-medium text-zinc-900 dark:text-zinc-100">
                           {item.nombre}
                         </div>
+                        {(item.nivel_piso ||
+                          item.es_multiproposito === 1 ||
+                          item.aplica_colacion === 1) && (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {item.nivel_piso && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
+                                {item.nivel_piso}
+                              </span>
+                            )}
+                            {item.es_multiproposito === 1 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60">
+                                Multipropósito
+                              </span>
+                            )}
+                            {item.aplica_colacion === 1 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border tabular-nums bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60">
+                                Colación {item.colacion_inicio || '13:00'}–{item.colacion_fin || '14:00'}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {item.actividades_permitidas && (
+                          <div className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                            Actividades: {item.actividades_permitidas}
+                          </div>
+                        )}
                         {item.descripcion && (
                           <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                             {item.descripcion}
@@ -747,20 +1018,33 @@ export default function EspaciosPanel({ canEdit = true }: EspaciosPanelProps) {
                         {item.capacidad_default} personas
                       </td>
                       <td className="px-5 py-3.5 text-sm whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
-                            isActive
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
-                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
-                          }`}
-                        >
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isActive ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
+                              isActive
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
                             }`}
-                          />
-                          {isActive ? 'Activo' : 'Inactivo'}
-                        </span>
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isActive ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                              }`}
+                            />
+                            {isActive ? 'Activo' : 'Inactivo'}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${estadoOpMeta.badgeClass}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${estadoOpMeta.dotClass}`} />
+                            {estadoOpMeta.label}
+                          </span>
+                        </div>
+                        {estadoOp !== 'operativo' && item.motivo_estado && (
+                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 whitespace-normal max-w-[240px]">
+                            Motivo: {item.motivo_estado}
+                          </div>
+                        )}
                       </td>
                       {canEdit && (
                         <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">

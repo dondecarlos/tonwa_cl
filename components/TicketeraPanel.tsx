@@ -882,17 +882,50 @@ export default function TicketeraPanel({
                         </span>
                       )}
                     </div>
-                    <h4 className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    <h4 className="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       {t.titulo}
                     </h4>
-                    <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                      Solicita:{' '}
-                      <span className="text-zinc-800 dark:text-zinc-200">
-                        {t.solicitante_nombre}
-                      </span>
-                      {t.espacio_nombre ? ` · Espacio: ${t.espacio_nombre}` : ''}
+                  </div>
+                </div>
+
+                {/* Resumen estructurado para identificar de inmediato qué es cada ticket */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-2.5 text-xs">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Solicitado por
+                    </div>
+                    <div className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                      {t.solicitante_nombre}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Departamento destino
+                    </div>
+                    <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                      {AREA_LABELS[t.area_destino] ?? t.area_destino}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Origen / Tipo de uso
+                    </div>
+                    <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                      {t.reserva_espacio_id
+                        ? 'Reserva de Sala'
+                        : t.area_destino === 'comunicados'
+                          ? 'Comunicado / Reunión'
+                          : 'Uso interno / Turno'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Espacio y Horario
+                    </div>
+                    <div className="font-medium text-zinc-900 dark:text-zinc-100 tabular-nums truncate">
+                      {t.espacio_nombre || 'Sin sala específica'}
                       {t.fecha_actividad
-                        ? ` · ${t.fecha_actividad} ${t.hora_inicio || ''}${t.hora_fin ? `–${t.hora_fin}` : ''}`
+                        ? ` · ${t.fecha_actividad}${t.hora_inicio ? ` ${t.hora_inicio}` : ''}${t.hora_fin ? `–${t.hora_fin}` : ''}`
                         : ''}
                     </div>
                   </div>
