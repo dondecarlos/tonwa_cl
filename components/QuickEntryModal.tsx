@@ -20,6 +20,13 @@ export interface QuickEntryTurnoInfo {
   estado: 'abierto' | 'lleno' | 'cerrado';
 }
 
+export interface QuickEntryEspacioInfo {
+  id: number;
+  nombre: string;
+  tipo?: string | null;
+  estado_operativo?: string | null;
+}
+
 interface QuickEntryModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -28,6 +35,85 @@ interface QuickEntryModalProps {
   onRegistered: () => Promise<void> | void;
   espacioNombre?: string;
   actividadNombre?: string;
+  espacios?: QuickEntryEspacioInfo[];
+  selectedEspacioId?: string;
+  onSelectEspacio?: (espacioId: string) => void;
+}
+
+interface SpaceTone {
+  topBar: string;
+  headerBg: string;
+  pillActive: string;
+}
+
+function normalizeSpaceText(value?: string | null): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function isOperationalSpace(estado?: string | null): boolean {
+  const clean = normalizeSpaceText(estado || 'operativo');
+  if (
+    clean.includes('mantenc') ||
+    clean === 'mantenimiento' ||
+    clean === 'en_mantencion' ||
+    clean === 'en_mantenimiento' ||
+    clean.includes('fuera') ||
+    clean === 'cerrado' ||
+    clean === 'inactivo'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function getSpaceTone(nombre?: string | null, tipo?: string | null): SpaceTone {
+  const nameNorm = normalizeSpaceText(nombre);
+  const typeNorm = normalizeSpaceText(tipo);
+
+  if (typeNorm === 'sala_maquinas' || nameNorm.includes('maquina')) {
+    return {
+      topBar: 'bg-red-600',
+      headerBg: 'bg-red-50/70 dark:bg-red-950/30',
+      pillActive: 'bg-red-600 text-white border-red-600 dark:bg-red-600 dark:border-red-500',
+    };
+  }
+
+  if (
+    typeNorm === 'cancha_voleibol' ||
+    nameNorm.includes('cancha') ||
+    nameNorm.includes('voleibol') ||
+    nameNorm.includes('voley') ||
+    nameNorm.includes('futbol')
+  ) {
+    return {
+      topBar: 'bg-amber-500',
+      headerBg: 'bg-amber-50/70 dark:bg-amber-950/30',
+      pillActive: 'bg-amber-500 text-zinc-950 border-amber-500 dark:bg-amber-500 dark:text-zinc-950 dark:border-amber-400',
+    };
+  }
+
+  if (
+    typeNorm === 'gimnasio' ||
+    nameNorm.includes('gimnasio') ||
+    nameNorm.includes('baile') ||
+    nameNorm.includes('multiproposito')
+  ) {
+    return {
+      topBar: 'bg-emerald-600',
+      headerBg: 'bg-emerald-50/70 dark:bg-emerald-950/30',
+      pillActive: 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-600 dark:border-emerald-500',
+    };
+  }
+
+  return {
+    topBar: 'bg-zinc-700',
+    headerBg: 'bg-zinc-50 dark:bg-zinc-950/60',
+    pillActive: 'bg-zinc-700 text-white border-zinc-700 dark:bg-zinc-200 dark:text-zinc-950 dark:border-zinc-200',
+  };
 }
 
 function cleanRutChars(value: string): string {
@@ -54,6 +140,9 @@ export default function QuickEntryModal({
   onRegistered,
   espacioNombre,
   actividadNombre,
+  espacios,
+  selectedEspacioId,
+  onSelectEspacio,
 }: QuickEntryModalProps) {
   const [rut, setRut] = useState('');
   const [rutStatus, setRutStatus] = useState<'idle' | 'short' | 'validating' | 'valid' | 'invalid'>('idle');
@@ -275,6 +364,17 @@ export default function QuickEntryModal({
 
   if (!isOpen) return null;
 
+  const activeEspacio =
+    espacios?.find((esp) => String(esp.id) === String(selectedEspacioId ?? '')) ?? null;
+  const displayEspacioNombre = activeEspacio?.nombre ?? espacioNombre;
+  const tone = getSpaceTone(displayEspacioNombre, activeEspacio?.tipo);
+  const operationalEspacios = (espacios ?? []).filter((esp) =>
+    isOperationalSpace(esp.estado_operativo)
+  );
+  const showSpaceSwitcher = Boolean(
+    espacios && espacios.length > 0 && onSelectEspacio && operationalEspacios.length > 0
+  );
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
@@ -286,8 +386,9 @@ export default function QuickEntryModal({
       }}
     >
       <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg overflow-hidden">
+        <div className={`h-1.5 w-full ${tone.topBar}`} aria-hidden="true" />
         {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-3">
+        <div className={`px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-3 ${tone.headerBg}`}>
           <div className="min-w-0">
             <h2 id="quick-entry-title" className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight flex items-center gap-2">
               <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -302,8 +403,8 @@ export default function QuickEntryModal({
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
               {formatFechaDDMMYYYY(turno.fecha)} · Turno {turno.horaInicio}–{turno.horaFin}
-              {espacioNombre
-                ? ` · ${espacioNombre}${actividadNombre ? ` (${actividadNombre})` : ''}`
+              {displayEspacioNombre
+                ? ` · ${displayEspacioNombre}${actividadNombre ? ` (${actividadNombre})` : ''}`
                 : actividadNombre
                 ? ` · ${actividadNombre}`
                 : ''}
@@ -333,6 +434,45 @@ export default function QuickEntryModal({
             </button>
           </div>
         </div>
+
+        {/* 1-click space selector */}
+        {showSpaceSwitcher && (
+          <div className="px-5 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
+              Espacio:
+            </span>
+            {operationalEspacios.map((esp) => {
+              const espIdStr = String(esp.id);
+              const isSelected = espIdStr === String(selectedEspacioId ?? '');
+              const espTone = getSpaceTone(esp.nombre, esp.tipo);
+              return (
+                <button
+                  key={esp.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectEspacio?.(espIdStr);
+                    setTimeout(() => {
+                      rutInputRef.current?.focus();
+                    }, 10);
+                  }}
+                  aria-pressed={isSelected}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                    isSelected
+                      ? espTone.pillActive
+                      : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      isSelected ? 'bg-current opacity-80' : espTone.topBar
+                    }`}
+                  />
+                  <span className="truncate max-w-[160px]">{esp.nombre}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Body */}
         <div className="p-5 space-y-4">

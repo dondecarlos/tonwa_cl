@@ -78,6 +78,7 @@ interface DiaEspecialInfo {
 interface EspacioSelectorInfo {
   id: number;
   nombre: string;
+  tipo?: string | null;
   nivel_piso?: string | number | null;
   estado_operativo?: string | null;
   es_multiproposito?: number | null;
@@ -1351,6 +1352,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           onRegistered={() => cargarAsistentes(turnoSeleccionado)}
           espacioNombre={selectedEspacio?.nombre}
           actividadNombre={selectedActividad || undefined}
+          espacios={espacios}
+          selectedEspacioId={selectedEspacioId === '' ? '' : String(selectedEspacioId)}
+          onSelectEspacio={(id) => {
+            const parsed = Number(id);
+            setSelectedEspacioId(id === '' || Number.isNaN(parsed) ? '' : parsed);
+          }}
         />
       )}
 
