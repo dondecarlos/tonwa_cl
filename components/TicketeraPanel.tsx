@@ -562,14 +562,9 @@ export default function TicketeraPanel({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-            Ticketera de Solicitudes
-          </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Solicitudes de insumos, equipamiento, mantenimiento o soporte con aprobación y calendario automático.
-          </p>
-        </div>
+        <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+          {filtroArea === 'todas' ? 'Bandeja General' : AREA_LABELS[filtroArea]}
+        </h3>
         <button
           type="button"
           onClick={() => setShowNewForm((v) => !v)}
@@ -577,38 +572,6 @@ export default function TicketeraPanel({
         >
           {showNewForm ? 'Cerrar formulario' : '+ Nueva Solicitud'}
         </button>
-      </div>
-
-      {/* Guía colapsable por área */}
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60">
-        <button
-          type="button"
-          onClick={() => setShowHelpBanner((v) => !v)}
-          aria-expanded={showHelpBanner}
-          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-        >
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/70 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-              ?
-            </span>
-            <span>¿Cómo funciona esta bandeja?</span>
-            <span className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
-              {filtroArea === 'todas' ? 'Todas las áreas' : AREA_LABELS[filtroArea]}
-            </span>
-          </span>
-          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0">
-            {showHelpBanner ? 'Ocultar ▲' : 'Ver guía ▼'}
-          </span>
-        </button>
-        {showHelpBanner && (
-          <div className="border-t border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5">
-            <ul className="list-disc pl-4 space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
-              {(AREA_HELP_BULLETS[filtroArea] ?? AREA_HELP_BULLETS.todas).map((tip, idx) => (
-                <li key={idx}>{tip}</li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
 
       {/* KPIs en paleta oficial zinc + emerald + amber */}
