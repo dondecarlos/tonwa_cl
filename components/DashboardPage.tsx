@@ -24,6 +24,7 @@ import RolesPermisosPanel from './RolesPermisosPanel';
 import CorreoPanel from './CorreoPanel';
 import GuiaUsoPanel from './GuiaUsoPanel';
 import SalasAsistenciaDashboard from './SalasAsistenciaDashboard';
+import MantenedorIngresosPanel from './MantenedorIngresosPanel';
 import type { AuthUser } from '@/lib/auth';
 import {
   ALL_MODULES,
@@ -947,6 +948,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             <SalasAsistenciaDashboard mode="jornada_actual" refreshKey={globalRefreshKey} />
           ) : effectiveActiveSection === 'resumen_asistencia_hoy' && canViewSection('resumen_asistencia_hoy') ? (
             <SalasAsistenciaDashboard mode="total_hoy" refreshKey={globalRefreshKey} />
+          ) : effectiveActiveSection === 'mantenedor_ingresos' && canViewSection('mantenedor_ingresos') ? (
+            <MantenedorIngresosPanel
+              canEdit={canEditSection('mantenedor_ingresos') || canManageAttendance}
+              refreshKey={globalRefreshKey}
+            />
           ) : effectiveActiveSection === 'asistencia' && canViewSection('asistencia') ? (
             <>
               {/* Alertas */}
