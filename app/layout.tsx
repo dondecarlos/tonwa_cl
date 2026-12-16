@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Tonwa — Sala de Máquinas",
   description: "Control de acceso y asistencia en tiempo real para Sala de Máquinas Tonwa.",
+  icons: {
+    icon: [{ url: "/icon.svg?v=2", type: "image/svg+xml" }],
+    shortcut: "/icon.svg?v=2",
+    apple: "/icon.svg?v=2",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
