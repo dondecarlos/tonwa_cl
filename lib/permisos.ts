@@ -74,7 +74,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     label: 'Control de Asistencia',
     items: [
       { id: 'asistencia', label: 'Control de Asistencia' },
-      { id: 'cupos', label: 'Cupos en Curso' },
       { id: 'salas_en_vivo', label: 'Salas Activas Ahora' },
       { id: 'resumen_asistencia_hoy', label: 'Total Público Hoy' },
     ],
