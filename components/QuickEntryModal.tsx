@@ -60,7 +60,11 @@ function normalizeSpaceText(value?: string | null): string {
 
 function getEspacioNivel(nivel?: string | null): string {
   const trimmed = nivel?.trim();
-  return trimmed ? trimmed : 'Piso 1';
+  if (!trimmed) return 'Piso 1';
+  if (/^\d+$/.test(trimmed)) return `Piso ${trimmed}`;
+  const pisoMatch = trimmed.match(/^piso\s+(\d+)$/i);
+  if (pisoMatch) return `Piso ${pisoMatch[1]}`;
+  return trimmed;
 }
 
 function normalizeHHMM(raw?: string | null): string | null {
@@ -424,10 +428,12 @@ export default function QuickEntryModal({
   const operationalEspacios = (espacios ?? []).filter((esp) =>
     isOperationalSpace(esp.estado_operativo)
   );
+  const hasColacionFilter = operationalEspacios.some((esp) => esp.aplica_colacion === 1);
   const currentHHMM = getEffectiveHHMM(turno.horaInicio);
-  const availableEspacios = soloDisponiblesAhora
-    ? operationalEspacios.filter((esp) => !isInColacionWindow(esp, currentHHMM))
-    : operationalEspacios;
+  const availableEspacios =
+    hasColacionFilter && soloDisponiblesAhora
+      ? operationalEspacios.filter((esp) => !isInColacionWindow(esp, currentHHMM))
+      : operationalEspacios;
   const showSpaceSwitcher = Boolean(
     espacios && espacios.length > 0 && onSelectEspacio && operationalEspacios.length > 0
   );
@@ -509,49 +515,61 @@ export default function QuickEntryModal({
 
         {/* 1-click space selector */}
         {showSpaceSwitcher && (
-          <div className="px-5 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1 min-w-0">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mr-1">
-                  Espacio:
-                </span>
-                {niveles.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedNivel('__all__')}
-                      aria-pressed={effectiveNivel === '__all__'}
-                      className={`px-2 py-0.5 rounded text-[11px] font-medium border transition cursor-pointer ${
-                        effectiveNivel === '__all__'
-                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
-                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
-                    >
-                      Todos
-                    </button>
-                    {niveles.map((nivel) => {
-                      const isActiveNivel = effectiveNivel === nivel;
-                      return (
-                        <button
-                          key={nivel}
-                          type="button"
-                          onClick={() => setSelectedNivel(nivel)}
-                          aria-pressed={isActiveNivel}
-                          className={`px-2 py-0.5 rounded text-[11px] font-medium border transition cursor-pointer ${
-                            isActiveNivel
-                              ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
-                              : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
-                          }`}
-                        >
-                          {nivel}
-                        </button>
-                      );
-                    })}
-                  </>
+          <div className="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <svg
+                  className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  ref={spaceSearchRef}
+                  type="text"
+                  value={spaceSearch}
+                  onChange={(e) => setSpaceSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const firstMatch = filteredEspacios[0];
+                      if (firstMatch) {
+                        onSelectEspacio?.(String(firstMatch.id));
+                        setSpaceSearch('');
+                        rutInputRef.current?.focus();
+                      }
+                    }
+                  }}
+                  placeholder="Buscar sala (F3)..."
+                  aria-label="Buscar sala"
+                  className="w-full h-8 pl-8 pr-7 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
+                />
+                {spaceSearch && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda de sala"
+                    onClick={() => {
+                      setSpaceSearch('');
+                      spaceSearchRef.current?.focus();
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                  >
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
+              {hasColacionFilter && (
                 <button
                   type="button"
                   role="switch"
@@ -562,9 +580,9 @@ export default function QuickEntryModal({
                       ? 'Ocultando salas en horario de colación. Clic para ver todas.'
                       : 'Mostrando todas las salas operativas. Clic para ocultar salas en colación.'
                   }
-                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer shrink-0 ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border transition cursor-pointer ${
                     soloDisponiblesAhora
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/80'
                       : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                   }`}
                 >
@@ -573,83 +591,67 @@ export default function QuickEntryModal({
                       soloDisponiblesAhora ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
                     }`}
                   />
-                  <span>Solo disponibles ahora</span>
+                  <span>Solo disponibles</span>
                 </button>
-
-                <div className="relative flex-1 sm:w-40 shrink-0">
-                  <svg
-                    className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
-                  <input
-                    ref={spaceSearchRef}
-                    type="text"
-                    value={spaceSearch}
-                    onChange={(e) => setSpaceSearch(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        const firstMatch = filteredEspacios[0];
-                        if (firstMatch) {
-                          onSelectEspacio?.(String(firstMatch.id));
-                          setSpaceSearch('');
-                          rutInputRef.current?.focus();
-                        }
-                      }
-                    }}
-                    placeholder="Buscar sala (F3)..."
-                    aria-label="Buscar sala"
-                    className="w-full pl-7 pr-6 py-1 rounded-md text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
-                  />
-                  {spaceSearch && (
-                    <button
-                      type="button"
-                      aria-label="Limpiar búsqueda de sala"
-                      onClick={() => {
-                        setSpaceSearch('');
-                        spaceSearchRef.current?.focus();
-                      }}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-                    >
-                      <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              </div>
+              )}
             </div>
 
+            {niveles.length > 1 && (
+              <div className="flex items-center gap-1 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setSelectedNivel('__all__')}
+                  aria-pressed={effectiveNivel === '__all__'}
+                  className={`shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                    effectiveNivel === '__all__'
+                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                      : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  Todos
+                </button>
+                {niveles.map((nivel) => {
+                  const isActiveNivel = effectiveNivel === nivel;
+                  return (
+                    <button
+                      key={nivel}
+                      type="button"
+                      onClick={() => setSelectedNivel(nivel)}
+                      aria-pressed={isActiveNivel}
+                      className={`shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                        isActiveNivel
+                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      {nivel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {filteredEspacios.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 py-0.5">
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <div className="flex items-center justify-between gap-2 py-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   {spaceSearch.trim()
                     ? `Sin salas que coincidan con “${spaceSearch.trim()}”.`
-                    : soloDisponiblesAhora
+                    : hasColacionFilter && soloDisponiblesAhora
                     ? 'Todas las salas operativas están en horario de colación.'
                     : 'No hay salas disponibles.'}
                 </p>
-                {soloDisponiblesAhora && (
+                {hasColacionFilter && soloDisponiblesAhora && (
                   <button
                     type="button"
                     onClick={() => setSoloDisponiblesAhora(false)}
-                    className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                    className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                   >
                     Ver todas
                   </button>
                 )}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
                 {filteredEspacios.map((esp) => {
                   const espIdStr = String(esp.id);
                   const isSelected = espIdStr === String(selectedEspacioId ?? '');
@@ -661,9 +663,7 @@ export default function QuickEntryModal({
                       type="button"
                       onClick={() => {
                         onSelectEspacio?.(espIdStr);
-                        setTimeout(() => {
-                          rutInputRef.current?.focus();
-                        }, 10);
+                        rutInputRef.current?.focus();
                       }}
                       aria-pressed={isSelected}
                       title={
@@ -671,21 +671,21 @@ export default function QuickEntryModal({
                           ? `${esp.nombre} (En colación ${normalizeHHMM(esp.colacion_inicio) ?? '13:00'}–${normalizeHHMM(esp.colacion_fin) ?? '14:00'})`
                           : esp.nombre
                       }
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer ${
                         isSelected
                           ? espTone.pillActive
-                          : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                       }`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isSelected ? 'bg-current opacity-80' : espTone.topBar
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isSelected ? 'bg-current opacity-90' : espTone.topBar
                         }`}
                       />
-                      <span className="truncate max-w-[160px]">{esp.nombre}</span>
+                      <span className="truncate flex-1">{esp.nombre}</span>
                       {inColacion && (
                         <span
-                          className={`text-[10px] px-1 py-px rounded ${
+                          className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded ${
                             isSelected
                               ? 'bg-white/20 text-current'
                               : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
