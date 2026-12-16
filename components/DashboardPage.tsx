@@ -277,7 +277,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const canManageUsers = canViewSection('usuarios') || user.rol === 'administrador';
 
   const [activeSection, setActiveSection] = useState<NavSection>(
-    user.rol === 'digitador' || user.rol === 'administrador' ? 'asistencia' : 'cupos'
+    user.rol === 'digitador' || user.rol === 'administrador' ? 'asistencia' : 'salas_en_vivo'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -311,7 +311,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   const effectiveActiveSection = useMemo<NavSection>(() => {
     if (permisos[activeSection]?.puede_ver) return activeSection;
-    const preferredOrder: NavSection[] = ['asistencia', 'cupos', 'dashboard_general', ...ALL_MODULES];
+    const preferredOrder: NavSection[] = ['asistencia', 'salas_en_vivo', 'dashboard_general', ...ALL_MODULES];
     return preferredOrder.find((mod) => permisos[mod]?.puede_ver) ?? activeSection;
   }, [activeSection, permisos]);
 
@@ -947,8 +947,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             <SalasAsistenciaDashboard mode="jornada_actual" refreshKey={globalRefreshKey} />
           ) : effectiveActiveSection === 'resumen_asistencia_hoy' && canViewSection('resumen_asistencia_hoy') ? (
             <SalasAsistenciaDashboard mode="total_hoy" refreshKey={globalRefreshKey} />
-          ) : (effectiveActiveSection === 'asistencia' && canViewSection('asistencia')) ||
-            (effectiveActiveSection === 'cupos' && canViewSection('cupos')) ? (
+          ) : effectiveActiveSection === 'asistencia' && canViewSection('asistencia') ? (
             <>
               {/* Alertas */}
               {feedback && (

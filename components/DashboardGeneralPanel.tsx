@@ -306,7 +306,7 @@ export default function DashboardGeneralPanel({
       ? `${currentOccupancy.turnoInicio} - ${currentOccupancy.turnoFin}`
       : stats.turnoActual;
 
-  const asistenciaTarget: NavSection = canView('asistencia') ? 'asistencia' : 'cupos';
+  const asistenciaTarget: NavSection = canView('asistencia') ? 'asistencia' : 'salas_en_vivo';
 
   interface ExecutiveCard {
     key: string;
@@ -325,7 +325,7 @@ export default function DashboardGeneralPanel({
   const cards: ExecutiveCard[] = [
     {
       key: 'asistencia',
-      visible: canView('asistencia') || canView('cupos'),
+      visible: canView('asistencia') || canView('salas_en_vivo'),
       target: asistenciaTarget,
       title: 'Control de Asistencia',
       subtitle: `Turno ${turnoLabel}`,
