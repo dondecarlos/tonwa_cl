@@ -5,6 +5,8 @@ export type NavSection =
   | 'actividad_hoy'
   | 'asistencia'
   | 'cupos'
+  | 'salas_en_vivo'
+  | 'resumen_asistencia_hoy'
   | 'responsables'
   | 'turnos_laborales'
   | 'calendario_personal'
@@ -85,6 +87,8 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'asistencia', label: 'Control de Asistencia' },
       { id: 'cupos', label: 'Cupos en Curso' },
+      { id: 'salas_en_vivo', label: 'Salas Activas Ahora' },
+      { id: 'resumen_asistencia_hoy', label: 'Total Público Hoy' },
     ],
   },
   {
@@ -159,6 +163,8 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   actividad_hoy: 'Actividad de Hoy por Horario',
   asistencia: 'Control de Asistencia',
   cupos: 'Cupos en Curso',
+  salas_en_vivo: 'Salas Activas Ahora',
+  resumen_asistencia_hoy: 'Total Público Hoy',
   responsables: 'Mantenedor General de Personal',
   turnos_laborales: 'Turnos Laborales',
   calendario_personal: 'Calendario de Personal',
@@ -204,6 +210,8 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     actividad_hoy: { puede_ver: true, puede_editar: false },
     asistencia: { puede_ver: false, puede_editar: false },
     cupos: { puede_ver: true, puede_editar: false },
+    salas_en_vivo: { puede_ver: true, puede_editar: false },
+    resumen_asistencia_hoy: { puede_ver: true, puede_editar: false },
     responsables: { puede_ver: false, puede_editar: false },
     turnos_laborales: { puede_ver: false, puede_editar: false },
     calendario_personal: { puede_ver: false, puede_editar: false },
@@ -241,6 +249,8 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     actividad_hoy: { puede_ver: true, puede_editar: false },
     asistencia: { puede_ver: true, puede_editar: true },
     cupos: { puede_ver: true, puede_editar: false },
+    salas_en_vivo: { puede_ver: true, puede_editar: true },
+    resumen_asistencia_hoy: { puede_ver: true, puede_editar: true },
     responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
     calendario_personal: { puede_ver: true, puede_editar: true },
@@ -278,6 +288,8 @@ const DEFAULT_MATRIX: MatrizPermisos = {
     actividad_hoy: { puede_ver: true, puede_editar: true },
     asistencia: { puede_ver: true, puede_editar: true },
     cupos: { puede_ver: true, puede_editar: true },
+    salas_en_vivo: { puede_ver: true, puede_editar: true },
+    resumen_asistencia_hoy: { puede_ver: true, puede_editar: true },
     responsables: { puede_ver: true, puede_editar: true },
     turnos_laborales: { puede_ver: true, puede_editar: true },
     calendario_personal: { puede_ver: true, puede_editar: true },
