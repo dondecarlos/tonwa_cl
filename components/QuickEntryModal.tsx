@@ -257,19 +257,29 @@ export default function QuickEntryModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Auto-dismiss error toast after 2.8s
+  // Auto-dismiss centered error popup after 4.5s
   useEffect(() => {
     if (!errorMsg) return;
-    const t = setTimeout(() => setErrorMsg(null), 2800);
+    const t = setTimeout(() => {
+      setErrorMsg(null);
+      rutInputRef.current?.select();
+      rutInputRef.current?.focus();
+    }, 4500);
     return () => clearTimeout(t);
   }, [errorMsg]);
 
-  // Escape key closes modal, F3 focuses space search
+  // Escape key closes error popup first, otherwise closes modal; F3 focuses space search
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (errorMsg) {
+          setErrorMsg(null);
+          rutInputRef.current?.select();
+          rutInputRef.current?.focus();
+          return;
+        }
         onClose();
       } else if (e.key === 'F3') {
         e.preventDefault();
@@ -279,7 +289,7 @@ export default function QuickEntryModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, errorMsg]);
 
   const handleRutChange = (value: string) => {
     const cleaned = cleanRutChars(value).slice(0, 9);
@@ -746,35 +756,59 @@ export default function QuickEntryModal({
             </div>
           )}
 
-          {/* Floating toast popup for API error (auto-dismiss 2.8s + X button) */}
+          {/* Centered modal popup for API error (e.g. student already present in another room) */}
           {errorMsg && (
             <div
-              role="alert"
-              className="fixed top-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-xl bg-white dark:bg-zinc-900 border border-amber-300 dark:border-amber-800 shadow-lg text-amber-900 dark:text-amber-200 text-xs font-medium flex items-center justify-between gap-3 transition-opacity duration-300"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="quick-entry-error-title"
+              className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-zinc-950/55 backdrop-blur-[1px]"
+              onClick={() => {
+                setErrorMsg(null);
+                rutInputRef.current?.select();
+                rutInputRef.current?.focus();
+              }}
             >
-              <span className="flex items-center gap-2.5">
-                <svg className="w-4 h-4 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                  <line x1="12" y1="9" x2="12" y2="13" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-                <span>{errorMsg}</span>
-              </span>
-              <button
-                type="button"
-                aria-label="Cerrar alerta"
-                onClick={() => {
-                  setErrorMsg(null);
-                  rutInputRef.current?.select();
-                  rutInputRef.current?.focus();
-                }}
-                className="p-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shrink-0"
+              <div
+                className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-amber-300 dark:border-amber-800 shadow-2xl p-5 space-y-4"
+                onClick={(e) => e.stopPropagation()}
               >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      id="quick-entry-error-title"
+                      className="text-sm font-semibold text-zinc-900 dark:text-zinc-50"
+                    >
+                      Aviso de Ingreso
+                    </h3>
+                    <p className="mt-1.5 text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                      {errorMsg}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => {
+                      setErrorMsg(null);
+                      rutInputRef.current?.select();
+                      rutInputRef.current?.focus();
+                    }}
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Entendido
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
