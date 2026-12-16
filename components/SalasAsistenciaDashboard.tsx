@@ -1395,29 +1395,55 @@ export function SalasAsistenciaDashboard({
                 </div>
               </div>
 
-              {/* Bottom Row: Clean Compact Ranking Card */}
+              {/* Bottom Row: Executive Room Breakdown */}
               <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
                 <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                    Detalle por Sala
-                  </h3>
-                  <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <div>
+                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                      Detalle por Sala
+                    </h3>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      Ocupación diaria y participación sobre el total de visitas
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium tabular-nums bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
                     {rankedRowsHoy.length}{' '}
                     {rankedRowsHoy.length === 1 ? 'espacio' : 'espacios'}
                   </span>
                 </div>
 
-                <div className="px-5 divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                {/* Column Header (desktop) */}
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_168px] items-center gap-4 px-5 py-2.5 bg-zinc-50/80 dark:bg-zinc-950/60 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <span>Espacio</span>
+                  <span>Ocupación vs. Cupos</span>
+                  <span className="text-right">Visitas · % Día</span>
+                </div>
+
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                   {rankedRowsHoy.map((row, index) => {
                     const { espacio } = row;
                     const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
                     const isLeader = index === 0 && row.totalHoy > 0;
+                    const ocupacionPct =
+                      row.capacidad > 0
+                        ? Math.round((row.totalHoy / row.capacidad) * 100)
+                        : 0;
+                    const barWidth = Math.min(100, Math.max(0, ocupacionPct));
+                    const barColorClass =
+                      row.totalHoy === 0
+                        ? 'bg-zinc-300 dark:bg-zinc-700'
+                        : ocupacionPct >= 90
+                        ? 'bg-red-500 dark:bg-red-500'
+                        : ocupacionPct >= 75
+                        ? 'bg-amber-500 dark:bg-amber-500'
+                        : 'bg-emerald-600 dark:bg-emerald-500';
 
                     return (
                       <div
                         key={espacio.id}
-                        className="flex items-center justify-between gap-3 py-3"
+                        className="grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_168px] items-center gap-3 md:gap-4 px-5 py-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 transition-colors"
                       >
+                        {/* Left: Rank + Room Name + Floor & Status */}
                         <div className="flex items-center gap-3 min-w-0">
                           <span
                             className={`inline-flex items-center justify-center min-w-7 h-6 px-1.5 rounded-md text-xs font-bold tabular-nums shrink-0 ${
@@ -1429,33 +1455,50 @@ export function SalasAsistenciaDashboard({
                             #{index + 1}
                           </span>
 
-                          <div className="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
                               {espacio.nombre}
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                            </div>
+                            <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                               <span
                                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${estadoMeta.dotClass}`}
                                 title={estadoMeta.label}
                                 aria-label={estadoMeta.label}
                               />
                               <span className="truncate">{espacio.nivel_piso}</span>
-                            </span>
+                              <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                              <span className="truncate">{estadoMeta.label}</span>
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
-                          <div className="text-right">
+                        {/* Middle: Occupancy Progress Bar */}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex-1 h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
+                              style={{ width: `${barWidth}%` }}
+                            />
+                          </div>
+                          <span className="w-10 text-right text-xs font-medium tabular-nums text-zinc-600 dark:text-zinc-400 shrink-0">
+                            {ocupacionPct}%
+                          </span>
+                        </div>
+
+                        {/* Right: Visits / Capacity + Share Pill */}
+                        <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 tabular-nums">
+                          <div className="text-left md:text-right">
                             <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
                               {row.totalHoy}
-                            </span>{' '}
-                            <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {row.totalHoy === 1 ? 'visita' : 'visitas'}
+                            </span>
+                            <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                              {' '}
+                              / {row.capacidad}
                             </span>
                           </div>
 
                           <span
-                            className={`inline-flex items-center justify-center min-w-11 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                            className={`inline-flex items-center justify-center min-w-12 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                               row.totalHoy > 0
                                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
                                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
@@ -1476,7 +1519,7 @@ export function SalasAsistenciaDashboard({
                   <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                     {kpis.totalPublicoHoy}{' '}
                     {kpis.totalPublicoHoy === 1 ? 'visita' : 'visitas'} ·{' '}
-                    {kpis.capacidadTotal} cupos
+                    {kpis.capacidadTotal} cupos ({kpis.ocupacionGlobalPct}%)
                   </span>
                 </div>
               </div>
