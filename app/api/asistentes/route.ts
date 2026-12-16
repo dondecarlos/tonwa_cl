@@ -7,11 +7,10 @@ import {
   registrarAsistencia,
   obtenerAsistenciasPorTurno,
   resolverTurnoActualChile,
-  contarPresentesEnTurno,
 } from '@/lib/db-local';
 
 // GET /api/asistentes
-// Obtener asistencias del turno actual (o especificado en ?turno=HH:MM)
+// Obtener asistencias del turno actual (o especificado en ?turno=HH:MM y opcional ?espacioId=)
 export async function GET(req: NextRequest) {
   try {
     const sessionUser = await getSessionUserFromRequest(req);
@@ -23,6 +22,16 @@ export async function GET(req: NextRequest) {
     const turnoParam = searchParams.get('turno');
     const horaInicioSolicitada =
       turnoParam && /^\d{2}:\d{2}$/.test(turnoParam) ? turnoParam : null;
+
+    const espacioIdParam = searchParams.get('espacioId');
+    let espacioIdFiltro: number | null = null;
+    if (espacioIdParam !== null && espacioIdParam.trim() !== '') {
+      const parsedEspacioId = Number(espacioIdParam);
+      if (!Number.isInteger(parsedEspacioId) || parsedEspacioId <= 0) {
+        return NextResponse.json({ error: 'espacioId inválido' }, { status: 400 });
+      }
+      espacioIdFiltro = parsedEspacioId;
+    }
 
     const evaluacion = await resolverTurnoActualChile(horaInicioSolicitada);
 
@@ -44,7 +53,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { turno } = evaluacion;
-    const asistencias = await obtenerAsistenciasPorTurno(turno.id);
+    const asistencias = await obtenerAsistenciasPorTurno(turno.id, espacioIdFiltro);
     const presentes = asistencias.filter((a) => a.estado === 'presente').length;
     const estadoTurno =
       turno.estado === 'cerrado'
@@ -100,11 +109,22 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { rut, nombre, edad, turno: horaInicio } = body ?? {};
+    const { rut, nombre, edad, turno: horaInicio, espacio_id, espacio_nombre } = body ?? {};
 
     if (!rut || typeof rut !== 'string') {
       return NextResponse.json({ error: 'RUT requerido' }, { status: 400 });
     }
+
+    let espacioIdNormalizado: number | null = null;
+    if (espacio_id !== undefined && espacio_id !== null && espacio_id !== '') {
+      const parsedEspacioId = Number(espacio_id);
+      if (!Number.isInteger(parsedEspacioId) || parsedEspacioId <= 0) {
+        return NextResponse.json({ error: 'espacio_id inválido' }, { status: 400 });
+      }
+      espacioIdNormalizado = parsedEspacioId;
+    }
+    const espacioNombreNormalizado =
+      typeof espacio_nombre === 'string' ? espacio_nombre.trim() : '';
 
     const validacion = validarRut(rut);
     if (!validacion.valido || !validacion.rutLimpio) {
@@ -141,8 +161,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verificar capacidad máxima (25 presentes por turno)
-    const presentesActuales = await contarPresentesEnTurno(turno.id);
+    // Cargar asistencias del turno (todas las salas) para validar capacidad y doble presencia
+    const asistenciasTurno = await obtenerAsistenciasPorTurno(turno.id);
+    const presentesActuales =
+      espacioIdNormalizado !== null
+        ? asistenciasTurno.filter(
+            (a) => a.estado === 'presente' && a.espacio_id === espacioIdNormalizado
+          ).length
+        : asistenciasTurno.filter((a) => a.estado === 'presente').length;
+
     if (presentesActuales >= turno.capacidadMax) {
       return NextResponse.json(
         { error: 'Cupos llenos para este turno' },
@@ -171,14 +198,20 @@ export async function POST(req: NextRequest) {
       alumno = await crearAlumno(rutLimpio, nombre.trim(), edadNum);
     }
 
-    // Evitar duplicado activo en el mismo turno
-    const asistenciasTurno = await obtenerAsistenciasPorTurno(turno.id);
-    const yaPresente = asistenciasTurno.some(
+    // Evitar doble presencia simultánea en el mismo turno (en cualquier espacio)
+    const asistenciaActiva = asistenciasTurno.find(
       (a) => a.alumnoId === alumno!.id && a.estado === 'presente'
     );
-    if (yaPresente) {
+    if (asistenciaActiva) {
+      const existingSpace =
+        asistenciaActiva.espacio_nombre?.trim() ||
+        (asistenciaActiva.espacio_id
+          ? `espacio #${asistenciaActiva.espacio_id}`
+          : 'Sala de Máquinas');
       return NextResponse.json(
-        { error: 'El alumno ya se encuentra registrado en este turno' },
+        {
+          error: `El alumno ya está presente en ${existingSpace}. Debe registrar salida antes de ingresar a otra sala.`,
+        },
         { status: 409 }
       );
     }
@@ -187,7 +220,11 @@ export async function POST(req: NextRequest) {
     const asistencia = await registrarAsistencia(
       alumno.id,
       turno.id,
-      new Date().toISOString()
+      new Date().toISOString(),
+      {
+        espacio_id: espacioIdNormalizado,
+        espacio_nombre: espacioNombreNormalizado,
+      }
     );
 
     const nuevoPresente = presentesActuales + 1;

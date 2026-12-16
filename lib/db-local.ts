@@ -1,6 +1,6 @@
 // Capa de acceso a datos compatible con Cloudflare D1 (producción) y fallback en memoria (desarrollo local)
 
-import { eq, and, desc, lt, ne } from 'drizzle-orm';
+import { eq, and, desc, lt, ne, sql } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import { alumnos, turnos, asistencias } from './schema';
 import { obtenerCapacidadMaxima, obtenerConfigHorarios, type ConfigHorarios } from './parametros';
@@ -39,9 +39,37 @@ export interface Asistencia {
   entrada: string | null;
   salida: string | null;
   notas: string | null;
+  espacio_id: number | null;
+  espacio_nombre: string;
 }
 
 export type AsistenciaConAlumno = Asistencia & { alumno: Alumno };
+
+/**
+ * Garantiza de forma idempotente que la tabla `asistencias` en D1 tenga las
+ * columnas e índice de espacio por turno.
+ */
+export async function ensureAsistenciasEspacioColumns(
+  db: DB | { prepare: (query: string) => { run: () => Promise<unknown> } }
+): Promise<void> {
+  const statements = [
+    'ALTER TABLE asistencias ADD COLUMN espacio_id INTEGER',
+    "ALTER TABLE asistencias ADD COLUMN espacio_nombre TEXT NOT NULL DEFAULT ''",
+    'CREATE INDEX IF NOT EXISTS idx_asistencias_turno_espacio ON asistencias(turnoId, espacio_id)',
+  ];
+
+  for (const statement of statements) {
+    try {
+      if ('prepare' in db && typeof db.prepare === 'function') {
+        await db.prepare(statement).run();
+      } else {
+        await (db as DB).run(sql.raw(statement));
+      }
+    } catch {
+      // Columna o índice ya existe en tabla D1 previa
+    }
+  }
+}
 
 async function getD1(env?: Parameters<typeof getDb>[0]): Promise<DB | null> {
   if (env) {
@@ -100,9 +128,39 @@ function getMemoryStore(): MemoryStore {
         },
       ],
       asistencias: [
-        { id: 1, alumnoId: 1, turnoId: 1, estado: 'presente', entrada: now, salida: null, notas: null },
-        { id: 2, alumnoId: 2, turnoId: 1, estado: 'presente', entrada: now, salida: null, notas: null },
-        { id: 3, alumnoId: 3, turnoId: 1, estado: 'presente', entrada: now, salida: null, notas: null },
+        {
+          id: 1,
+          alumnoId: 1,
+          turnoId: 1,
+          estado: 'presente',
+          entrada: now,
+          salida: null,
+          notas: null,
+          espacio_id: null,
+          espacio_nombre: '',
+        },
+        {
+          id: 2,
+          alumnoId: 2,
+          turnoId: 1,
+          estado: 'presente',
+          entrada: now,
+          salida: null,
+          notas: null,
+          espacio_id: null,
+          espacio_nombre: '',
+        },
+        {
+          id: 3,
+          alumnoId: 3,
+          turnoId: 1,
+          estado: 'presente',
+          entrada: now,
+          salida: null,
+          notas: null,
+          espacio_id: null,
+          espacio_nombre: '',
+        },
       ],
       nextAlumnoId: 4,
       nextTurnoId: 2,
@@ -414,9 +472,19 @@ export async function resolverTurnoActualChile(
   };
 }
 
-export async function obtenerAsistenciasPorTurno(turnoId: number): Promise<AsistenciaConAlumno[]> {
+export async function obtenerAsistenciasPorTurno(
+  turnoId: number,
+  espacioId?: number | null
+): Promise<AsistenciaConAlumno[]> {
+  const filtrarPorEspacio = typeof espacioId === 'number' && Number.isInteger(espacioId) && espacioId > 0;
+
   const db = await getD1();
   if (db) {
+    await ensureAsistenciasEspacioColumns(db);
+    const whereClause = filtrarPorEspacio
+      ? and(eq(asistencias.turnoId, turnoId), eq(asistencias.espacio_id, espacioId))
+      : eq(asistencias.turnoId, turnoId);
+
     const rows = await db
       .select({
         asistencia: asistencias,
@@ -424,7 +492,7 @@ export async function obtenerAsistenciasPorTurno(turnoId: number): Promise<Asist
       })
       .from(asistencias)
       .innerJoin(alumnos, eq(asistencias.alumnoId, alumnos.id))
-      .where(eq(asistencias.turnoId, turnoId))
+      .where(whereClause)
       .orderBy(desc(asistencias.entrada));
 
     return rows.map(({ asistencia, alumno }) => ({
@@ -435,6 +503,8 @@ export async function obtenerAsistenciasPorTurno(turnoId: number): Promise<Asist
       entrada: asistencia.entrada,
       salida: asistencia.salida,
       notas: asistencia.notas,
+      espacio_id: asistencia.espacio_id ?? null,
+      espacio_nombre: asistencia.espacio_nombre ?? '',
       alumno: {
         id: alumno.id,
         rut: alumno.rut,
@@ -448,7 +518,7 @@ export async function obtenerAsistenciasPorTurno(turnoId: number): Promise<Asist
 
   const store = getMemoryStore();
   return store.asistencias
-    .filter((a) => a.turnoId === turnoId)
+    .filter((a) => a.turnoId === turnoId && (!filtrarPorEspacio || a.espacio_id === espacioId))
     .sort((a, b) => (b.entrada ?? '').localeCompare(a.entrada ?? ''))
     .map((a) => {
       const alumno = store.alumnos.find((u) => u.id === a.alumnoId)!;
@@ -465,10 +535,21 @@ export async function contarPresentesEnTurno(turnoId: number): Promise<number> {
 export async function registrarAsistencia(
   alumnoId: number,
   turnoId: number,
-  entrada: string
+  entrada: string,
+  espacio?: {
+    espacio_id?: number | null;
+    espacio_nombre?: string | null;
+  }
 ): Promise<Asistencia> {
+  const espacioId =
+    typeof espacio?.espacio_id === 'number' && Number.isInteger(espacio.espacio_id) && espacio.espacio_id > 0
+      ? espacio.espacio_id
+      : null;
+  const espacioNombre = typeof espacio?.espacio_nombre === 'string' ? espacio.espacio_nombre.trim() : '';
+
   const db = await getD1();
   if (db) {
+    await ensureAsistenciasEspacioColumns(db);
     await db.insert(asistencias).values({
       alumnoId,
       turnoId,
@@ -476,6 +557,8 @@ export async function registrarAsistencia(
       entrada,
       salida: null,
       notas: null,
+      espacio_id: espacioId,
+      espacio_nombre: espacioNombre,
     });
 
     const rows = await db
@@ -504,6 +587,8 @@ export async function registrarAsistencia(
       entrada: r.entrada,
       salida: r.salida,
       notas: r.notas,
+      espacio_id: r.espacio_id ?? null,
+      espacio_nombre: r.espacio_nombre ?? '',
     };
   }
 
@@ -516,6 +601,8 @@ export async function registrarAsistencia(
     entrada,
     salida: null,
     notas: null,
+    espacio_id: espacioId,
+    espacio_nombre: espacioNombre,
   };
   store.asistencias.push(nueva);
   const turno = store.turnos.find((t) => t.id === turnoId);
@@ -543,6 +630,7 @@ export async function actualizarAsistencia(
 ): Promise<Asistencia | null> {
   const db = await getD1(env);
   if (db) {
+    await ensureAsistenciasEspacioColumns(db);
     const existing = await db
       .select()
       .from(asistencias)
@@ -595,6 +683,8 @@ export async function actualizarAsistencia(
       entrada: r.entrada,
       salida: r.salida,
       notas: r.notas,
+      espacio_id: r.espacio_id ?? null,
+      espacio_nombre: r.espacio_nombre ?? '',
     };
   }
 
@@ -637,6 +727,7 @@ export async function actualizarAsistencia(
 export async function eliminarAsistencia(asistenciaId: number): Promise<boolean> {
   const db = await getD1();
   if (db) {
+    await ensureAsistenciasEspacioColumns(db);
     const existing = await db
       .select()
       .from(asistencias)

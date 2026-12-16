@@ -31,6 +31,8 @@ export const asistencias = sqliteTable('asistencias', {
   entrada: text('entrada'), // ISO timestamp (ej: 2024-12-07T07:00:00Z)
   salida: text('salida'), // ISO timestamp
   notas: text('notas'),
+  espacio_id: integer('espacio_id'),
+  espacio_nombre: text('espacio_nombre').notNull().default(''),
   createdAt: text('createdAt').default('CURRENT_TIMESTAMP'),
   updatedAt: text('updatedAt'),
 });
