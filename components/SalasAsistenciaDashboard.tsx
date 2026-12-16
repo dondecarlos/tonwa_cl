@@ -1042,108 +1042,149 @@ export function SalasAsistenciaDashboard({
             </div>
           </div>
 
-          {/* Responsive Card Grid */}
+          {/* Responsive Table */}
           {rows.length === 0 ? (
-            <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
               No hay espacios disponibles para mostrar en la jornada actual.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {rows.map((row) => {
-                const { espacio } = row;
-                const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
-                const barWidthPct = Math.min(100, Math.max(0, row.ocupacionPct));
+            <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800">
+                    <tr>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                        Sala / Espacio
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                        Piso / Tipo
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                        Estado
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                        Presentes / Cupos
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap min-w-[160px]">
+                        Ocupación
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                        Hoy
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                    {rows.map((row) => {
+                      const { espacio } = row;
+                      const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
+                      const barWidthPct = Math.min(100, Math.max(0, row.ocupacionPct));
 
-                return (
-                  <article
-                    key={espacio.id}
-                    className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 truncate">
-                            {espacio.nombre}
-                          </h3>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium">
-                              {espacio.nivel_piso}
-                            </span>
-                            <span>·</span>
-                            <span>{normalizeTipoLabel(espacio.tipo)}</span>
-                          </div>
-                        </div>
-
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${estadoMeta.badgeClass}`}
+                      return (
+                        <tr
+                          key={espacio.id}
+                          className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`} />
-                          <span>{estadoMeta.label}</span>
-                        </span>
-                      </div>
+                          <td className="px-4 py-3.5 align-middle">
+                            <div className="min-w-[160px] max-w-[260px]">
+                              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                                {espacio.nombre}
+                              </div>
+                              {row.actividadActualLabel && (
+                                <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 truncate tabular-nums">
+                                  {row.actividadActualLabel}
+                                </div>
+                              )}
+                              {espacio.motivo_estado &&
+                                espacio.estado_operativo !== 'operativo' && (
+                                  <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {espacio.motivo_estado}
+                                  </div>
+                                )}
+                            </div>
+                          </td>
 
-                      {row.enColacionAhora && (
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs font-medium text-amber-700 dark:text-amber-300 tabular-nums">
-                          <span>Colación</span>
-                          <span>
-                            ({espacio.colacion_inicio}–{espacio.colacion_fin})
-                          </span>
-                        </div>
-                      )}
+                          <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                            <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium">
+                                {espacio.nivel_piso}
+                              </span>
+                              <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                              <span>{normalizeTipoLabel(espacio.tipo)}</span>
+                            </div>
+                          </td>
 
-                      {espacio.motivo_estado &&
-                        espacio.estado_operativo !== 'operativo' && (
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2">
-                            {espacio.motivo_estado}
-                          </p>
-                        )}
-                    </div>
+                          <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${estadoMeta.badgeClass}`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`}
+                                />
+                                <span>{estadoMeta.label}</span>
+                              </span>
+                              {row.enColacionAhora && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-[11px] font-medium text-amber-700 dark:text-amber-300 tabular-nums">
+                                  Colación ({espacio.colacion_inicio}–{espacio.colacion_fin})
+                                </span>
+                              )}
+                            </div>
+                          </td>
 
-                    {/* Occupancy Meter */}
-                    <div className="space-y-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                      <div className="flex items-baseline justify-between gap-2 text-xs">
-                        <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                          Ocupación actual
-                        </span>
-                        <div className="flex items-baseline gap-2 tabular-nums">
-                          <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
-                            {row.presentesActual} / {row.capacidad}
-                          </span>
-                          <span
-                            className={`text-xs font-semibold ${getOccupancyTextColor(
-                              row.ocupacionPct
-                            )}`}
-                          >
-                            {row.ocupacionPct}%
-                          </span>
-                        </div>
-                      </div>
+                          <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap tabular-nums">
+                            <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                              {row.presentesActual}
+                            </span>
+                            <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                              {' '}
+                              / {row.capacidad}
+                            </span>
+                          </td>
 
-                      <div
-                        className="h-2.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
-                        role="progressbar"
-                        aria-valuenow={row.presentesActual}
-                        aria-valuemin={0}
-                        aria-valuemax={row.capacidad}
-                        aria-label={`Ocupación de ${espacio.nombre}`}
-                      >
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${getOccupancyBarColor(
-                            row.ocupacionPct
-                          )}`}
-                          style={{ width: `${barWidthPct}%` }}
-                        />
-                      </div>
+                          <td className="px-4 py-3.5 align-middle">
+                            <div className="flex items-center gap-2.5 min-w-[140px]">
+                              <div
+                                className="h-2 flex-1 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
+                                role="progressbar"
+                                aria-valuenow={row.presentesActual}
+                                aria-valuemin={0}
+                                aria-valuemax={row.capacidad}
+                                aria-label={`Ocupación de ${espacio.nombre}`}
+                              >
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${getOccupancyBarColor(
+                                    row.ocupacionPct
+                                  )}`}
+                                  style={{ width: `${barWidthPct}%` }}
+                                />
+                              </div>
+                              <span
+                                className={`w-10 text-right text-xs font-semibold tabular-nums ${getOccupancyTextColor(
+                                  row.ocupacionPct
+                                )}`}
+                              >
+                                {row.ocupacionPct}%
+                              </span>
+                            </div>
+                          </td>
 
-                      {row.actividadActualLabel && (
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate tabular-nums">
-                          {row.actividadActualLabel}
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+                          <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap tabular-nums">
+                            <span
+                              className={`text-sm font-semibold ${
+                                row.totalHoy > 0
+                                  ? 'text-zinc-900 dark:text-zinc-50'
+                                  : 'text-zinc-400 dark:text-zinc-500'
+                              }`}
+                            >
+                              {row.totalHoy}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </>
@@ -1418,49 +1459,72 @@ export function SalasAsistenciaDashboard({
                   </div>
                 </div>
 
-                <div className="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {rankedRowsHoy.map((row, index) => {
-                    const { espacio } = row;
-                    const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
-                    const isLeader = index === 0 && row.totalHoy > 0;
-                    const hasVisits = row.totalHoy > 0;
-                    const ocupacionPct =
-                      row.capacidad > 0
-                        ? Math.round((row.totalHoy / row.capacidad) * 100)
-                        : 0;
-                    const barWidth = Math.min(100, Math.max(0, ocupacionPct));
-                    const barColorClass = !hasVisits
-                      ? 'bg-zinc-300 dark:bg-zinc-700'
-                      : ocupacionPct >= 90
-                      ? 'bg-red-500 dark:bg-red-500'
-                      : ocupacionPct >= 75
-                      ? 'bg-amber-500 dark:bg-amber-500'
-                      : 'bg-emerald-600 dark:bg-emerald-500';
-                    const ocupacionTextClass = !hasVisits
-                      ? 'text-zinc-500 dark:text-zinc-400'
-                      : ocupacionPct >= 90
-                      ? 'text-red-600 dark:text-red-400'
-                      : ocupacionPct >= 75
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-emerald-700 dark:text-emerald-400';
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap w-12">
+                          #
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Sala / Espacio
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Piso
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Estado
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                          Visitas Hoy
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                          Capacidad
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap min-w-[160px]">
+                          Ocupación
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                          % Día
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                      {rankedRowsHoy.map((row, index) => {
+                        const { espacio } = row;
+                        const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
+                        const isLeader = index === 0 && row.totalHoy > 0;
+                        const hasVisits = row.totalHoy > 0;
+                        const ocupacionPct =
+                          row.capacidad > 0
+                            ? Math.round((row.totalHoy / row.capacidad) * 100)
+                            : 0;
+                        const barWidth = Math.min(100, Math.max(0, ocupacionPct));
+                        const barColorClass = !hasVisits
+                          ? 'bg-zinc-300 dark:bg-zinc-700'
+                          : ocupacionPct >= 90
+                          ? 'bg-red-500 dark:bg-red-500'
+                          : ocupacionPct >= 75
+                          ? 'bg-amber-500 dark:bg-amber-500'
+                          : 'bg-emerald-600 dark:bg-emerald-500';
+                        const ocupacionTextClass = !hasVisits
+                          ? 'text-zinc-500 dark:text-zinc-400'
+                          : ocupacionPct >= 90
+                          ? 'text-red-600 dark:text-red-400'
+                          : ocupacionPct >= 75
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-700 dark:text-emerald-400';
 
-                    return (
-                      <div
-                        key={espacio.id}
-                        className={`rounded-xl border p-4 flex flex-col justify-between gap-4 transition-colors ${
-                          isLeader
-                            ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/70'
-                            : hasVisits
-                            ? 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
-                            : 'bg-zinc-50/60 dark:bg-zinc-950/40 border-zinc-200/80 dark:border-zinc-800/80'
-                        }`}
-                      >
-                        {/* Top: Rank + Title + Status */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                        return (
+                          <tr
+                            key={espacio.id}
+                            className={`hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors ${
+                              isLeader ? 'bg-emerald-50/30 dark:bg-emerald-950/15' : ''
+                            }`}
+                          >
+                            <td className="px-4 py-3.5 align-middle whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded text-[11px] font-bold tabular-nums shrink-0 ${
+                                className={`inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded text-[11px] font-bold tabular-nums ${
                                   isLeader
                                     ? 'bg-emerald-600 text-white'
                                     : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
@@ -1468,75 +1532,91 @@ export function SalasAsistenciaDashboard({
                               >
                                 #{index + 1}
                               </span>
-                              <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
-                                {espacio.nombre}
-                              </h4>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
+                            </td>
+
+                            <td className="px-4 py-3.5 align-middle">
+                              <div className="min-w-[150px] max-w-[260px]">
+                                <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                                  {espacio.nombre}
+                                </div>
+                                <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                  {normalizeTipoLabel(espacio.tipo)}
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium">
+                                {espacio.nivel_piso}
+                              </span>
+                            </td>
+
+                            <td className="px-4 py-3.5 align-middle whitespace-nowrap">
                               <span
-                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${estadoMeta.dotClass}`}
-                              />
-                              <span className="truncate">{espacio.nivel_piso}</span>
-                              <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                              <span className="truncate">{estadoMeta.label}</span>
-                            </div>
-                          </div>
+                                className={`inline-flex shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${estadoMeta.badgeClass}`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`}
+                                />
+                                <span>{estadoMeta.label}</span>
+                              </span>
+                            </td>
 
-                          <span
-                            className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums border shrink-0 ${
-                              hasVisits
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
-                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
-                            }`}
-                          >
-                            {row.participacionPct}% del día
-                          </span>
-                        </div>
+                            <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap tabular-nums">
+                              <span
+                                className={`text-sm font-bold ${
+                                  hasVisits
+                                    ? 'text-zinc-900 dark:text-zinc-50'
+                                    : 'text-zinc-400 dark:text-zinc-600'
+                                }`}
+                              >
+                                {row.totalHoy}
+                              </span>
+                            </td>
 
-                        {/* Middle: Hero Metric */}
-                        <div className="flex items-baseline justify-between gap-2 tabular-nums">
-                          <div className="flex items-baseline gap-1.5">
-                            <span
-                              className={`text-2xl font-bold tracking-tight ${
-                                hasVisits
-                                  ? 'text-zinc-900 dark:text-zinc-50'
-                                  : 'text-zinc-400 dark:text-zinc-600'
-                              }`}
-                            >
-                              {row.totalHoy}
-                            </span>
-                            <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {row.totalHoy === 1 ? 'visita' : 'visitas'}
-                            </span>
-                          </div>
-                          <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                            Capacidad{' '}
-                            <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
+                            <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap tabular-nums text-sm text-zinc-600 dark:text-zinc-400">
                               {row.capacidad}
-                            </strong>
-                          </span>
-                        </div>
+                            </td>
 
-                        {/* Bottom: Occupancy Bar */}
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px] tabular-nums">
-                            <span className="text-zinc-500 dark:text-zinc-400">
-                              Ocupación diaria
-                            </span>
-                            <span className={`font-semibold ${ocupacionTextClass}`}>
-                              {ocupacionPct}%
-                            </span>
-                          </div>
-                          <div className="h-2 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
-                              style={{ width: `${barWidth}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                            <td className="px-4 py-3.5 align-middle">
+                              <div className="flex items-center gap-2.5 min-w-[140px]">
+                                <div
+                                  className="h-2 flex-1 rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden"
+                                  role="progressbar"
+                                  aria-valuenow={row.totalHoy}
+                                  aria-valuemin={0}
+                                  aria-valuemax={row.capacidad}
+                                  aria-label={`Ocupación diaria de ${espacio.nombre}`}
+                                >
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
+                                    style={{ width: `${barWidth}%` }}
+                                  />
+                                </div>
+                                <span
+                                  className={`w-10 text-right text-xs font-semibold tabular-nums ${ocupacionTextClass}`}
+                                >
+                                  {ocupacionPct}%
+                                </span>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums border ${
+                                  hasVisits
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                                }`}
+                              >
+                                {row.participacionPct}%
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
 
                 <div className="px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
