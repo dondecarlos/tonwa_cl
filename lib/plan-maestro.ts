@@ -11,6 +11,7 @@ import {
   turnosLaborales,
 } from './schema';
 import { obtenerFechaHoraChile } from './chile-time';
+import { ensureAsistenciasEspacioColumns } from './db-local';
 import {
   listarEspacios,
   listarHorarios,
@@ -351,6 +352,7 @@ export async function obtenerMonitoreoDiario(
   let especialesDia: Array<typeof diasEspeciales.$inferSelect> = [];
 
   if (db) {
+    await ensureAsistenciasEspacioColumns(db);
     [turnosDia, asistenciasAll, especialesDia] = await Promise.all([
       db.select().from(turnos).where(eq(turnos.fecha, fecha)),
       db.select().from(asistencias),

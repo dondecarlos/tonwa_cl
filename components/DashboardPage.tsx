@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Sidebar, { type NavSection } from './Sidebar';
 import UsuariosPanel from './UsuariosPanel';
 import ParametrosPanel from './ParametrosPanel';
@@ -385,30 +385,49 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const cargarAsistentes = useCallback(async (horaTurno = turnoSeleccionado) => {
-    try {
-      const url = horaTurno
-        ? `/api/asistentes?turno=${encodeURIComponent(horaTurno)}`
-        : '/api/asistentes';
-      const res = await fetch(url, {
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.turno) setTurno(data.turno);
-      if (Array.isArray(data.asistencias)) setAsistencias(data.asistencias);
-    } catch {
-      // keep previous state on transient network error
-    } finally {
-      setLoadingData(false);
-    }
-  }, [turnoSeleccionado]);
+  const asistentesFetchSeqRef = useRef(0);
+
+  const cargarAsistentes = useCallback(
+    async (horaTurno = turnoSeleccionado, espacioIdOverride?: number | string | null) => {
+      const seq = ++asistentesFetchSeqRef.current;
+      try {
+        const espId =
+          espacioIdOverride !== undefined && espacioIdOverride !== null
+            ? espacioIdOverride
+            : selectedEspacioId;
+        const params = new URLSearchParams();
+        if (horaTurno) {
+          params.set('turno', horaTurno);
+        }
+        if (espId !== '' && espId !== undefined && espId !== null) {
+          params.set('espacioId', String(espId));
+        }
+        const query = params.toString();
+        const url = query ? `/api/asistentes?${query}` : '/api/asistentes';
+        const res = await fetch(url, {
+          cache: 'no-store',
+        });
+        if (!res.ok || seq !== asistentesFetchSeqRef.current) return;
+        const data = await res.json();
+        if (seq !== asistentesFetchSeqRef.current) return;
+        if (data.turno) setTurno(data.turno);
+        if (Array.isArray(data.asistencias)) setAsistencias(data.asistencias);
+      } catch {
+        // keep previous state on transient network error
+      } finally {
+        if (seq === asistentesFetchSeqRef.current) {
+          setLoadingData(false);
+        }
+      }
+    },
+    [turnoSeleccionado, selectedEspacioId]
+  );
 
   useEffect(() => {
     let active = true;
     const syncAsistentes = async () => {
       if (!active) return;
-      await cargarAsistentes(turnoSeleccionado);
+      await cargarAsistentes(turnoSeleccionado, selectedEspacioId);
     };
     void syncAsistentes();
     const interval = setInterval(() => {
@@ -418,7 +437,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       active = false;
       clearInterval(interval);
     };
-  }, [cargarAsistentes, turnoSeleccionado]);
+  }, [cargarAsistentes, turnoSeleccionado, selectedEspacioId]);
 
   useEffect(() => {
     let active = true;
@@ -1370,7 +1389,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           onClose={() => setQuickEntryOpen(false)}
           turno={{ ...turno, maximo: cuposMax }}
           turnoSeleccionado={turnoSeleccionado}
-          onRegistered={() => cargarAsistentes(turnoSeleccionado)}
+          onRegistered={(espacioId) => cargarAsistentes(turnoSeleccionado, espacioId)}
           espacioNombre={selectedEspacio?.nombre}
           actividadNombre={selectedActividad || undefined}
           espacios={espaciosParaQuickEntry}

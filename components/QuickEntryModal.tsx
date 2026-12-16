@@ -36,7 +36,7 @@ interface QuickEntryModalProps {
   onClose: () => void;
   turno: QuickEntryTurnoInfo;
   turnoSeleccionado: string;
-  onRegistered: () => Promise<void> | void;
+  onRegistered: (espacioId?: number | null) => Promise<void> | void;
   espacioNombre?: string;
   actividadNombre?: string;
   espacios?: QuickEntryEspacioInfo[];
@@ -350,6 +350,10 @@ export default function QuickEntryModal({
     }, 120);
   };
 
+  const activeEspacio =
+    espacios?.find((esp) => String(esp.id) === String(selectedEspacioId ?? '')) ?? null;
+  const activeEspacioNombre = activeEspacio?.nombre ?? '';
+
   const isNewStudent = rutStatus === 'valid' && !alumnoExistente;
   const fullName = `${nombre} ${apellido}`.trim();
   const edadNum = Number(edad);
@@ -368,18 +372,24 @@ export default function QuickEntryModal({
     setErrorMsg(null);
 
     try {
+      const espacioId = selectedEspacioId ? Number(selectedEspacioId) : null;
+      const espacioNombrePayload = activeEspacioNombre || espacioNombre || '';
       const payload = alumnoExistente
         ? {
             rut,
             nombre: alumnoExistente.nombre,
             edad: alumnoExistente.edad,
             turno: turnoSeleccionado,
+            espacio_id: espacioId,
+            espacio_nombre: espacioNombrePayload,
           }
         : {
             rut,
             nombre: fullName,
             edad: edadNum,
             turno: turnoSeleccionado,
+            espacio_id: espacioId,
+            espacio_nombre: espacioNombrePayload,
           };
 
       const res = await fetch('/api/asistentes', {
@@ -410,7 +420,7 @@ export default function QuickEntryModal({
       resetForm(true);
       setSubmitting(false);
       // Refrescar el dashboard en segundo plano sin bloquear el siguiente ingreso
-      void Promise.resolve(onRegistered()).catch(() => {});
+      void Promise.resolve(onRegistered(espacioId)).catch(() => {});
       return;
     } catch {
       setErrorMsg('Error de conexión al registrar el ingreso.');
@@ -421,8 +431,6 @@ export default function QuickEntryModal({
 
   if (!isOpen) return null;
 
-  const activeEspacio =
-    espacios?.find((esp) => String(esp.id) === String(selectedEspacioId ?? '')) ?? null;
   const displayEspacioNombre = activeEspacio?.nombre ?? espacioNombre;
   const tone = getSpaceTone(displayEspacioNombre, activeEspacio?.tipo);
   const operationalEspacios = (espacios ?? []).filter((esp) =>

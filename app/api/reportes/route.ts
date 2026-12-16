@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getDbAsync, alumnos, turnos, asistencias } from '@/lib/db';
+import { ensureAsistenciasEspacioColumns } from '@/lib/db-local';
 import { listarReservasEspacios, obtenerEspacioPorId } from '@/lib/espacios';
 
 type TipoReporte = 'clase' | 'semanal' | 'mensual' | 'rango';
@@ -61,6 +62,7 @@ export async function GET(req: NextRequest) {
 
     try {
       const db = await getDbAsync();
+      await ensureAsistenciasEspacioColumns(db);
       const [allAlumnos, allTurnos, allAsistencias] = await Promise.all([
         db.select().from(alumnos),
         db.select().from(turnos),
