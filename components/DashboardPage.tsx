@@ -25,6 +25,7 @@ import CorreoPanel from './CorreoPanel';
 import GuiaUsoPanel from './GuiaUsoPanel';
 import SalasAsistenciaDashboard from './SalasAsistenciaDashboard';
 import MantenedorIngresosPanel from './MantenedorIngresosPanel';
+import MantenedorRegistrosPanel from './MantenedorRegistrosPanel';
 import type { AuthUser } from '@/lib/auth';
 import {
   ALL_MODULES,
@@ -951,6 +952,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'mantenedor_ingresos' && canViewSection('mantenedor_ingresos') ? (
             <MantenedorIngresosPanel
               canEdit={canEditSection('mantenedor_ingresos') || canManageAttendance}
+              refreshKey={globalRefreshKey}
+            />
+          ) : effectiveActiveSection === 'mantenedor_registros' && canViewSection('mantenedor_registros') ? (
+            <MantenedorRegistrosPanel
+              canEdit={canEditSection('mantenedor_registros') || canManageAttendance}
               refreshKey={globalRefreshKey}
             />
           ) : effectiveActiveSection === 'asistencia' && canViewSection('asistencia') ? (

@@ -115,6 +115,16 @@ function NavIcon({ id }: { id: NavSection }): ReactNode {
           <line x1="13" y1="17" x2="17" y2="17" />
         </svg>
       );
+    case 'mantenedor_registros':
+      return (
+        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <circle cx="9" cy="10" r="2" />
+          <path d="M6.5 15.5a3 3 0 0 1 5 0" />
+          <line x1="14" y1="9" x2="18" y2="9" />
+          <line x1="14" y1="13" x2="18" y2="13" />
+        </svg>
+      );
     case 'monitoreo':
       return (
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
