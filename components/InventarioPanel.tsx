@@ -1359,93 +1359,143 @@ export default function InventarioPanel({
                   No se encontraron insumos para los filtros seleccionados.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredItems.map((item) => {
-                    const calidad = CALIDAD_META[item.estado_calidad] ?? CALIDAD_META.bueno;
-                    const incidencias = item.stock_danado + item.stock_perdido + item.stock_baja;
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between gap-4 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {item.codigo && (
-                              <span className="font-mono text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded">
-                                {item.codigo}
-                              </span>
-                            )}
-                            <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded">
-                              {categoriaLabelMap[item.categoria] ?? item.categoria}
-                            </span>
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${calidad.badgeClass}`}>
-                              {calidad.label}
-                            </span>
-                          </div>
-                          <h4 className="mt-1.5 text-base font-semibold text-zinc-900 dark:text-zinc-50 truncate">
-                            {item.nombre}
-                          </h4>
-                          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            Ubicación: <span className="text-zinc-700 dark:text-zinc-300">{item.ubicacion_base || "Bodega Central"}</span>
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2.5 text-center">
-                          <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 py-2.5 px-2">
-                            <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Disponibles</div>
-                            <div className="mt-0.5 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{item.stock_disponible}</div>
-                          </div>
-                          <div className="rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 py-2.5 px-2">
-                            <div className="text-[11px] font-medium text-amber-700 dark:text-amber-400">En Préstamo</div>
-                            <div className="mt-0.5 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-300">{item.stock_en_uso}</div>
-                          </div>
-                          <div className="rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 py-2.5 px-2">
-                            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Total</div>
-                            <div className="mt-0.5 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{item.stock_total}</div>
-                          </div>
-                        </div>
-
-                        {incidencias > 0 && (
-                          <div className="flex flex-wrap gap-2 text-[11px] tabular-nums">
-                            {item.stock_danado > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
-                                {item.stock_danado} dañado(s)
-                              </span>
-                            )}
-                            {item.stock_perdido > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60">
-                                {item.stock_perdido} perdido(s)
-                              </span>
-                            )}
-                            {item.stock_baja > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
-                                {item.stock_baja} baja(s)
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {canEdit && (
-                          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                            <button
-                              type="button"
-                              onClick={() => openMovementModal({ itemId: item.id, tipo: "entrega_prestamo" })}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
+                <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800">
+                        <tr>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                            Código
+                          </th>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                            Insumo
+                          </th>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                            Centro / Categoría
+                          </th>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                            Disponibles
+                          </th>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                            Préstamo / Total
+                          </th>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                            Estado / Calidad
+                          </th>
+                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                            Acciones
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                        {filteredItems.map((item) => {
+                          const calidad = CALIDAD_META[item.estado_calidad] ?? CALIDAD_META.bueno;
+                          const incidencias = item.stock_danado + item.stock_perdido + item.stock_baja;
+                          return (
+                            <tr
+                              key={item.id}
+                              className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                             >
-                              + Prestar / Mov.
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openEditItemModal(item)}
-                              className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
-                            >
-                              Editar
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                              <td className="px-4 py-3 whitespace-nowrap align-middle">
+                                {item.codigo ? (
+                                  <span className="font-mono text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded">
+                                    {item.codigo}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-zinc-400 dark:text-zinc-500">—</span>
+                                )}
+                              </td>
+
+                              <td className="px-4 py-3 align-middle min-w-[180px]">
+                                <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                                  {item.nombre}
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 align-middle">
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                                    {item.ubicacion_base || 'Bodega Central'}
+                                  </span>
+                                  <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded">
+                                    {categoriaLabelMap[item.categoria] ?? item.categoria}
+                                  </span>
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 text-right whitespace-nowrap align-middle">
+                                <span className="inline-flex items-center justify-end px-2.5 py-1 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                                  {item.stock_disponible}
+                                </span>
+                              </td>
+
+                              <td className="px-4 py-3 text-right whitespace-nowrap align-middle">
+                                <div className="inline-flex items-center justify-end gap-1.5 tabular-nums text-xs">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 font-semibold text-amber-700 dark:text-amber-300">
+                                    {item.stock_en_uso}
+                                  </span>
+                                  <span className="text-zinc-400 dark:text-zinc-500">/</span>
+                                  <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                                    {item.stock_total}
+                                  </span>
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 align-middle">
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${calidad.badgeClass}`}>
+                                    {calidad.label}
+                                  </span>
+                                  {incidencias > 0 && (
+                                    <div className="flex flex-wrap gap-1 text-[11px] tabular-nums">
+                                      {item.stock_danado > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                          {item.stock_danado} dañado(s)
+                                        </span>
+                                      )}
+                                      {item.stock_perdido > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60">
+                                          {item.stock_perdido} perdido(s)
+                                        </span>
+                                      )}
+                                      {item.stock_baja > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
+                                          {item.stock_baja} baja(s)
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 text-right whitespace-nowrap align-middle">
+                                {canEdit ? (
+                                  <div className="inline-flex items-center justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => openMovementModal({ itemId: item.id, tipo: 'entrega_prestamo' })}
+                                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer"
+                                    >
+                                      + Prestar / Mov.
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditItemModal(item)}
+                                      className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
+                                    >
+                                      Editar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-zinc-400 dark:text-zinc-500">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -1471,52 +1521,116 @@ export default function InventarioPanel({
                 No hay insumos en préstamo activo en este momento.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {movimientos
-                  .filter((m) => m.tipo === 'entrega_prestamo' && m.estado_prestamo === 'activo')
-                  .map((mov) => (
-                    <div
-                      key={mov.id}
-                      className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 p-4 flex items-start justify-between gap-3"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center justify-center rounded-lg bg-amber-500/20 px-2.5 py-1 text-base font-bold tabular-nums text-amber-800 dark:text-amber-300">
-                            {mov.cantidad}×
-                          </span>
-                          <span className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-                            {mov.item_nombre}
-                          </span>
-                        </div>
-                        <div className="text-xs text-zinc-600 dark:text-zinc-300">
-                          Ubicación: <strong>{mov.espacio_destino || 'Sin espacio especificado'}</strong>
-                        </div>
-                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                          Responsable: {mov.responsable_nombre} · Fecha: {mov.fecha || '—'}
-                        </div>
-                        {mov.motivo && (
-                          <div className="text-xs text-zinc-500 dark:text-zinc-400 italic">
-                            {mov.motivo}
-                          </div>
-                        )}
-                      </div>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openMovementModal({
-                              itemId: mov.item_id,
-                              tipo: 'devolucion',
-                              origenMov: mov,
-                            });
-                          }}
-                          className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition cursor-pointer"
-                        >
-                          Devolver
-                        </button>
-                      )}
-                    </div>
-                  ))}
+              <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Insumo
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Ubicación / Sala
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Responsable / Solicitante
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                          Cantidad
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Fecha / Estado
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap text-right">
+                          Acciones
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                      {movimientos
+                        .filter((m) => m.tipo === 'entrega_prestamo' && m.estado_prestamo === 'activo')
+                        .map((mov) => {
+                          const itemRef = itemById.get(mov.item_id);
+                          const estadoMeta =
+                            ESTADO_PRESTAMO_META[mov.estado_prestamo] ?? ESTADO_PRESTAMO_META.activo;
+                          return (
+                            <tr
+                              key={mov.id}
+                              className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+                            >
+                              <td className="px-4 py-3 align-middle min-w-[180px]">
+                                <div className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                                  {mov.item_nombre}
+                                </div>
+                                {itemRef?.codigo && (
+                                  <div className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                    {itemRef.codigo}
+                                  </div>
+                                )}
+                                {mov.motivo && (
+                                  <div className="text-xs text-zinc-500 dark:text-zinc-400 italic mt-0.5">
+                                    {mov.motivo}
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="px-4 py-3 text-xs font-medium text-zinc-700 dark:text-zinc-300 align-middle">
+                                {mov.espacio_destino || 'Sin espacio especificado'}
+                              </td>
+
+                              <td className="px-4 py-3 align-middle">
+                                <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                                  {mov.responsable_nombre || '—'}
+                                </div>
+                                {mov.responsable_cargo && (
+                                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                    {mov.responsable_cargo}
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="px-4 py-3 text-right whitespace-nowrap align-middle">
+                                <span className="inline-flex items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-0.5 text-sm font-bold tabular-nums text-amber-800 dark:text-amber-300">
+                                  {mov.cantidad}×
+                                </span>
+                              </td>
+
+                              <td className="px-4 py-3 whitespace-nowrap align-middle">
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="text-xs text-zinc-600 dark:text-zinc-300 tabular-nums">
+                                    {mov.fecha || '—'}
+                                  </span>
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${estadoMeta.badgeClass}`}>
+                                    {estadoMeta.label}
+                                  </span>
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 text-right whitespace-nowrap align-middle">
+                                {canEdit ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openMovementModal({
+                                        itemId: mov.item_id,
+                                        tipo: 'devolucion',
+                                        origenMov: mov,
+                                      });
+                                    }}
+                                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition cursor-pointer"
+                                  >
+                                    Devolver
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-zinc-400 dark:text-zinc-500">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
