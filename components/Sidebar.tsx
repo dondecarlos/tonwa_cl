@@ -388,8 +388,8 @@ export default function Sidebar({
   }, [effectivePermisos]);
 
   const [openGroups, setOpenGroups] = useState<Record<NavGroupId, boolean>>({
-    monitoreo_reportes: true,
-    control_asistencia: true,
+    control_asistencia: false,
+    monitoreo_reportes: false,
     reservas_salas: false,
     personal: false,
     inventario_mod: false,

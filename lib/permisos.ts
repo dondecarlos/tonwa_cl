@@ -70,6 +70,16 @@ export interface NavGroupConfig {
 
 export const NAV_GROUPS: NavGroupConfig[] = [
   {
+    id: 'control_asistencia',
+    label: 'Control de Asistencia',
+    items: [
+      { id: 'asistencia', label: 'Control de Asistencia' },
+      { id: 'cupos', label: 'Cupos en Curso' },
+      { id: 'salas_en_vivo', label: 'Salas Activas Ahora' },
+      { id: 'resumen_asistencia_hoy', label: 'Total Público Hoy' },
+    ],
+  },
+  {
     id: 'monitoreo_reportes',
     label: 'Dashboards y Monitoreo',
     items: [
@@ -79,16 +89,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'kpis', label: 'Resumen KPIs' },
       { id: 'reportes', label: 'Reportes y Trazabilidad' },
       { id: 'bitacora', label: 'Bitácora e Incidentes' },
-    ],
-  },
-  {
-    id: 'control_asistencia',
-    label: 'Control de Asistencia',
-    items: [
-      { id: 'asistencia', label: 'Control de Asistencia' },
-      { id: 'cupos', label: 'Cupos en Curso' },
-      { id: 'salas_en_vivo', label: 'Salas Activas Ahora' },
-      { id: 'resumen_asistencia_hoy', label: 'Total Público Hoy' },
     ],
   },
   {
