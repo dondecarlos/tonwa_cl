@@ -2,6 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   horaAMinutos,
   obtenerFechaHoraChile,
   type ChileDateTime,
@@ -80,6 +90,48 @@ interface SalaComputedRow {
   enColacionAhora: boolean;
   actividadActualLabel: string | null;
   bloquesHoyCount: number;
+}
+
+interface TotalHoyChartDatum {
+  id: string;
+  name: string;
+  shortName: string;
+  piso: string;
+  visitas: number;
+  participacionPct: number;
+}
+
+interface TotalHoyTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{
+    payload?: TotalHoyChartDatum;
+  }>;
+}
+
+function TotalHoyTooltip({ active, payload }: TotalHoyTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const datum = payload[0]?.payload;
+  if (!datum) return null;
+
+  return (
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 shadow-sm text-xs">
+      <div className="font-semibold text-zinc-900 dark:text-zinc-50">
+        {datum.name}
+      </div>
+      <div className="text-zinc-500 dark:text-zinc-400 mt-0.5">
+        {datum.piso}
+      </div>
+      <div className="mt-1.5 flex items-center gap-2 tabular-nums">
+        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+          {datum.visitas} {datum.visitas === 1 ? 'visita' : 'visitas'}
+        </span>
+        <span className="text-zinc-400 dark:text-zinc-500">·</span>
+        <span className="font-medium text-zinc-700 dark:text-zinc-300">
+          {datum.participacionPct}%
+        </span>
+      </div>
+    </div>
+  );
 }
 
 const ESTADO_OPERATIVO_META: Record<
@@ -759,69 +811,131 @@ export function SalasAsistenciaDashboard({
     [rows]
   );
 
-  const title =
-    mode === 'jornada_actual' ? 'Salas Activas Ahora' : 'Total Público Hoy';
+  const chartDataHoy = useMemo<TotalHoyChartDatum[]>(
+    () =>
+      rankedRowsHoy.map((row) => ({
+        id: row.espacio.id,
+        name: row.espacio.nombre,
+        shortName:
+          row.espacio.nombre.length > 20
+            ? `${row.espacio.nombre.slice(0, 19)}…`
+            : row.espacio.nombre,
+        piso: row.espacio.nivel_piso,
+        visitas: row.totalHoy,
+        participacionPct: row.participacionPct,
+      })),
+    [rankedRowsHoy]
+  );
+
+  const title = 'Salas Activas Ahora';
   const subtitle =
-    mode === 'jornada_actual'
-      ? asistentes && !asistentes.sinTurnosDisponibles && asistentes.horaInicio
-        ? `Monitoreo en vivo por espacio · Turno ${asistentes.horaInicio}–${asistentes.horaFin}`
-        : 'Monitoreo en vivo de ocupación, estado operativo y colación por espacio'
-      : 'Consolidado diario de asistencia, capacidad y participación por sala';
+    asistentes && !asistentes.sinTurnosDisponibles && asistentes.horaInicio
+      ? `Monitoreo en vivo por espacio · Turno ${asistentes.horaInicio}–${asistentes.horaFin}`
+      : 'Monitoreo en vivo de ocupación, estado operativo y colación por espacio';
 
   return (
     <section className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-            {title}
-          </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            {subtitle}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Chile Clock */}
-          <div
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs"
-            aria-label="Reloj Chile"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-medium text-zinc-500 dark:text-zinc-400">
-              Chile
-            </span>
-            <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-              {effectiveChile.fecha} · {effectiveChile.hora}:{effectiveChile.segundos}
-            </span>
+      {mode === 'jornada_actual' ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+              {title}
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              {subtitle}
+            </p>
           </div>
 
-          {/* Manual Refresh */}
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            disabled={refreshing || loading}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer shadow-xs"
-          >
-            <svg
-              className={`w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300 ${
-                refreshing ? 'animate-spin' : ''
-              }`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Chile Clock */}
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs"
+              aria-label="Reloj Chile"
             >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <polyline points="21 3 21 9 15 9" />
-            </svg>
-            <span>{refreshing ? 'Actualizando...' : 'Actualizar'}</span>
-          </button>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                Chile
+              </span>
+              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                {effectiveChile.fecha} · {effectiveChile.hora}:{effectiveChile.segundos}
+              </span>
+            </div>
+
+            {/* Manual Refresh */}
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing || loading}
+              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer shadow-xs"
+            >
+              <svg
+                className={`w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300 ${
+                  refreshing ? 'animate-spin' : ''
+                }`}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>{refreshing ? 'Actualizando...' : 'Actualizar'}</span>
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">
+            Consolidado ejecutivo de asistencia diaria
+          </p>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Chile Time */}
+            <div
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs"
+              aria-label="Reloj Chile"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-medium text-zinc-500 dark:text-zinc-400 hidden sm:inline">
+                Chile
+              </span>
+              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                {effectiveChile.hora}:{effectiveChile.segundos}
+              </span>
+            </div>
+
+            {/* Compact Manual Refresh */}
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing || loading}
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer shadow-xs"
+            >
+              <svg
+                className={`w-3 h-3 text-zinc-600 dark:text-zinc-300 ${
+                  refreshing ? 'animate-spin' : ''
+                }`}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>{refreshing ? 'Actualizando...' : 'Actualizar'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Defensive partial-API warnings */}
       {warnings.length > 0 && (
@@ -837,31 +951,65 @@ export function SalasAsistenciaDashboard({
 
       {/* Loading skeleton */}
       {loading ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[0, 1, 2, 3].map((k) => (
-              <div
-                key={k}
-                className="h-24 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 animate-pulse"
-              >
-                <div className="h-3 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
-                <div className="h-7 w-16 rounded bg-zinc-200 dark:bg-zinc-800 mt-3" />
+        mode === 'total_hoy' ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[0, 1, 2].map((k) => (
+                <div
+                  key={k}
+                  className="h-28 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 animate-pulse"
+                >
+                  <div className="h-3 w-28 rounded bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="h-8 w-20 rounded bg-zinc-200 dark:bg-zinc-800 mt-3" />
+                  <div className="h-3 w-32 rounded bg-zinc-200 dark:bg-zinc-800 mt-2" />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 h-80 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 animate-pulse">
+                <div className="h-4 w-44 rounded bg-zinc-200 dark:bg-zinc-800" />
+                <div className="h-[260px] w-full rounded-xl bg-zinc-100 dark:bg-zinc-800/60 mt-4" />
               </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[0, 1, 2].map((k) => (
-              <div
-                key={k}
-                className="h-40 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 animate-pulse"
-              >
+              <div className="lg:col-span-5 h-80 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 animate-pulse">
                 <div className="h-4 w-36 rounded bg-zinc-200 dark:bg-zinc-800" />
-                <div className="h-3 w-20 rounded bg-zinc-200 dark:bg-zinc-800 mt-2" />
-                <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 mt-8" />
+                <div className="space-y-3 mt-5">
+                  {[0, 1, 2, 3].map((r) => (
+                    <div
+                      key={r}
+                      className="h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800/60"
+                    />
+                  ))}
+                </div>
               </div>
-            ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[0, 1, 2, 3].map((k) => (
+                <div
+                  key={k}
+                  className="h-24 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 animate-pulse"
+                >
+                  <div className="h-3 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="h-7 w-16 rounded bg-zinc-200 dark:bg-zinc-800 mt-3" />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[0, 1, 2].map((k) => (
+                <div
+                  key={k}
+                  className="h-40 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 animate-pulse"
+                >
+                  <div className="h-4 w-36 rounded bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="h-3 w-20 rounded bg-zinc-200 dark:bg-zinc-800 mt-2" />
+                  <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 mt-8" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )
       ) : mode === 'jornada_actual' ? (
         /* ================= MODE: JORNADA ACTUAL ================= */
         <>
@@ -1036,13 +1184,13 @@ export function SalasAsistenciaDashboard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs">
               <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                Total Público Hoy
+                Visitas del Día
               </div>
               <div className="mt-2 text-4xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                 {kpis.totalPublicoHoy}
               </div>
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                visitas acumuladas hoy
+                ingresos acumulados hoy
               </p>
             </div>
 
@@ -1051,10 +1199,10 @@ export function SalasAsistenciaDashboard({
                 Salas con Actividad
               </div>
               <div className="mt-2 text-4xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
-                {kpis.salasConPublicoHoy} / {kpis.totalSalas}
+                {kpis.salasConPublicoHoy}
               </div>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                salas activas del complejo
+              <p className="mt-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                {kpis.salasConPublicoHoy} de {kpis.totalSalas} espacios
               </p>
             </div>
 
@@ -1066,81 +1214,173 @@ export function SalasAsistenciaDashboard({
                 {kpis.ocupacionGlobalPct}%
               </div>
               <p className="mt-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                {kpis.totalPublicoHoy} de {kpis.capacidadTotal} cupos
+                {kpis.totalPublicoHoy} / {kpis.capacidadTotal} cupos
               </p>
             </div>
           </div>
 
-          {/* Executive Ranking Card */}
+          {/* 2-Column Executive Visualization */}
           {rankedRowsHoy.length === 0 ? (
             <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
               No hay espacios registrados para mostrar el resumen diario.
             </div>
           ) : (
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
-              <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                  Distribución de Público por Sala
-                </h3>
-                <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {rankedRowsHoy.length} espacios
-                </span>
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Left: Horizontal Bar Chart */}
+              <div className="lg:col-span-7 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs flex flex-col">
+                <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                    Asistencia por Sala (Gráfico)
+                  </h3>
+                  <div className="flex items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      Activas
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-zinc-200" />
+                      Sin visitas
+                    </span>
+                  </div>
+                </div>
 
-              <div className="px-5 divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                {rankedRowsHoy.map((row) => {
-                  const { espacio } = row;
-                  const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
-                  const shareWidth = Math.min(100, Math.max(0, row.participacionPct));
-
-                  return (
-                    <div
-                      key={espacio.id}
-                      className="flex items-center gap-4 py-3"
-                    >
-                      <div className="w-36 sm:w-52 shrink-0 min-w-0">
-                        <div className="text-sm font-bold text-zinc-900 dark:text-zinc-50 truncate">
-                          {espacio.nombre}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${estadoMeta.dotClass}`}
-                            title={estadoMeta.label}
-                            aria-label={estadoMeta.label}
-                          />
-                          <span className="truncate">{espacio.nivel_piso}</span>
-                        </div>
-                      </div>
-
-                      <div
-                        className="flex-1 min-w-0 h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
-                        role="progressbar"
-                        aria-valuenow={row.participacionPct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`Participación de ${espacio.nombre}`}
+                <div className="p-5 flex-1 flex items-center">
+                  <div className="h-[260px] w-full">
+                    <ResponsiveContainer width="100%" height={260}>
+                      <BarChart
+                        data={chartDataHoy}
+                        layout="vertical"
+                        margin={{ top: 4, right: 20, left: 4, bottom: 4 }}
                       >
-                        <div
-                          className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                          style={{ width: `${shareWidth}%` }}
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          horizontal={false}
+                          stroke="#e4e4e7"
+                          strokeOpacity={0.45}
                         />
-                      </div>
-
-                      <div className="shrink-0 w-24 text-right tabular-nums">
-                        <div className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
-                          {row.totalHoy} {row.totalHoy === 1 ? 'visita' : 'visitas'}
-                        </div>
-                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {row.participacionPct}%
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                        <XAxis
+                          type="number"
+                          allowDecimals={false}
+                          tick={{ fontSize: 11, fill: '#71717a' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="shortName"
+                          width={132}
+                          tick={{ fontSize: 12, fill: '#71717a' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: 'rgba(113, 113, 122, 0.08)' }}
+                          content={<TotalHoyTooltip />}
+                        />
+                        <Bar
+                          dataKey="visitas"
+                          radius={[0, 6, 6, 0]}
+                          maxBarSize={24}
+                          minPointSize={4}
+                        >
+                          {chartDataHoy.map((entry) => (
+                            <Cell
+                              key={entry.id}
+                              fill={entry.visitas > 0 ? '#10b981' : '#e4e4e7'}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
               </div>
 
-              <div className="px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 text-xs font-medium tabular-nums text-zinc-600 dark:text-zinc-400">
-                Total Consolidado: {kpis.totalPublicoHoy} visitas · Capacidad total: {kpis.capacidadTotal} cupos
+              {/* Right: Ranking Table */}
+              <div className="lg:col-span-5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
+                <div>
+                  <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                      Ranking de Salas
+                    </h3>
+                    <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                      {rankedRowsHoy.length} espacios
+                    </span>
+                  </div>
+
+                  <div className="px-5 divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                    {rankedRowsHoy.map((row, index) => {
+                      const { espacio } = row;
+                      const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
+                      const isLeader = index === 0 && row.totalHoy > 0;
+
+                      return (
+                        <div
+                          key={espacio.id}
+                          className="flex items-center justify-between gap-3 py-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`inline-flex items-center justify-center min-w-7 h-6 px-1.5 rounded-md text-xs font-bold tabular-nums shrink-0 ${
+                                isLeader
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                              }`}
+                            >
+                              #{index + 1}
+                            </span>
+
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                                {espacio.nombre}
+                              </div>
+                              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${estadoMeta.dotClass}`}
+                                  title={estadoMeta.label}
+                                  aria-label={estadoMeta.label}
+                                />
+                                <span className="truncate">{espacio.nivel_piso}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                            <div className="text-right">
+                              <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                                {row.totalHoy}
+                              </span>{' '}
+                              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                                {row.totalHoy === 1 ? 'visita' : 'visitas'}
+                              </span>
+                            </div>
+
+                            <span
+                              className={`inline-flex items-center justify-center min-w-11 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                                row.totalHoy > 0
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                              }`}
+                            >
+                              {row.participacionPct}%
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs tabular-nums">
+                  <span className="font-medium text-zinc-600 dark:text-zinc-400">
+                    Total Consolidado
+                  </span>
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    {kpis.totalPublicoHoy}{' '}
+                    {kpis.totalPublicoHoy === 1 ? 'visita' : 'visitas'} ·{' '}
+                    {kpis.capacidadTotal} cupos
+                  </span>
+                </div>
               </div>
             </div>
           )}
