@@ -1395,132 +1395,174 @@ export function SalasAsistenciaDashboard({
                 </div>
               </div>
 
-              {/* Bottom Row: Executive Room Breakdown */}
+              {/* Bottom Row: Executive Room Cards Grid */}
               <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
-                <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                      Detalle por Sala
+                      Rendimiento por Sala
                     </h3>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      Ocupación diaria y participación sobre el total de visitas
+                      Comparativa visual de visitas, ocupación y participación del día
                     </p>
                   </div>
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium tabular-nums bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-                    {rankedRowsHoy.length}{' '}
-                    {rankedRowsHoy.length === 1 ? 'espacio' : 'espacios'}
-                  </span>
+                  <div className="flex items-center gap-2 text-xs tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      {kpis.salasConActividad} con visitas
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
+                      {rankedRowsHoy.length}{' '}
+                      {rankedRowsHoy.length === 1 ? 'espacio' : 'espacios'}
+                    </span>
+                  </div>
                 </div>
 
-                {/* Column Header (desktop) */}
-                <div className="hidden md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_168px] items-center gap-4 px-5 py-2.5 bg-zinc-50/80 dark:bg-zinc-950/60 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  <span>Espacio</span>
-                  <span>Ocupación vs. Cupos</span>
-                  <span className="text-right">Visitas · % Día</span>
-                </div>
-
-                <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                <div className="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {rankedRowsHoy.map((row, index) => {
                     const { espacio } = row;
                     const estadoMeta = ESTADO_OPERATIVO_META[espacio.estado_operativo];
                     const isLeader = index === 0 && row.totalHoy > 0;
+                    const hasVisits = row.totalHoy > 0;
                     const ocupacionPct =
                       row.capacidad > 0
                         ? Math.round((row.totalHoy / row.capacidad) * 100)
                         : 0;
                     const barWidth = Math.min(100, Math.max(0, ocupacionPct));
-                    const barColorClass =
-                      row.totalHoy === 0
-                        ? 'bg-zinc-300 dark:bg-zinc-700'
-                        : ocupacionPct >= 90
-                        ? 'bg-red-500 dark:bg-red-500'
-                        : ocupacionPct >= 75
-                        ? 'bg-amber-500 dark:bg-amber-500'
-                        : 'bg-emerald-600 dark:bg-emerald-500';
+                    const barColorClass = !hasVisits
+                      ? 'bg-zinc-300 dark:bg-zinc-700'
+                      : ocupacionPct >= 90
+                      ? 'bg-red-500 dark:bg-red-500'
+                      : ocupacionPct >= 75
+                      ? 'bg-amber-500 dark:bg-amber-500'
+                      : 'bg-emerald-600 dark:bg-emerald-500';
+                    const ocupacionTextClass = !hasVisits
+                      ? 'text-zinc-500 dark:text-zinc-400'
+                      : ocupacionPct >= 90
+                      ? 'text-red-600 dark:text-red-400'
+                      : ocupacionPct >= 75
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-emerald-700 dark:text-emerald-400';
 
                     return (
                       <div
                         key={espacio.id}
-                        className="grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_168px] items-center gap-3 md:gap-4 px-5 py-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 transition-colors"
+                        className={`rounded-xl border p-4 flex flex-col justify-between gap-4 transition-colors ${
+                          isLeader
+                            ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/70'
+                            : hasVisits
+                            ? 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                            : 'bg-zinc-50/60 dark:bg-zinc-950/40 border-zinc-200/80 dark:border-zinc-800/80'
+                        }`}
                       >
-                        {/* Left: Rank + Room Name + Floor & Status */}
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`inline-flex items-center justify-center min-w-7 h-6 px-1.5 rounded-md text-xs font-bold tabular-nums shrink-0 ${
-                              isLeader
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70'
-                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
-                            }`}
-                          >
-                            #{index + 1}
-                          </span>
-
+                        {/* Top: Rank + Title + Status */}
+                        <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
-                              {espacio.nombre}
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded text-[11px] font-bold tabular-nums shrink-0 ${
+                                  isLeader
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                                }`}
+                              >
+                                #{index + 1}
+                              </span>
+                              <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                                {espacio.nombre}
+                              </h4>
                             </div>
-                            <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
                               <span
                                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${estadoMeta.dotClass}`}
-                                title={estadoMeta.label}
-                                aria-label={estadoMeta.label}
                               />
                               <span className="truncate">{espacio.nivel_piso}</span>
                               <span className="text-zinc-300 dark:text-zinc-700">·</span>
                               <span className="truncate">{estadoMeta.label}</span>
                             </div>
                           </div>
+
+                          <span
+                            className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums border shrink-0 ${
+                              hasVisits
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                            }`}
+                          >
+                            {row.participacionPct}% del día
+                          </span>
                         </div>
 
-                        {/* Middle: Occupancy Progress Bar */}
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="flex-1 h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                        {/* Middle: Hero Metric */}
+                        <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                          <div className="flex items-baseline gap-1.5">
+                            <span
+                              className={`text-2xl font-bold tracking-tight ${
+                                hasVisits
+                                  ? 'text-zinc-900 dark:text-zinc-50'
+                                  : 'text-zinc-400 dark:text-zinc-600'
+                              }`}
+                            >
+                              {row.totalHoy}
+                            </span>
+                            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                              {row.totalHoy === 1 ? 'visita' : 'visitas'}
+                            </span>
+                          </div>
+                          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                            Capacidad{' '}
+                            <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
+                              {row.capacidad}
+                            </strong>
+                          </span>
+                        </div>
+
+                        {/* Bottom: Occupancy Bar */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] tabular-nums">
+                            <span className="text-zinc-500 dark:text-zinc-400">
+                              Ocupación diaria
+                            </span>
+                            <span className={`font-semibold ${ocupacionTextClass}`}>
+                              {ocupacionPct}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
                               style={{ width: `${barWidth}%` }}
                             />
                           </div>
-                          <span className="w-10 text-right text-xs font-medium tabular-nums text-zinc-600 dark:text-zinc-400 shrink-0">
-                            {ocupacionPct}%
-                          </span>
-                        </div>
-
-                        {/* Right: Visits / Capacity + Share Pill */}
-                        <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 tabular-nums">
-                          <div className="text-left md:text-right">
-                            <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
-                              {row.totalHoy}
-                            </span>
-                            <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                              {' '}
-                              / {row.capacidad}
-                            </span>
-                          </div>
-
-                          <span
-                            className={`inline-flex items-center justify-center min-w-12 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                              row.totalHoy > 0
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
-                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
-                            }`}
-                          >
-                            {row.participacionPct}%
-                          </span>
                         </div>
                       </div>
                     );
                   })}
                 </div>
 
-                <div className="px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs tabular-nums">
+                <div className="px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
                   <span className="font-medium text-zinc-600 dark:text-zinc-400">
-                    Total Consolidado
+                    Consolidado del Complejo
                   </span>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    {kpis.totalPublicoHoy}{' '}
-                    {kpis.totalPublicoHoy === 1 ? 'visita' : 'visitas'} ·{' '}
-                    {kpis.capacidadTotal} cupos ({kpis.ocupacionGlobalPct}%)
-                  </span>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="text-zinc-600 dark:text-zinc-400">
+                      Visitas:{' '}
+                      <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {kpis.totalPublicoHoy}
+                      </strong>
+                    </span>
+                    <span className="text-zinc-600 dark:text-zinc-400">
+                      Capacidad:{' '}
+                      <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {kpis.capacidadTotal} cupos
+                      </strong>
+                    </span>
+                    <span className="text-zinc-600 dark:text-zinc-400">
+                      Ocupación:{' '}
+                      <strong className="font-semibold text-emerald-700 dark:text-emerald-400">
+                        {kpis.ocupacionGlobalPct}%
+                      </strong>
+                    </span>
+                  </div>
                 </div>
               </div>
             </>
