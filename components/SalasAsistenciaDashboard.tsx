@@ -21,6 +21,7 @@ export type SalasAsistenciaMode = 'jornada_actual' | 'total_hoy';
 
 export interface SalasAsistenciaDashboardProps {
   mode: SalasAsistenciaMode;
+  refreshKey?: number;
 }
 
 type EstadoOperativoKey = 'operativo' | 'en_mantenimiento' | 'fuera_de_servicio';
@@ -547,13 +548,13 @@ async function loadDashboardSnapshot(): Promise<{
 
 export function SalasAsistenciaDashboard({
   mode,
+  refreshKey,
 }: SalasAsistenciaDashboardProps) {
   const [espacios, setEspacios] = useState<EspacioNormalized[]>([]);
   const [actividadHoy, setActividadHoy] = useState<ActividadHoyNormalized | null>(null);
   const [asistentes, setAsistentes] = useState<AsistentesNormalized | null>(null);
   const [chileTime, setChileTime] = useState<ChileDateTime | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
 
   useEffect(() => {
@@ -580,27 +581,22 @@ export function SalasAsistenciaDashboard({
     []
   );
 
+  const cargarDatos = useCallback(async () => {
+    const snapshot = await loadDashboardSnapshot();
+    applySnapshot(snapshot);
+  }, [applySnapshot]);
+
   useEffect(() => {
     let cancelled = false;
-    void loadDashboardSnapshot().then((snapshot) => {
+    void Promise.resolve().then(() => {
       if (!cancelled) {
-        applySnapshot(snapshot);
+        return cargarDatos();
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [applySnapshot]);
-
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const snapshot = await loadDashboardSnapshot();
-      applySnapshot(snapshot);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [applySnapshot]);
+  }, [cargarDatos, refreshKey]);
 
   const effectiveChile = chileTime ?? FALLBACK_CHILE_TIME;
 
@@ -827,116 +823,8 @@ export function SalasAsistenciaDashboard({
     [rankedRowsHoy]
   );
 
-  const title = 'Salas Activas Ahora';
-  const subtitle =
-    asistentes && !asistentes.sinTurnosDisponibles && asistentes.horaInicio
-      ? `Monitoreo en vivo por espacio · Turno ${asistentes.horaInicio}–${asistentes.horaFin}`
-      : 'Monitoreo en vivo de ocupación, estado operativo y colación por espacio';
-
   return (
     <section className="space-y-6">
-      {/* Header */}
-      {mode === 'jornada_actual' ? (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              {title}
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {subtitle}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Chile Clock */}
-            <div
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs"
-              aria-label="Reloj Chile"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                Chile
-              </span>
-              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-                {effectiveChile.fecha} · {effectiveChile.hora}:{effectiveChile.segundos}
-              </span>
-            </div>
-
-            {/* Manual Refresh */}
-            <button
-              type="button"
-              onClick={() => void handleRefresh()}
-              disabled={refreshing || loading}
-              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer shadow-xs"
-            >
-              <svg
-                className={`w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300 ${
-                  refreshing ? 'animate-spin' : ''
-                }`}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
-              <span>{refreshing ? 'Actualizando...' : 'Actualizar'}</span>
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">
-            Consolidado ejecutivo de asistencia diaria
-          </p>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Chile Time */}
-            <div
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs"
-              aria-label="Reloj Chile"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-medium text-zinc-500 dark:text-zinc-400 hidden sm:inline">
-                Chile
-              </span>
-              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-                {effectiveChile.hora}:{effectiveChile.segundos}
-              </span>
-            </div>
-
-            {/* Compact Manual Refresh */}
-            <button
-              type="button"
-              onClick={() => void handleRefresh()}
-              disabled={refreshing || loading}
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer shadow-xs"
-            >
-              <svg
-                className={`w-3 h-3 text-zinc-600 dark:text-zinc-300 ${
-                  refreshing ? 'animate-spin' : ''
-                }`}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
-              <span>{refreshing ? 'Actualizando...' : 'Actualizar'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Defensive partial-API warnings */}
       {warnings.length > 0 && (
         <div
