@@ -281,6 +281,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [globalRefreshKey, setGlobalRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -764,23 +765,41 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               </div>
             </div>
 
-            {canManageAttendance && (
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setQuickEntryOpen(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
-                title="Abrir Ingreso Rápido (F2 o Alt+N)"
+                onClick={() => {
+                  setGlobalRefreshKey((prev) => prev + 1);
+                  void cargarAsistentes(turnoSeleccionado);
+                }}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
+                title="Actualizar datos"
               >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                <svg className="w-4 h-4 shrink-0 text-zinc-600 dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
                 </svg>
-                <span className="hidden xs:inline sm:inline">Ingreso Rápido</span>
-                <span className="sm:hidden">Ingreso</span>
-                <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white/15 rounded">
-                  F2
-                </kbd>
+                <span>Actualizar</span>
               </button>
-            )}
+
+              {canManageAttendance && (
+                <button
+                  type="button"
+                  onClick={() => setQuickEntryOpen(true)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
+                  title="Abrir Ingreso Rápido (F2 o Alt+N)"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                  <span className="hidden xs:inline sm:inline">Ingreso Rápido</span>
+                  <span className="sm:hidden">Ingreso</span>
+                  <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white/15 rounded">
+                    F2
+                  </kbd>
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
@@ -925,9 +944,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'guia_uso' && canViewSection('guia_uso') ? (
             <GuiaUsoPanel />
           ) : effectiveActiveSection === 'salas_en_vivo' && canViewSection('salas_en_vivo') ? (
-            <SalasAsistenciaDashboard mode="jornada_actual" />
+            <SalasAsistenciaDashboard mode="jornada_actual" refreshKey={globalRefreshKey} />
           ) : effectiveActiveSection === 'resumen_asistencia_hoy' && canViewSection('resumen_asistencia_hoy') ? (
-            <SalasAsistenciaDashboard mode="total_hoy" />
+            <SalasAsistenciaDashboard mode="total_hoy" refreshKey={globalRefreshKey} />
           ) : (effectiveActiveSection === 'asistencia' && canViewSection('asistencia')) ||
             (effectiveActiveSection === 'cupos' && canViewSection('cupos')) ? (
             <>
