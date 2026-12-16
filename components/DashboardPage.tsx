@@ -23,6 +23,7 @@ import ActividadHoyPanel from './ActividadHoyPanel';
 import RolesPermisosPanel from './RolesPermisosPanel';
 import CorreoPanel from './CorreoPanel';
 import GuiaUsoPanel from './GuiaUsoPanel';
+import SalasAsistenciaDashboard from './SalasAsistenciaDashboard';
 import type { AuthUser } from '@/lib/auth';
 import {
   ALL_MODULES,
@@ -79,6 +80,7 @@ interface EspacioSelectorInfo {
   id: number;
   nombre: string;
   tipo?: string | null;
+  capacidad_default?: number | null;
   nivel_piso?: string | number | null;
   estado_operativo?: string | null;
   es_multiproposito?: number | null;
@@ -665,7 +667,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   }, [asistencias, attSortKey, attSortDir]);
 
   const cuposUsados = turno.presente;
-  const cuposMax = turno.maximo;
+  const cuposMax =
+    selectedEspacio?.capacidad_default && selectedEspacio.capacidad_default > 0
+      ? selectedEspacio.capacidad_default
+      : turno.maximo;
   const cuposDisponibles = Math.max(0, cuposMax - cuposUsados);
   const lleno = cuposUsados >= cuposMax;
   const occupancyPct = Math.min(100, cuposMax > 0 ? Math.round((cuposUsados / cuposMax) * 100) : 0);
@@ -900,6 +905,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             />
           ) : effectiveActiveSection === 'guia_uso' && canViewSection('guia_uso') ? (
             <GuiaUsoPanel />
+          ) : effectiveActiveSection === 'salas_en_vivo' && canViewSection('salas_en_vivo') ? (
+            <SalasAsistenciaDashboard mode="jornada_actual" />
+          ) : effectiveActiveSection === 'resumen_asistencia_hoy' && canViewSection('resumen_asistencia_hoy') ? (
+            <SalasAsistenciaDashboard mode="total_hoy" />
           ) : (effectiveActiveSection === 'asistencia' && canViewSection('asistencia')) ||
             (effectiveActiveSection === 'cupos' && canViewSection('cupos')) ? (
             <>
@@ -1359,7 +1368,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         <QuickEntryModal
           isOpen={quickEntryOpen}
           onClose={() => setQuickEntryOpen(false)}
-          turno={turno}
+          turno={{ ...turno, maximo: cuposMax }}
           turnoSeleccionado={turnoSeleccionado}
           onRegistered={() => cargarAsistentes(turnoSeleccionado)}
           espacioNombre={selectedEspacio?.nombre}
