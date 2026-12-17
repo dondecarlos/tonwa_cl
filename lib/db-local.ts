@@ -1,7 +1,7 @@
 // Capa de acceso a datos compatible con Cloudflare D1 (producción) y fallback en memoria (desarrollo local)
 
 import { eq, and, desc, lt, ne, sql } from 'drizzle-orm';
-import { getDb, type DB } from './db';
+import { getDb, getDbAsync, type DB } from './db';
 import { alumnos, turnos, asistencias } from './schema';
 import { obtenerCapacidadMaxima, obtenerConfigHorarios, type ConfigHorarios } from './parametros';
 import {
@@ -296,6 +296,32 @@ export async function cerrarTurnosVencidos(): Promise<number> {
     }
   }
   return cerrados;
+}
+
+/**
+ * Cierra automáticamente asistencias abiertas (`estado = 'presente'` sin `salida`)
+ * cuyos turnos ya finalizaron según la fecha y hora actuales de Chile,
+ * asignando como `salida` la `horaFin` del turno correspondiente.
+ */
+export async function finalizarAsistenciasVencidasChile(): Promise<void> {
+  try {
+    const { fecha, hora } = obtenerFechaHoraChile();
+    const db = await getDbAsync();
+    await db.run(sql`
+      UPDATE asistencias
+      SET salida = (SELECT t.horaFin FROM turnos t WHERE t.id = asistencias.turnoId),
+          updatedAt = CURRENT_TIMESTAMP
+      WHERE estado = 'presente'
+        AND (salida IS NULL OR TRIM(salida) = '')
+        AND turnoId IN (
+          SELECT id FROM turnos
+          WHERE fecha < ${fecha}
+             OR (fecha = ${fecha} AND horaFin <= ${hora})
+        )
+    `);
+  } catch (error) {
+    console.error('Error en finalizarAsistenciasVencidasChile:', error);
+  }
 }
 
 function resolverBloqueHorario(

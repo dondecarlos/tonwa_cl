@@ -2,12 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { validarRut } from '@/lib/rut';
 import {
+  actualizarAsistencia,
   buscarAlumnoPorRut,
   crearAlumno,
   registrarAsistencia,
   obtenerAsistenciasPorTurno,
   resolverTurnoActualChile,
+  finalizarAsistenciasVencidasChile,
 } from '@/lib/db-local';
+
+function minutosDesdeHHMM(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map((v) => Number(v));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+}
 
 // GET /api/asistentes
 // Obtener asistencias del turno actual (o especificado en ?turno=HH:MM y opcional ?espacioId=)
@@ -17,6 +25,8 @@ export async function GET(req: NextRequest) {
     if (!sessionUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
+
+    await finalizarAsistenciasVencidasChile();
 
     const { searchParams } = new URL(req.url);
     const turnoParam = searchParams.get('turno');
@@ -108,6 +118,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await finalizarAsistenciasVencidasChile();
+
     const body = await req.json();
     const { rut, nombre, edad, turno: horaInicio, espacio_id, espacio_nombre } = body ?? {};
 
@@ -198,22 +210,53 @@ export async function POST(req: NextRequest) {
       alumno = await crearAlumno(rutLimpio, nombre.trim(), edadNum);
     }
 
-    // Evitar doble presencia simultánea en el mismo turno (en cualquier espacio)
-    const asistenciaActiva = asistenciasTurno.find(
-      (a) => a.alumnoId === alumno!.id && a.estado === 'presente'
-    );
+    // Evitar doble presencia simultánea en el mismo turno vigente (sin salida registrada)
+    // Regla operativa: si faltan <= 15 min para el fin del turno (inicio de la siguiente clase)
+    // y el alumno cambia a OTRA sala, se cierra automáticamente su sala anterior y se permite el ingreso.
+    const turnoVigente =
+      turno.fecha === evaluacion.fechaChile &&
+      turno.horaFin > evaluacion.horaActualChile;
+    const asistenciaActiva = turnoVigente
+      ? asistenciasTurno.find(
+          (a) =>
+            a.alumnoId === alumno!.id &&
+            a.estado === 'presente' &&
+            (!a.salida || a.salida.trim() === '')
+        )
+      : undefined;
     if (asistenciaActiva) {
       const existingSpace =
         asistenciaActiva.espacio_nombre?.trim() ||
         (asistenciaActiva.espacio_id
           ? `espacio #${asistenciaActiva.espacio_id}`
           : 'Sala de Máquinas');
-      return NextResponse.json(
-        {
-          error: `El alumno ya está presente en ${existingSpace}. Debe registrar salida antes de ingresar a otra sala.`,
-        },
-        { status: 409 }
-      );
+      const mismaSala =
+        espacioIdNormalizado !== null &&
+        asistenciaActiva.espacio_id !== null &&
+        asistenciaActiva.espacio_id === espacioIdNormalizado;
+      const minutosRestantesTurno =
+        minutosDesdeHHMM(turno.horaFin) - minutosDesdeHHMM(evaluacion.horaActualChile);
+
+      if (!mismaSala && minutosRestantesTurno >= 0 && minutosRestantesTurno <= 15) {
+        await actualizarAsistencia(asistenciaActiva.id, {
+          salida: evaluacion.horaActualChile,
+        });
+      } else if (mismaSala) {
+        return NextResponse.json(
+          {
+            error: `El alumno ya está presente en ${existingSpace}.`,
+          },
+          { status: 409 }
+        );
+      } else {
+        const faltanParaVentana = Math.max(1, minutosRestantesTurno - 15);
+        return NextResponse.json(
+          {
+            error: `El alumno ya está presente en ${existingSpace}. Podrá inscribirse en otra sala desde 15 minutos antes del siguiente turno (en ${faltanParaVentana} min) o registrando salida.`,
+          },
+          { status: 409 }
+        );
+      }
     }
 
     // Registrar asistencia
