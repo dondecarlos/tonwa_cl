@@ -893,8 +893,13 @@ export default function MantenedorIngresosPanel({
               ) : (
                 sortedIngresos.map((row) => {
                   const turnoFinalizado = isTurnoFinalizado(row);
+                  const salidaHHMM = row.salida ? formatHoraDisplay(row.salida) : '';
+                  const salidaYaOcurrio =
+                    Boolean(row.salida) &&
+                    (row.fecha < hoyChile ||
+                      (row.fecha === hoyChile && /^\d{2}:\d{2}$/.test(salidaHHMM) && salidaHHMM <= horaChile));
                   const isPresenteFinalizado =
-                    row.estado === 'presente' && (Boolean(row.salida) || turnoFinalizado);
+                    row.estado === 'presente' && (salidaYaOcurrio || turnoFinalizado);
                   const estadoMeta = isPresenteFinalizado
                     ? {
                         label: 'Finalizado',
@@ -902,12 +907,19 @@ export default function MantenedorIngresosPanel({
                           'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
                         dotClass: 'bg-zinc-400 dark:bg-zinc-500',
                       }
+                    : row.estado === 'presente'
+                    ? {
+                        label: 'En curso',
+                        badgeClass:
+                          'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+                        dotClass: 'bg-emerald-500',
+                      }
                     : ESTADO_META[row.estado];
                   const salidaDisplay = isPresenteFinalizado
                     ? formatHoraDisplay(row.salida || row.horaFin || null)
-                    : formatHoraDisplay(row.salida);
+                    : '—';
                   const puedeMarcarSalida =
-                    row.estado === 'presente' && !row.salida && !turnoFinalizado;
+                    row.estado === 'presente' && !salidaYaOcurrio && !turnoFinalizado;
                   const isExiting = exitingId === row.id;
                   const turnoTexto =
                     row.horaInicio && row.horaFin
