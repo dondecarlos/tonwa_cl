@@ -1383,7 +1383,25 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                               {formatHora(row.entrada)}
                             </td>
                             <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                              {salidaDisplay}
+                              {isPresenteActivo ? (
+                                <span
+                                  title={`Finaliza automáticamente a las ${turno.horaFin || shiftCountdown.nextHour}`}
+                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${
+                                    shiftCountdown.mins < 15
+                                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'
+                                      : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                                      shiftCountdown.mins < 15 ? 'bg-amber-500' : 'bg-emerald-500'
+                                    }`}
+                                  />
+                                  {shiftCountdown.label}
+                                </span>
+                              ) : (
+                                salidaDisplay
+                              )}
                             </td>
                             <td className="px-5 py-3.5 text-sm whitespace-nowrap">
                               <span
