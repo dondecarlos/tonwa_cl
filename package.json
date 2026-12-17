@@ -10,7 +10,8 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy"
+    "deploy:vinext": "vinext-cloudflare deploy",
+    "deploy:cf": "NODE_ENV=production npm run build:vinext && rm -rf dist-cf/bundle dist-cf/assets && cp -R .cloudflare/output/v1/workers/default/bundle dist-cf/bundle && cp -R .cloudflare/output/v1/workers/default/assets dist-cf/assets && rm -rf .cloudflare/output && npx wrangler deploy"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
