@@ -175,8 +175,39 @@ export default function MantenedorIngresosPanel({
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
   const [exitingId, setExitingId] = useState<number | null>(null);
+  const [clockTick, setClockTick] = useState<number>(() => Date.now());
 
-  const { fecha: hoyChile, hora: horaChile } = obtenerFechaHoraChile();
+  useEffect(() => {
+    const interval = setInterval(() => setClockTick(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const { fecha: hoyChile, hora: horaChile } = obtenerFechaHoraChile(new Date(clockTick));
+
+  const getCountdownParaTurno = (row: IngresoRow): { label: string; mins: number } | null => {
+    if (!row.fecha || row.fecha !== hoyChile || !row.horaInicio || !row.horaFin) return null;
+    if (row.horaInicio > horaChile || row.horaFin <= horaChile) return null;
+    const [endH, endM] = row.horaFin.split(':').map(Number);
+    if (!Number.isFinite(endH) || !Number.isFinite(endM)) return null;
+    const now = new Date(clockTick);
+    const chileParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Santiago',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const curH = Number(chileParts.find((p) => p.type === 'hour')?.value ?? '0');
+    const curM = Number(chileParts.find((p) => p.type === 'minute')?.value ?? '0');
+    const curS = Number(chileParts.find((p) => p.type === 'second')?.value ?? '0');
+    const remainingSecs = Math.max(0, endH * 3600 + endM * 60 - (curH * 3600 + curM * 60 + curS));
+    const mins = Math.floor(remainingSecs / 60);
+    const secs = remainingSecs % 60;
+    return {
+      mins,
+      label: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+    };
+  };
 
   const isTurnoFinalizado = (row: IngresoRow): boolean =>
     Boolean(row.fecha) &&
@@ -918,6 +949,10 @@ export default function MantenedorIngresosPanel({
                   const salidaDisplay = isPresenteFinalizado
                     ? formatHoraDisplay(row.salida || row.horaFin || null)
                     : '—';
+                  const countdownActivo =
+                    row.estado === 'presente' && !isPresenteFinalizado
+                      ? getCountdownParaTurno(row)
+                      : null;
                   const puedeMarcarSalida =
                     row.estado === 'presente' && !salidaYaOcurrio && !turnoFinalizado;
                   const isExiting = exitingId === row.id;
@@ -960,7 +995,25 @@ export default function MantenedorIngresosPanel({
                         {formatHoraDisplay(row.entrada)}
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {salidaDisplay}
+                        {countdownActivo ? (
+                          <span
+                            title={`Finaliza automáticamente a las ${row.horaFin}`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${
+                              countdownActivo.mins < 15
+                                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'
+                                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                                countdownActivo.mins < 15 ? 'bg-amber-500' : 'bg-emerald-500'
+                              }`}
+                            />
+                            {countdownActivo.label}
+                          </span>
+                        ) : (
+                          salidaDisplay
+                        )}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span
