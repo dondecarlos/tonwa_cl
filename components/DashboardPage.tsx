@@ -1341,16 +1341,23 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                         </tr>
                       ) : (
                         sortedAsistencias.map((row) => {
+                          const salidaHHMM = row.salida ? formatHora(row.salida) : '';
+                          const salidaYaOcurrio =
+                            Boolean(row.salida) &&
+                            (turno.fecha < hoyChile ||
+                              (turno.fecha === hoyChile && /^\d{2}:\d{2}$/.test(salidaHHMM) && salidaHHMM <= horaChile));
                           const isPresenteFinalizado =
                             row.estado === 'presente' &&
-                            (Boolean(row.salida) || turnoActualFinalizado);
+                            (salidaYaOcurrio || turnoActualFinalizado);
                           const isPresenteActivo =
                             row.estado === 'presente' && !isPresenteFinalizado;
                           const salidaDisplay = isPresenteFinalizado
                             ? formatHora(row.salida || turno.horaFin || null)
-                            : formatHora(row.salida);
+                            : '—';
                           const estadoLabel = isPresenteFinalizado
                             ? 'Finalizado'
+                            : isPresenteActivo
+                            ? 'En curso'
                             : row.estado;
 
                           return (
