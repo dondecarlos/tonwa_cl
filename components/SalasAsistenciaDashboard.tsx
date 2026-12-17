@@ -1450,7 +1450,7 @@ export function SalasAsistenciaDashboard({
                   <div className="flex items-center gap-2 text-xs tabular-nums">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {kpis.salasConActividad} con visitas
+                      {kpis.salasConPublicoHoy} con visitas
                     </span>
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
                       {rankedRowsHoy.length}{' '}

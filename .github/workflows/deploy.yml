@@ -1,0 +1,45 @@
+name: Deploy Tonwa Gym to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript & Lint check
+        run: npx tsc --noEmit && npm run lint
+
+      - name: Build vinext & sync dist-cf
+        env:
+          NODE_ENV: production
+        run: |
+          npm run build:vinext
+          rm -rf dist-cf/bundle dist-cf/assets
+          cp -R .cloudflare/output/v1/workers/default/bundle dist-cf/bundle
+          cp -R .cloudflare/output/v1/workers/default/assets dist-cf/assets
+          rm -rf .cloudflare/output
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

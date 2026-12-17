@@ -26,6 +26,7 @@ export interface InventarioItem {
   codigo: string;
   nombre: string;
   categoria: CategoriaInsumo;
+  centro_costo_codigo?: string;
   stock_total: number;
   stock_disponible: number;
   stock_en_uso: number;
