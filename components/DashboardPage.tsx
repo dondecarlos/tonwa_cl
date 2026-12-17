@@ -27,6 +27,7 @@ import SalasAsistenciaDashboard from './SalasAsistenciaDashboard';
 import MantenedorIngresosPanel from './MantenedorIngresosPanel';
 import MantenedorRegistrosPanel from './MantenedorRegistrosPanel';
 import type { AuthUser } from '@/lib/auth';
+import { obtenerFechaHoraChile } from '@/lib/chile-time';
 import {
   ALL_MODULES,
   getDefaultPermisosPorRol,
@@ -250,9 +251,19 @@ function formatFechaActualLarga(): string {
 
 function formatHora(iso: string | null): string {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const trimmed = iso.trim();
+  if (!trimmed) return '—';
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    return trimmed.slice(0, 5);
+  }
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return trimmed;
+  return d.toLocaleTimeString('es-CL', {
+    timeZone: 'America/Santiago',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 }
 
 function toDatetimeLocal(iso: string | null): string {
@@ -697,6 +708,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const lleno = cuposUsados >= cuposMax;
   const occupancyPct = Math.min(100, cuposMax > 0 ? Math.round((cuposUsados / cuposMax) * 100) : 0);
   const showManagementControls = effectiveActiveSection === 'asistencia' && canManageAttendance;
+  const { fecha: hoyChile, hora: horaChile } = obtenerFechaHoraChile();
+  const turnoActualFinalizado =
+    Boolean(turno.fecha) &&
+    (turno.fecha < hoyChile ||
+      (turno.fecha === hoyChile && Boolean(turno.horaFin) && turno.horaFin <= horaChile));
 
   const sectionTitle = SECTION_TITLES[effectiveActiveSection] ?? 'Cupos en Curso';
 
@@ -1324,7 +1340,20 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                           </td>
                         </tr>
                       ) : (
-                        sortedAsistencias.map((row) => (
+                        sortedAsistencias.map((row) => {
+                          const isPresenteFinalizado =
+                            row.estado === 'presente' &&
+                            (Boolean(row.salida) || turnoActualFinalizado);
+                          const isPresenteActivo =
+                            row.estado === 'presente' && !isPresenteFinalizado;
+                          const salidaDisplay = isPresenteFinalizado
+                            ? formatHora(row.salida || turno.horaFin || null)
+                            : formatHora(row.salida);
+                          const estadoLabel = isPresenteFinalizado
+                            ? 'Finalizado'
+                            : row.estado;
+
+                          return (
                           <tr
                             key={row.id}
                             className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
@@ -1347,22 +1376,22 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                               {formatHora(row.entrada)}
                             </td>
                             <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                              {formatHora(row.salida)}
+                              {salidaDisplay}
                             </td>
                             <td className="px-5 py-3.5 text-sm whitespace-nowrap">
                               <span
                                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
-                                  row.estado === 'presente'
+                                  isPresenteActivo
                                     ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
-                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
                                 }`}
                               >
                                 <span
                                   className={`w-1.5 h-1.5 rounded-full ${
-                                    row.estado === 'presente' ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                                    isPresenteActivo ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
                                   }`}
                                 />
-                                {row.estado}
+                                {estadoLabel}
                               </span>
                             </td>
                             {showManagementControls && (
@@ -1392,7 +1421,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                               </td>
                             )}
                           </tr>
-                        ))
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -1564,16 +1594,18 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Hora de Salida
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditSalida(toDatetimeLocal(new Date().toISOString()));
-                      setEditEstado('retirado');
-                    }}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium cursor-pointer"
-                  >
-                    Marcar salida ahora
-                  </button>
+                  {editing.estado === 'presente' && !editing.salida && !turnoActualFinalizado && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditSalida(toDatetimeLocal(new Date().toISOString()));
+                        setEditEstado('retirado');
+                      }}
+                      className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium cursor-pointer"
+                    >
+                      Marcar salida ahora
+                    </button>
+                  )}
                 </div>
                 <input
                   type="datetime-local"

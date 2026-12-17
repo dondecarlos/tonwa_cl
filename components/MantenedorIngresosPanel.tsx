@@ -176,7 +176,12 @@ export default function MantenedorIngresosPanel({
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
   const [exitingId, setExitingId] = useState<number | null>(null);
 
-  const hoyChile = obtenerFechaChileHoy();
+  const { fecha: hoyChile, hora: horaChile } = obtenerFechaHoraChile();
+
+  const isTurnoFinalizado = (row: IngresoRow): boolean =>
+    Boolean(row.fecha) &&
+    (row.fecha < hoyChile ||
+      (row.fecha === hoyChile && Boolean(row.horaFin) && row.horaFin <= horaChile));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -887,7 +892,22 @@ export default function MantenedorIngresosPanel({
                 </tr>
               ) : (
                 sortedIngresos.map((row) => {
-                  const estadoMeta = ESTADO_META[row.estado];
+                  const turnoFinalizado = isTurnoFinalizado(row);
+                  const isPresenteFinalizado =
+                    row.estado === 'presente' && (Boolean(row.salida) || turnoFinalizado);
+                  const estadoMeta = isPresenteFinalizado
+                    ? {
+                        label: 'Finalizado',
+                        badgeClass:
+                          'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+                        dotClass: 'bg-zinc-400 dark:bg-zinc-500',
+                      }
+                    : ESTADO_META[row.estado];
+                  const salidaDisplay = isPresenteFinalizado
+                    ? formatHoraDisplay(row.salida || row.horaFin || null)
+                    : formatHoraDisplay(row.salida);
+                  const puedeMarcarSalida =
+                    row.estado === 'presente' && !row.salida && !turnoFinalizado;
                   const isExiting = exitingId === row.id;
                   const turnoTexto =
                     row.horaInicio && row.horaFin
@@ -928,7 +948,7 @@ export default function MantenedorIngresosPanel({
                         {formatHoraDisplay(row.entrada)}
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {formatHoraDisplay(row.salida)}
+                        {salidaDisplay}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span
@@ -941,7 +961,7 @@ export default function MantenedorIngresosPanel({
                       {canEdit && (
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {row.estado === 'presente' && (
+                            {puedeMarcarSalida && (
                               <button
                                 type="button"
                                 disabled={isExiting}

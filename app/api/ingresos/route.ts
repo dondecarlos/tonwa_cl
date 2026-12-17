@@ -3,7 +3,10 @@ import { and, desc, eq, type SQL } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { obtenerFechaChileHoy } from '@/lib/chile-time';
 import { getDbAsync, schema } from '@/lib/db';
-import { ensureAsistenciasEspacioColumns } from '@/lib/db-local';
+import {
+  ensureAsistenciasEspacioColumns,
+  finalizarAsistenciasVencidasChile,
+} from '@/lib/db-local';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ESTADOS_VALIDOS = new Set([
@@ -21,6 +24,8 @@ export async function GET(req: NextRequest) {
     if (!sessionUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
+
+    await finalizarAsistenciasVencidasChile();
 
     const { searchParams } = new URL(req.url);
 
