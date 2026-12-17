@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
     await finalizarAsistenciasVencidasChile();
 
     const body = await req.json();
-    const { rut, nombre, edad, turno: horaInicio, espacio_id, espacio_nombre } = body ?? {};
+    const { rut, nombre, edad, sexo, turno: horaInicio, espacio_id, espacio_nombre } = body ?? {};
 
     if (!rut || typeof rut !== 'string') {
       return NextResponse.json({ error: 'RUT requerido' }, { status: 400 });
@@ -207,7 +207,18 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      alumno = await crearAlumno(rutLimpio, nombre.trim(), edadNum);
+      let sexoNormalizado: 'H' | 'M' | null = null;
+      if (sexo !== undefined && sexo !== null && sexo !== '') {
+        if (sexo !== 'H' && sexo !== 'M') {
+          return NextResponse.json(
+            { error: "sexo inválido. Valores permitidos: 'H', 'M' o null" },
+            { status: 400 }
+          );
+        }
+        sexoNormalizado = sexo;
+      }
+
+      alumno = await crearAlumno(rutLimpio, nombre.trim(), edadNum, sexoNormalizado);
     }
 
     // Evitar doble presencia simultánea en el mismo turno vigente (sin salida registrada)

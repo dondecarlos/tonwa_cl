@@ -10,6 +10,8 @@ export interface MantenedorRegistrosPanelProps {
 
 type EstadoRegistro = 'activo' | 'inactivo';
 type EstadoFiltro = 'todos' | EstadoRegistro;
+type SexoRegistro = 'H' | 'M' | null;
+type EstadoAsistencia = 'presente' | 'retirado' | 'ausente' | 'cancelado' | 'error';
 type SortKey = 'rut' | 'nombre' | 'edad' | 'visitas' | 'ultimoIngreso' | 'estado';
 type SortDir = 'asc' | 'desc';
 type PageSizeOption = 25 | 50 | 100;
@@ -17,16 +19,37 @@ type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right';
 
 const PAGE_SIZE_OPTIONS: readonly PageSizeOption[] = [25, 50, 100];
 const DEFAULT_PAGE_SIZE: PageSizeOption = 50;
+const KARDEX_PAGE_SIZE = 10;
 
 interface RegistroRow {
   id: number | null;
   rut: string;
   nombre: string;
   edad: number;
+  sexo: SexoRegistro;
   visitas: number;
   ultimoIngreso: string | null;
   ultimaSala: string | null;
   estado: EstadoRegistro;
+}
+
+interface KardexHistorialItem {
+  id: string;
+  fecha: string;
+  turno: string | null;
+  espacioNombre: string | null;
+  clase: string | null;
+  entrada: string | null;
+  salida: string | null;
+  estado: string;
+  notas: string | null;
+}
+
+interface KardexKpis {
+  totalVisitas: number;
+  salasVisitadas: number;
+  salaFrecuente: string | null;
+  ultimaVisita: string | null;
 }
 
 interface FeedbackState {
@@ -52,9 +75,104 @@ const ESTADO_META: Record<
   },
 };
 
+const SEXO_META: Record<
+  'H' | 'M',
+  { label: string; badgeClass: string }
+> = {
+  H: {
+    label: 'Hombre',
+    badgeClass:
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700',
+  },
+  M: {
+    label: 'Mujer',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60',
+  },
+};
+
+const ASISTENCIA_ESTADO_META: Record<
+  EstadoAsistencia,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  presente: {
+    label: 'Presente',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+    dotClass: 'bg-emerald-500',
+  },
+  retirado: {
+    label: 'Retirado',
+    badgeClass:
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+    dotClass: 'bg-zinc-400 dark:bg-zinc-500',
+  },
+  ausente: {
+    label: 'Ausente',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60',
+    dotClass: 'bg-amber-500',
+  },
+  cancelado: {
+    label: 'Cancelado',
+    badgeClass:
+      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60',
+    dotClass: 'bg-red-500',
+  },
+  error: {
+    label: 'Error',
+    badgeClass:
+      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60',
+    dotClass: 'bg-red-500',
+  },
+};
+
 function normalizarEstado(raw: unknown): EstadoRegistro {
   const val = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   return val === 'inactivo' ? 'inactivo' : 'activo';
+}
+
+function normalizarSexo(raw: unknown): SexoRegistro {
+  if (typeof raw !== 'string') return null;
+  const val = raw.trim().toUpperCase();
+  if (val === 'H' || val === 'HOMBRE' || val === 'MASCULINO') return 'H';
+  if (val === 'M' || val === 'MUJER' || val === 'FEMENINO') return 'M';
+  return null;
+}
+
+function getAsistenciaEstadoMeta(raw: string): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+} {
+  const val = raw.trim().toLowerCase() as EstadoAsistencia;
+  if (val in ASISTENCIA_ESTADO_META) {
+    return ASISTENCIA_ESTADO_META[val];
+  }
+  return {
+    label: raw.trim() || 'Registrado',
+    badgeClass:
+      'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+    dotClass: 'bg-zinc-400 dark:bg-zinc-500',
+  };
+}
+
+function formatHoraDisplay(raw: string | null): string {
+  if (!raw) return '—';
+  const trimmed = raw.trim();
+  if (!trimmed) return '—';
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    return trimmed.slice(0, 5);
+  }
+  const localMatch = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})(?::\d{2})?$/.exec(trimmed);
+  if (localMatch) {
+    return localMatch[1];
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return obtenerFechaHoraChile(parsed).hora;
+  }
+  return trimmed;
 }
 
 function formatFechaDisplay(fecha: string): string {
@@ -256,10 +374,86 @@ function normalizeRegistroRow(raw: Record<string, unknown>): RegistroRow {
     rut: String(raw.rut ?? '').trim(),
     nombre: String(raw.nombre ?? '').trim(),
     edad: Number.isFinite(rawEdad) ? rawEdad : 0,
+    sexo: normalizarSexo(raw.sexo ?? raw.genero),
     visitas: Number.isFinite(rawVisitas) && rawVisitas >= 0 ? rawVisitas : 0,
     ultimoIngreso: extractUltimoIngreso(raw),
     ultimaSala: ultimaSala || null,
     estado: normalizarEstado(raw.estado),
+  };
+}
+
+function pickFirstString(
+  obj: Record<string, unknown>,
+  keys: readonly string[]
+): string | null {
+  for (const key of keys) {
+    const val = obj[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return null;
+}
+
+function normalizeKardexItem(
+  raw: Record<string, unknown>,
+  index: number
+): KardexHistorialItem {
+  const entradaRaw = pickFirstString(raw, [
+    'entrada',
+    'horaEntrada',
+    'hora_entrada',
+    'checkin',
+  ]);
+  const salidaRaw = pickFirstString(raw, [
+    'salida',
+    'horaSalida',
+    'hora_salida',
+    'checkout',
+  ]);
+
+  let fecha =
+    pickFirstString(raw, ['fecha', 'turnoFecha', 'turno_fecha', 'fechaVisita']) ?? '';
+  if (!fecha && entradaRaw && /^\d{4}-\d{2}-\d{2}/.test(entradaRaw)) {
+    fecha = entradaRaw.slice(0, 10);
+  }
+
+  const turnoDirect = pickFirstString(raw, ['turno', 'turnoNombre', 'horario', 'bloque']);
+  const horaInicio = pickFirstString(raw, ['horaInicio', 'hora_inicio']);
+  const horaFin = pickFirstString(raw, ['horaFin', 'hora_fin']);
+  const turno =
+    turnoDirect ??
+    (horaInicio && horaFin ? `${horaInicio} – ${horaFin}` : horaInicio ?? null);
+
+  const espacioNombre = pickFirstString(raw, [
+    'espacioNombre',
+    'espacio_nombre',
+    'espacio',
+    'sala',
+    'salaNombre',
+  ]);
+  const clase = pickFirstString(raw, [
+    'clase',
+    'claseNombre',
+    'actividad',
+    'tipoClase',
+    'profesorNombre',
+    'profesor_nombre',
+  ]);
+  const estado = pickFirstString(raw, ['estado']) ?? 'presente';
+  const notas = pickFirstString(raw, ['notas', 'observaciones', 'detalle']);
+
+  const rawId = raw.id ?? raw.asistenciaId ?? index;
+  return {
+    id: `${String(rawId)}-${index}`,
+    fecha,
+    turno,
+    espacioNombre,
+    clase,
+    entrada: entradaRaw,
+    salida: salidaRaw,
+    estado,
+    notas,
   };
 }
 
@@ -325,9 +519,21 @@ export default function MantenedorRegistrosPanel({
   const [editingRow, setEditingRow] = useState<RegistroRow | null>(null);
   const [editNombre, setEditNombre] = useState<string>('');
   const [editEdad, setEditEdad] = useState<string>('');
+  const [editSexo, setEditSexo] = useState<SexoRegistro>(null);
   const [editEstado, setEditEstado] = useState<EstadoRegistro>('activo');
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
+
+  const [kardexRow, setKardexRow] = useState<RegistroRow | null>(null);
+  const [kardexPage, setKardexPage] = useState<number>(1);
+  const [kardexReloadTick, setKardexReloadTick] = useState<number>(0);
+  const [kardexLoading, setKardexLoading] = useState<boolean>(false);
+  const [kardexError, setKardexError] = useState<string | null>(null);
+  const [kardexPersona, setKardexPersona] = useState<RegistroRow | null>(null);
+  const [kardexKpis, setKardexKpis] = useState<KardexKpis | null>(null);
+  const [kardexHistorial, setKardexHistorial] = useState<KardexHistorialItem[]>([]);
+  const [kardexTotal, setKardexTotal] = useState<number>(0);
+  const [kardexTotalPages, setKardexTotalPages] = useState<number>(1);
 
   useEffect(() => {
     const trimmed = busqueda.trim();
@@ -447,15 +653,222 @@ export default function MantenedorRegistrosPanel({
   }, [estadoFiltro, debouncedQuery, page, pageSize, sortKey, sortDir, refreshKey, reloadTick]);
 
   useEffect(() => {
-    if (!editingRow) return;
+    if (!editingRow && !kardexRow) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !savingEdit) {
+      if (e.key !== 'Escape') return;
+      if (editingRow && !savingEdit) {
         setEditingRow(null);
+      } else if (kardexRow) {
+        setKardexRow(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [editingRow, savingEdit]);
+  }, [editingRow, savingEdit, kardexRow]);
+
+  useEffect(() => {
+    if (!kardexRow) return;
+
+    const targetRow = kardexRow;
+    const controller = new AbortController();
+    let active = true;
+
+    async function fetchKardexHistorial() {
+      await Promise.resolve();
+      if (!active || controller.signal.aborted) return;
+      setKardexLoading(true);
+      setKardexError(null);
+
+      try {
+        const res = await fetch(
+          `/api/registros/${encodeURIComponent(targetRow.rut)}/historial?page=${kardexPage}&pageSize=${KARDEX_PAGE_SIZE}`,
+          {
+            cache: 'no-store',
+            signal: controller.signal,
+          }
+        );
+        const data = (await res.json()) as Record<string, unknown>;
+        if (!res.ok) {
+          const errMsg =
+            typeof data.error === 'string' && data.error.trim()
+              ? data.error
+              : 'No se pudo cargar la ficha Kardex';
+          throw new Error(errMsg);
+        }
+
+        const rawPersona =
+          (data.alumno as Record<string, unknown> | undefined) ??
+          (data.persona as Record<string, unknown> | undefined) ??
+          null;
+        const mergedPersona: RegistroRow = rawPersona
+          ? {
+              ...targetRow,
+              nombre:
+                typeof rawPersona.nombre === 'string' && rawPersona.nombre.trim()
+                  ? rawPersona.nombre.trim()
+                  : targetRow.nombre,
+              rut:
+                typeof rawPersona.rut === 'string' && rawPersona.rut.trim()
+                  ? rawPersona.rut.trim()
+                  : targetRow.rut,
+              edad:
+                typeof rawPersona.edad === 'number' && Number.isFinite(rawPersona.edad)
+                  ? rawPersona.edad
+                  : targetRow.edad,
+              sexo:
+                rawPersona.sexo !== undefined || rawPersona.genero !== undefined
+                  ? normalizarSexo(rawPersona.sexo ?? rawPersona.genero)
+                  : targetRow.sexo,
+              estado:
+                rawPersona.estado !== undefined
+                  ? normalizarEstado(rawPersona.estado)
+                  : targetRow.estado,
+            }
+          : targetRow;
+
+        const rawList = Array.isArray(data.historial)
+          ? (data.historial as Array<Record<string, unknown>>)
+          : Array.isArray(data.visitas)
+            ? (data.visitas as Array<Record<string, unknown>>)
+            : Array.isArray(data.registros)
+              ? (data.registros as Array<Record<string, unknown>>)
+              : Array.isArray(data.ingresos)
+                ? (data.ingresos as Array<Record<string, unknown>>)
+                : Array.isArray(data.items)
+                  ? (data.items as Array<Record<string, unknown>>)
+                  : [];
+
+        const normalizedItems = rawList.map((item, idx) => normalizeKardexItem(item, idx));
+
+        const paginationObj =
+          (data.pagination as Record<string, unknown> | undefined) ?? {};
+        const totalRaw = Number(
+          data.total ??
+            paginationObj.total ??
+            data.totalVisitas ??
+            data.totalRegistros ??
+            normalizedItems.length
+        );
+        const totalSafe = Number.isFinite(totalRaw) && totalRaw >= 0 ? totalRaw : 0;
+        const totalPagesRaw = Number(
+          data.totalPages ??
+            paginationObj.totalPages ??
+            Math.max(1, Math.ceil(totalSafe / KARDEX_PAGE_SIZE))
+        );
+        const totalPagesSafe =
+          Number.isFinite(totalPagesRaw) && totalPagesRaw >= 1 ? totalPagesRaw : 1;
+
+        const hasServerPagination =
+          typeof data.totalPages === 'number' ||
+          typeof data.page === 'number' ||
+          typeof paginationObj.totalPages === 'number' ||
+          typeof paginationObj.page === 'number';
+
+        const displayItems =
+          !hasServerPagination && normalizedItems.length > KARDEX_PAGE_SIZE
+            ? normalizedItems.slice(
+                (kardexPage - 1) * KARDEX_PAGE_SIZE,
+                kardexPage * KARDEX_PAGE_SIZE
+              )
+            : normalizedItems;
+
+        const kpiSource =
+          (data.resumen as Record<string, unknown> | undefined) ??
+          (data.kpis as Record<string, unknown> | undefined) ??
+          (data.stats as Record<string, unknown> | undefined) ??
+          (data.summary as Record<string, unknown> | undefined) ??
+          data;
+
+        const totalVisitasVal = Number(
+          kpiSource.totalVisitas ??
+            kpiSource.total_visitas ??
+            data.totalVisitas ??
+            totalSafe ??
+            mergedPersona.visitas
+        );
+
+        const salasRaw =
+          kpiSource.salasVisitadas ??
+          kpiSource.salas_visitadas ??
+          kpiSource.salasDistintas ??
+          kpiSource.salas_distintas ??
+          kpiSource.espaciosVisitados ??
+          kpiSource.totalSalas;
+        let salasVisitadasVal: number;
+        if (Array.isArray(salasRaw)) {
+          salasVisitadasVal = salasRaw.length;
+        } else if (salasRaw !== undefined && salasRaw !== null && Number.isFinite(Number(salasRaw))) {
+          salasVisitadasVal = Number(salasRaw);
+        } else {
+          const uniqueSalas = new Set(
+            normalizedItems
+              .map((item) => item.espacioNombre?.trim())
+              .filter((s): s is string => Boolean(s))
+          );
+          salasVisitadasVal = uniqueSalas.size;
+        }
+
+        const salaFreqRaw =
+          kpiSource.salaFrecuente ??
+          kpiSource.sala_frecuente ??
+          kpiSource.salaMasFrecuente ??
+          kpiSource.espacioFrecuente ??
+          kpiSource.espacioMasFrecuente;
+        let salaFrecuenteVal: string | null = null;
+        if (typeof salaFreqRaw === 'string' && salaFreqRaw.trim()) {
+          salaFrecuenteVal = salaFreqRaw.trim();
+        } else if (salaFreqRaw && typeof salaFreqRaw === 'object') {
+          const freqObj = salaFreqRaw as Record<string, unknown>;
+          salaFrecuenteVal = pickFirstString(freqObj, [
+            'nombre',
+            'espacioNombre',
+            'espacio_nombre',
+            'sala',
+          ]);
+        }
+
+        const ultimaVisitaDirect =
+          pickFirstString(kpiSource, [
+            'ultimaVisita',
+            'ultima_visita',
+            'ultimoIngreso',
+            'ultimo_ingreso',
+          ]) ??
+          extractUltimoIngreso(kpiSource) ??
+          mergedPersona.ultimoIngreso;
+
+        if (active && !controller.signal.aborted) {
+          setKardexPersona(mergedPersona);
+          setKardexHistorial(displayItems);
+          setKardexTotal(totalSafe);
+          setKardexTotalPages(totalPagesSafe);
+          setKardexKpis({
+            totalVisitas: Number.isFinite(totalVisitasVal) ? totalVisitasVal : 0,
+            salasVisitadas: Number.isFinite(salasVisitadasVal) ? salasVisitadasVal : 0,
+            salaFrecuente: salaFrecuenteVal,
+            ultimaVisita: ultimaVisitaDirect,
+          });
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        const msg =
+          err instanceof Error ? err.message : 'Error al cargar la ficha Kardex';
+        if (active && !controller.signal.aborted) {
+          setKardexError(msg);
+        }
+      } finally {
+        if (active && !controller.signal.aborted) {
+          setKardexLoading(false);
+        }
+      }
+    }
+
+    void fetchKardexHistorial();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [kardexRow, kardexPage, kardexReloadTick]);
 
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startItem = totalRegistros === 0 ? 0 : (safePage - 1) * pageSize + 1;
@@ -492,12 +905,35 @@ export default function MantenedorRegistrosPanel({
     setPage(1);
   }
 
+  const kardexSafePage = Math.min(Math.max(1, kardexPage), kardexTotalPages);
+  const kardexStartItem =
+    kardexTotal === 0 ? 0 : (kardexSafePage - 1) * KARDEX_PAGE_SIZE + 1;
+  const kardexEndItem =
+    kardexTotal === 0 ? 0 : Math.min(kardexSafePage * KARDEX_PAGE_SIZE, kardexTotal);
+
   function abrirModalEditar(row: RegistroRow) {
     setEditingRow(row);
     setEditNombre(row.nombre);
     setEditEdad(row.edad > 0 ? String(row.edad) : '');
+    setEditSexo(row.sexo);
     setEditEstado(row.estado);
     setEditError(null);
+  }
+
+  function abrirModalKardex(row: RegistroRow) {
+    setKardexRow(row);
+    setKardexPersona(row);
+    setKardexPage(1);
+    setKardexHistorial([]);
+    setKardexTotal(row.visitas);
+    setKardexTotalPages(Math.max(1, Math.ceil(row.visitas / KARDEX_PAGE_SIZE)));
+    setKardexKpis({
+      totalVisitas: row.visitas,
+      salasVisitadas: row.ultimaSala ? 1 : 0,
+      salaFrecuente: row.ultimaSala,
+      ultimaVisita: row.ultimoIngreso,
+    });
+    setKardexError(null);
   }
 
   async function handleGuardarEdicion(e: FormEvent<HTMLFormElement>) {
@@ -527,6 +963,7 @@ export default function MantenedorRegistrosPanel({
         body: JSON.stringify({
           nombre: nombreTrimmed,
           edad: edadParsed,
+          sexo: editSexo,
           estado: editEstado,
         }),
       });
@@ -542,6 +979,7 @@ export default function MantenedorRegistrosPanel({
                 ...item,
                 nombre: nombreTrimmed,
                 edad: edadParsed,
+                sexo: editSexo,
                 estado: editEstado,
               }
             : item
@@ -751,7 +1189,7 @@ export default function MantenedorRegistrosPanel({
       {/* Tabla responsiva ordenable */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left border-collapse">
+          <table className="w-full min-w-[860px] text-left border-collapse">
             <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
               <tr>
                 <th
@@ -810,6 +1248,9 @@ export default function MantenedorRegistrosPanel({
                     <span>Edad</span>
                     <SortIcon active={sortKey === 'edad'} dir={sortDir} />
                   </button>
+                </th>
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                  Sexo
                 </th>
                 <th
                   aria-sort={
@@ -871,11 +1312,9 @@ export default function MantenedorRegistrosPanel({
                     <SortIcon active={sortKey === 'estado'} dir={sortDir} />
                   </button>
                 </th>
-                {canEdit && (
-                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                    Acciones
-                  </th>
-                )}
+                <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                  Acciones
+                </th>
               </tr>
             </thead>
             <tbody
@@ -886,7 +1325,7 @@ export default function MantenedorRegistrosPanel({
               {loading && registros.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canEdit ? 8 : 7}
+                    colSpan={9}
                     className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400"
                   >
                     Cargando registros...
@@ -895,7 +1334,7 @@ export default function MantenedorRegistrosPanel({
               ) : registros.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canEdit ? 8 : 7}
+                    colSpan={9}
                     className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400"
                   >
                     No se encontraron registros para los filtros seleccionados.
@@ -904,6 +1343,7 @@ export default function MantenedorRegistrosPanel({
               ) : (
                 registros.map((row) => {
                   const estadoMeta = ESTADO_META[row.estado];
+                  const sexoMeta = row.sexo ? SEXO_META[row.sexo] : null;
 
                   return (
                     <tr
@@ -918,6 +1358,17 @@ export default function MantenedorRegistrosPanel({
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
                         {row.edad > 0 ? `${row.edad} años` : '—'}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        {sexoMeta ? (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${sexoMeta.badgeClass}`}
+                          >
+                            {sexoMeta.label}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-zinc-400 dark:text-zinc-500">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 tabular-nums whitespace-nowrap">
                         {row.visitas}
@@ -936,11 +1387,11 @@ export default function MantenedorRegistrosPanel({
                           {estadoMeta.label}
                         </span>
                       </td>
-                      {canEdit && (
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => abrirModalEditar(row)}
+                            onClick={() => abrirModalKardex(row)}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
                           >
                             <svg
@@ -953,13 +1404,36 @@ export default function MantenedorRegistrosPanel({
                               strokeLinejoin="round"
                               aria-hidden="true"
                             >
-                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                              <circle cx="12" cy="12" r="3" />
                             </svg>
-                            <span>Editar</span>
+                            <span>Ver</span>
                           </button>
-                        </td>
-                      )}
+
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => abrirModalEditar(row)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
+                            >
+                              <svg
+                                className="w-4 h-4 shrink-0"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={1.75}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                              </svg>
+                              <span>Editar</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })
@@ -1155,6 +1629,50 @@ export default function MantenedorRegistrosPanel({
               </div>
 
               <div>
+                <span
+                  id="registro-edit-sexo-label"
+                  className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                >
+                  Sexo
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="registro-edit-sexo-label"
+                  className="grid grid-cols-3 gap-1 p-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950"
+                >
+                  {(
+                    [
+                      { value: 'H', label: 'Hombre' },
+                      { value: 'M', label: 'Mujer' },
+                      { value: null, label: 'Sin definir' },
+                    ] as const
+                  ).map((option) => {
+                    const selected = editSexo === option.value;
+                    const activeClass =
+                      option.value === null
+                        ? 'bg-zinc-800 dark:bg-zinc-200 text-white dark:text-zinc-900 shadow-xs'
+                        : 'bg-emerald-600 text-white shadow-xs';
+                    return (
+                      <button
+                        key={option.label}
+                        type="button"
+                        disabled={savingEdit}
+                        aria-pressed={selected}
+                        onClick={() => setEditSexo(option.value)}
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-50 ${
+                          selected
+                            ? activeClass
+                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
                 <label
                   htmlFor="registro-edit-estado"
                   className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
@@ -1190,6 +1708,381 @@ export default function MantenedorRegistrosPanel({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ficha Kardex de trazabilidad */}
+      {kardexRow && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mantenedor-registros-kardex-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setKardexRow(null);
+            }
+          }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Cabecera de Ficha Kardex */}
+            <div className="px-5 py-4 sm:px-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex items-start justify-between gap-4 shrink-0">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  <svg
+                    className="w-4 h-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <line x1="7" y1="9" x2="17" y2="9" />
+                    <line x1="7" y1="13" x2="13" y2="13" />
+                  </svg>
+                  <span>Ficha Kardex · Trazabilidad</span>
+                </div>
+
+                <h3
+                  id="mantenedor-registros-kardex-title"
+                  className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate mt-1"
+                >
+                  {(kardexPersona ?? kardexRow).nombre}
+                </h3>
+
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
+                    {(kardexPersona ?? kardexRow).rut}
+                  </span>
+
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
+                    {(kardexPersona ?? kardexRow).edad > 0
+                      ? `${(kardexPersona ?? kardexRow).edad} años`
+                      : 'Edad: —'}
+                  </span>
+
+                  {(kardexPersona ?? kardexRow).sexo ? (
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                        SEXO_META[(kardexPersona ?? kardexRow).sexo as 'H' | 'M'].badgeClass
+                      }`}
+                    >
+                      {SEXO_META[(kardexPersona ?? kardexRow).sexo as 'H' | 'M'].label}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700">
+                      Sin definir
+                    </span>
+                  )}
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
+                      ESTADO_META[(kardexPersona ?? kardexRow).estado].badgeClass
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        ESTADO_META[(kardexPersona ?? kardexRow).estado].dotClass
+                      }`}
+                    />
+                    {ESTADO_META[(kardexPersona ?? kardexRow).estado].label}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setKardexRow(null)}
+                aria-label="Cerrar ficha Kardex"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+              >
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Contenido del Kardex */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              {/* 4 KPIs compactos de trazabilidad */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <span>Total Visitas</span>
+                    <svg
+                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                    </svg>
+                  </div>
+                  <p className="mt-1.5 text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums">
+                    {kardexKpis?.totalVisitas ?? kardexRow.visitas}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <span>Salas Visitadas</span>
+                    <svg
+                      className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="3" width="7" height="7" />
+                      <rect x="14" y="3" width="7" height="7" />
+                      <rect x="14" y="14" width="7" height="7" />
+                      <rect x="3" y="14" width="7" height="7" />
+                    </svg>
+                  </div>
+                  <p className="mt-1.5 text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums">
+                    {kardexKpis?.salasVisitadas ?? 0}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <span>Sala Frecuente</span>
+                    <svg
+                      className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                  </div>
+                  <p
+                    title={kardexKpis?.salaFrecuente || undefined}
+                    className="mt-1.5 text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 truncate"
+                  >
+                    {kardexKpis?.salaFrecuente || '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <span>Última Visita</span>
+                    <svg
+                      className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </div>
+                  <p className="mt-1.5 text-sm font-mono font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums truncate">
+                    {formatUltimoIngresoDisplay(
+                      kardexKpis?.ultimaVisita ?? kardexRow.ultimoIngreso
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {kardexError && (
+                <div
+                  role="alert"
+                  className="px-4 py-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 text-xs sm:text-sm font-medium flex items-center justify-between gap-3"
+                >
+                  <span>{kardexError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setKardexReloadTick((prev) => prev + 1)}
+                    className="px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-zinc-900 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-950/60 transition cursor-pointer shrink-0"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+
+              {/* Tabla de Historial paginada */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[680px] text-left border-collapse">
+                    <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Fecha / Turno
+                        </th>
+                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Espacio / Clase
+                        </th>
+                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Entrada
+                        </th>
+                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Salida
+                        </th>
+                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Estado
+                        </th>
+                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          Notas
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody
+                      className={`divide-y divide-zinc-100 dark:divide-zinc-800/80 transition-opacity ${
+                        kardexLoading && kardexHistorial.length > 0
+                          ? 'opacity-60'
+                          : 'opacity-100'
+                      }`}
+                    >
+                      {kardexLoading && kardexHistorial.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="px-5 py-10 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400"
+                          >
+                            Cargando historial de visitas...
+                          </td>
+                        </tr>
+                      ) : kardexHistorial.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="px-5 py-10 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400"
+                          >
+                            No hay visitas registradas en el historial.
+                          </td>
+                        </tr>
+                      ) : (
+                        kardexHistorial.map((item) => {
+                          const itemEstadoMeta = getAsistenciaEstadoMeta(item.estado);
+
+                          return (
+                            <tr
+                              key={item.id}
+                              className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+                            >
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <div className="text-xs sm:text-sm font-mono font-medium text-zinc-900 dark:text-zinc-100 tabular-nums">
+                                  {item.fecha ? formatFechaDisplay(item.fecha) : '—'}
+                                </div>
+                                {item.turno && (
+                                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
+                                    {item.turno}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                                  {item.espacioNombre || '—'}
+                                </div>
+                                {item.clase && (
+                                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                    {item.clase}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                                {formatHoraDisplay(item.entrada)}
+                              </td>
+                              <td className="px-4 py-3 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                                {formatHoraDisplay(item.salida)}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${itemEstadoMeta.badgeClass}`}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full ${itemEstadoMeta.dotClass}`}
+                                  />
+                                  {itemEstadoMeta.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 max-w-xs">
+                                {item.notas || '—'}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Paginación del Kardex */}
+            <div className="px-5 py-3.5 sm:px-6 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+              <span className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
+                Mostrando{' '}
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {kardexStartItem}–{kardexEndItem}
+                </span>{' '}
+                de{' '}
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {kardexTotal}
+                </span>{' '}
+                visitas
+              </span>
+
+              <nav
+                aria-label="Paginación de historial Kardex"
+                className="flex items-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  disabled={kardexSafePage <= 1 || kardexLoading}
+                  onClick={() => setKardexPage((prev) => Math.max(1, prev - 1))}
+                  className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  Anterior
+                </button>
+
+                <span className="px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">
+                  Página {kardexSafePage} de {kardexTotalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={kardexSafePage >= kardexTotalPages || kardexLoading}
+                  onClick={() =>
+                    setKardexPage((prev) => Math.min(kardexTotalPages, prev + 1))
+                  }
+                  className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  Siguiente
+                </button>
+              </nav>
+            </div>
           </div>
         </div>
       )}

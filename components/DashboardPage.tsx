@@ -1385,7 +1385,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                             <td className="px-5 py-3.5 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                               {isPresenteActivo ? (
                                 <span
-                                  title={`Finaliza automáticamente a las ${turno.horaFin || shiftCountdown.nextHour}`}
+                                  title={`Finaliza automáticamente a las ${turno.horaFin || shiftCountdown.nextShift}`}
                                   className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${
                                     shiftCountdown.mins < 15
                                       ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'

@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getDbAsync, schema, type DB } from '@/lib/db';
-import { ensureAsistenciasEspacioColumns } from '@/lib/db-local';
+import {
+  ensureAlumnosSexoColumn,
+  ensureAsistenciasEspacioColumns,
+  normalizarSexo,
+} from '@/lib/db-local';
 
 const ESTADOS_VALIDOS = new Set(['todos', 'activo', 'inactivo']);
 const SORT_BY_VALIDOS = new Set<SortBy>([
@@ -47,6 +51,7 @@ interface AlumnoBaseRow {
   rut: string;
   nombre: string;
   edad: number;
+  sexo: string | null;
   estado: string | null;
 }
 
@@ -66,6 +71,7 @@ interface RegistroCandidate {
   rut: string;
   nombre: string;
   edad: number;
+  sexo: 'H' | 'M' | null;
   estado: string;
   totalVisitas: number;
   ultimoIngresoFecha: string | null;
@@ -448,6 +454,7 @@ function formatRegistroResponse(
     rut: row.rut,
     nombre: row.nombre,
     edad: row.edad,
+    sexo: normalizarSexo(row.sexo),
     estado: row.estado ?? 'activo',
     totalVisitas: metrics?.totalVisitas ?? 0,
     ultimoIngresoFecha: metrics?.ultimoIngresoFecha ?? null,
@@ -551,7 +558,7 @@ async function handleEmptyQuery(
       totalAlumnosPromise,
       totalVisitasPromise,
       db.all<AlumnoBaseRow>(sql`
-        SELECT a.id, a.rut, a.nombre, a.edad, a.estado
+        SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado
         FROM alumnos a
         ${whereAlumnosSql}
         ORDER BY ${orderBySql}
@@ -584,6 +591,7 @@ async function handleEmptyQuery(
         a.rut,
         a.nombre,
         a.edad,
+        a.sexo,
         a.estado,
         COALESCE(agg.totalVisitas, 0) AS totalVisitas,
         last_a.entrada AS ultimoIngresoHora,
@@ -639,6 +647,7 @@ async function runFuzzyOrLocalFallback(
       rut: schema.alumnos.rut,
       nombre: schema.alumnos.nombre,
       edad: schema.alumnos.edad,
+      sexo: schema.alumnos.sexo,
       estado: schema.alumnos.estado,
     })
     .from(schema.alumnos)
@@ -742,6 +751,7 @@ async function runFuzzyOrLocalFallback(
         rut: c.row.rut,
         nombre: c.row.nombre,
         edad: c.row.edad,
+        sexo: normalizarSexo(c.row.sexo),
         estado: c.row.estado ?? 'activo',
         totalVisitas,
         ultimoIngresoFecha: metrics?.ultimoIngresoFecha ?? null,
@@ -770,6 +780,7 @@ async function runFuzzyOrLocalFallback(
     rut: c.row.rut,
     nombre: c.row.nombre,
     edad: c.row.edad,
+    sexo: normalizarSexo(c.row.sexo),
     estado: c.row.estado ?? 'activo',
     totalVisitas: 0,
     ultimoIngresoFecha: null,
@@ -849,7 +860,10 @@ export async function GET(req: NextRequest) {
     const offset = (page - 1) * pageSize;
 
     const db = await getDbAsync();
-    await ensureAsistenciasEspacioColumns(db);
+    await Promise.all([
+      ensureAsistenciasEspacioColumns(db),
+      ensureAlumnosSexoColumn(db),
+    ]);
 
     if (!hasQuery) {
       const result = await handleEmptyQuery(
@@ -883,7 +897,7 @@ export async function GET(req: NextRequest) {
         ftsRows =
           estadoFiltro !== 'todos'
             ? await db.all<FtsAlumnoRow>(sql`
-                SELECT a.id, a.rut, a.nombre, a.edad, a.estado,
+                SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado,
                        bm25(alumnos_fts, 10.0, 10.0, 2.0) AS fts_score
                 FROM alumnos_fts
                 JOIN alumnos a ON a.id = alumnos_fts.rowid
@@ -892,7 +906,7 @@ export async function GET(req: NextRequest) {
                 ORDER BY fts_score ASC
               `)
             : await db.all<FtsAlumnoRow>(sql`
-                SELECT a.id, a.rut, a.nombre, a.edad, a.estado,
+                SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado,
                        bm25(alumnos_fts, 10.0, 10.0, 2.0) AS fts_score
                 FROM alumnos_fts
                 JOIN alumnos a ON a.id = alumnos_fts.rowid
@@ -950,6 +964,7 @@ export async function GET(req: NextRequest) {
               a.rut,
               a.nombre,
               a.edad,
+              a.sexo,
               a.estado,
               COALESCE(agg.totalVisitas, 0) AS totalVisitas,
               last_a.entrada AS ultimoIngresoHora,
@@ -1009,6 +1024,7 @@ export async function GET(req: NextRequest) {
             rut: row.rut,
             nombre: row.nombre,
             edad: row.edad,
+            sexo: normalizarSexo(row.sexo),
             estado: row.estado ?? 'activo',
             totalVisitas: metrics?.totalVisitas ?? 0,
             ultimoIngresoFecha: metrics?.ultimoIngresoFecha ?? null,

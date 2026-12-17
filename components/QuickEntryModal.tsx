@@ -199,6 +199,7 @@ export default function QuickEntryModal({
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
   const [edad, setEdad] = useState('');
+  const [sexo, setSexo] = useState<'H' | 'M' | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -230,6 +231,7 @@ export default function QuickEntryModal({
     setNombre('');
     setApellido('');
     setEdad('');
+    setSexo(null);
     setErrorMsg(null);
     if (focusRut) {
       setTimeout(() => {
@@ -343,6 +345,7 @@ export default function QuickEntryModal({
         setRutStatus('valid');
         if (data.existente && data.alumno) {
           setAlumnoExistente(data.alumno);
+          setSexo(null);
           setRutMessage('RUT válido — Alumno registrado');
         } else {
           setAlumnoExistente(null);
@@ -397,6 +400,7 @@ export default function QuickEntryModal({
             rut,
             nombre: fullName,
             edad: edadNum,
+            sexo,
             turno: turnoSeleccionado,
             espacio_id: espacioId,
             espacio_nombre: espacioNombrePayload,
@@ -919,24 +923,66 @@ export default function QuickEntryModal({
                     />
                   </div>
                 </div>
-                <div className="sm:w-36">
-                  <label
-                    htmlFor="quick-edad-input"
-                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-                  >
-                    Edad (&gt;15) *
-                  </label>
-                  <input
-                    id="quick-edad-input"
-                    type="number"
-                    min={16}
-                    max={120}
-                    value={edad}
-                    disabled={submitting}
-                    onChange={(e) => setEdad(e.target.value)}
-                    placeholder="22"
-                    className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-3 items-end">
+                  <div>
+                    <label
+                      htmlFor="quick-edad-input"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                    >
+                      Edad (&gt;15) *
+                    </label>
+                    <input
+                      id="quick-edad-input"
+                      type="number"
+                      min={16}
+                      max={120}
+                      value={edad}
+                      disabled={submitting}
+                      onChange={(e) => setEdad(e.target.value)}
+                      placeholder="22"
+                      className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                    />
+                  </div>
+                  <div>
+                    <span
+                      id="quick-sexo-label"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
+                    >
+                      Sexo (opcional)
+                    </span>
+                    <div
+                      role="group"
+                      aria-labelledby="quick-sexo-label"
+                      className="grid grid-cols-2 gap-1 p-1 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
+                    >
+                      {(
+                        [
+                          { value: 'H', label: 'Hombre' },
+                          { value: 'M', label: 'Mujer' },
+                        ] as const
+                      ).map((option) => {
+                        const selected = sexo === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            disabled={submitting}
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setSexo((prev) => (prev === option.value ? null : option.value))
+                            }
+                            className={`px-3 py-1 rounded-full text-sm font-medium transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                              selected
+                                ? 'bg-emerald-600 text-white'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
