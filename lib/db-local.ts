@@ -12,11 +12,19 @@ import {
   restarMinutos,
 } from './chile-time';
 
+export type SexoAlumno = 'H' | 'M';
+
+export function normalizarSexo(value: unknown): SexoAlumno | null {
+  if (value === 'H' || value === 'M') return value;
+  return null;
+}
+
 export interface Alumno {
   id: number;
   rut: string;
   nombre: string;
   edad: number;
+  sexo: SexoAlumno | null;
   estado: string;
   createdAt: string | null;
 }
@@ -56,6 +64,31 @@ export async function ensureAsistenciasEspacioColumns(
     'ALTER TABLE asistencias ADD COLUMN espacio_id INTEGER',
     "ALTER TABLE asistencias ADD COLUMN espacio_nombre TEXT NOT NULL DEFAULT ''",
     'CREATE INDEX IF NOT EXISTS idx_asistencias_turno_espacio ON asistencias(turnoId, espacio_id)',
+  ];
+
+  for (const statement of statements) {
+    try {
+      if ('prepare' in db && typeof db.prepare === 'function') {
+        await db.prepare(statement).run();
+      } else {
+        await (db as DB).run(sql.raw(statement));
+      }
+    } catch {
+      // Columna o índice ya existe en tabla D1 previa
+    }
+  }
+}
+
+/**
+ * Garantiza de forma idempotente que la tabla `alumnos` en D1/SQLite tenga la
+ * columna `sexo` e índice asociado.
+ */
+export async function ensureAlumnosSexoColumn(
+  db: DB | { prepare: (query: string) => { run: () => Promise<unknown> } }
+): Promise<void> {
+  const statements = [
+    'ALTER TABLE alumnos ADD COLUMN sexo TEXT',
+    'CREATE INDEX IF NOT EXISTS idx_alumnos_sexo ON alumnos(sexo)',
   ];
 
   for (const statement of statements) {
@@ -112,9 +145,9 @@ function getMemoryStore(): MemoryStore {
     const now = new Date().toISOString();
     globalForStore.__tonwaMemoryStore = {
       alumnos: [
-        { id: 1, rut: '12345678-5', nombre: 'Juan Pérez', edad: 20, estado: 'activo', createdAt: now },
-        { id: 2, rut: '11111111-1', nombre: 'María García', edad: 22, estado: 'activo', createdAt: now },
-        { id: 3, rut: '22222222-2', nombre: 'Carlos López', edad: 19, estado: 'activo', createdAt: now },
+        { id: 1, rut: '12345678-5', nombre: 'Juan Pérez', edad: 20, sexo: 'H', estado: 'activo', createdAt: now },
+        { id: 2, rut: '11111111-1', nombre: 'María García', edad: 22, sexo: 'M', estado: 'activo', createdAt: now },
+        { id: 3, rut: '22222222-2', nombre: 'Carlos López', edad: 19, sexo: 'H', estado: 'activo', createdAt: now },
       ],
       turnos: [
         {
@@ -173,6 +206,7 @@ function getMemoryStore(): MemoryStore {
 export async function buscarAlumnoPorRut(rut: string): Promise<Alumno | null> {
   const db = await getD1();
   if (db) {
+    await ensureAlumnosSexoColumn(db);
     const rows = await db.select().from(alumnos).where(eq(alumnos.rut, rut)).limit(1);
     const row = rows[0];
     if (!row) return null;
@@ -181,6 +215,7 @@ export async function buscarAlumnoPorRut(rut: string): Promise<Alumno | null> {
       rut: row.rut,
       nombre: row.nombre,
       edad: row.edad,
+      sexo: normalizarSexo(row.sexo),
       estado: row.estado ?? 'activo',
       createdAt: row.createdAt,
     };
@@ -193,6 +228,7 @@ export async function listarAlumnos(estado?: string, query?: string): Promise<Al
   const db = await getD1();
   let list: Alumno[];
   if (db) {
+    await ensureAlumnosSexoColumn(db);
     const rows = estado
       ? await db.select().from(alumnos).where(eq(alumnos.estado, estado))
       : await db.select().from(alumnos);
@@ -201,6 +237,7 @@ export async function listarAlumnos(estado?: string, query?: string): Promise<Al
       rut: row.rut,
       nombre: row.nombre,
       edad: row.edad,
+      sexo: normalizarSexo(row.sexo),
       estado: row.estado ?? 'activo',
       createdAt: row.createdAt,
     }));
@@ -218,13 +255,21 @@ export async function listarAlumnos(estado?: string, query?: string): Promise<Al
   return list;
 }
 
-export async function crearAlumno(rut: string, nombre: string, edad: number): Promise<Alumno> {
+export async function crearAlumno(
+  rut: string,
+  nombre: string,
+  edad: number,
+  sexo?: 'H' | 'M' | null
+): Promise<Alumno> {
+  const sexoNormalizado = normalizarSexo(sexo);
   const db = await getD1();
   if (db) {
+    await ensureAlumnosSexoColumn(db);
     await db.insert(alumnos).values({
       rut,
       nombre: nombre.trim(),
       edad,
+      sexo: sexoNormalizado,
       estado: 'activo',
     });
     const created = await buscarAlumnoPorRut(rut);
@@ -238,6 +283,7 @@ export async function crearAlumno(rut: string, nombre: string, edad: number): Pr
     rut,
     nombre: nombre.trim(),
     edad,
+    sexo: sexoNormalizado,
     estado: 'activo',
     createdAt: new Date().toISOString(),
   };
@@ -506,7 +552,10 @@ export async function obtenerAsistenciasPorTurno(
 
   const db = await getD1();
   if (db) {
-    await ensureAsistenciasEspacioColumns(db);
+    await Promise.all([
+      ensureAsistenciasEspacioColumns(db),
+      ensureAlumnosSexoColumn(db),
+    ]);
     const whereClause = filtrarPorEspacio
       ? and(eq(asistencias.turnoId, turnoId), eq(asistencias.espacio_id, espacioId))
       : eq(asistencias.turnoId, turnoId);
@@ -536,6 +585,7 @@ export async function obtenerAsistenciasPorTurno(
         rut: alumno.rut,
         nombre: alumno.nombre,
         edad: alumno.edad,
+        sexo: normalizarSexo(alumno.sexo),
         estado: alumno.estado ?? 'activo',
         createdAt: alumno.createdAt,
       },
@@ -575,7 +625,10 @@ export async function registrarAsistencia(
 
   const db = await getD1();
   if (db) {
-    await ensureAsistenciasEspacioColumns(db);
+    await Promise.all([
+      ensureAsistenciasEspacioColumns(db),
+      ensureAlumnosSexoColumn(db),
+    ]);
     await db.insert(asistencias).values({
       alumnoId,
       turnoId,
@@ -753,7 +806,10 @@ export async function actualizarAsistencia(
 export async function eliminarAsistencia(asistenciaId: number): Promise<boolean> {
   const db = await getD1();
   if (db) {
-    await ensureAsistenciasEspacioColumns(db);
+    await Promise.all([
+      ensureAsistenciasEspacioColumns(db),
+      ensureAlumnosSexoColumn(db),
+    ]);
     const existing = await db
       .select()
       .from(asistencias)

@@ -3,7 +3,11 @@ import { eq } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getDbAsync, schema } from '@/lib/db';
 import { limpiarRut } from '@/lib/rut';
-import { buscarAlumnoPorRut } from '@/lib/db-local';
+import {
+  buscarAlumnoPorRut,
+  ensureAlumnosSexoColumn,
+  normalizarSexo,
+} from '@/lib/db-local';
 
 const ESTADOS_VALIDOS = new Set(['activo', 'inactivo']);
 
@@ -66,6 +70,7 @@ export async function PUT(
     const updates: {
       nombre?: string;
       edad?: number;
+      sexo?: 'H' | 'M' | null;
       estado?: 'activo' | 'inactivo';
     } = {};
 
@@ -96,6 +101,18 @@ export async function PUT(
       updates.edad = parsedEdad;
     }
 
+    if (body?.sexo !== undefined) {
+      const rawSexo = body.sexo;
+      const normalizedSexo = rawSexo === '' ? null : rawSexo;
+      if (normalizedSexo !== null && normalizedSexo !== 'H' && normalizedSexo !== 'M') {
+        return NextResponse.json(
+          { error: "sexo inválido. Valores permitidos: 'H', 'M' o null" },
+          { status: 400 }
+        );
+      }
+      updates.sexo = normalizedSexo;
+    }
+
     if (body?.estado !== undefined) {
       if (typeof body.estado !== 'string' || !ESTADOS_VALIDOS.has(body.estado)) {
         return NextResponse.json(
@@ -108,12 +125,13 @@ export async function PUT(
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json(
-        { error: 'Debe proporcionar al menos un campo para actualizar (nombre, edad, estado)' },
+        { error: 'Debe proporcionar al menos un campo para actualizar (nombre, edad, sexo, estado)' },
         { status: 400 }
       );
     }
 
     const db = await getDbAsync();
+    await ensureAlumnosSexoColumn(db);
     const existing = await db
       .select({ id: schema.alumnos.id })
       .from(schema.alumnos)
@@ -138,6 +156,7 @@ export async function PUT(
         rut: schema.alumnos.rut,
         nombre: schema.alumnos.nombre,
         edad: schema.alumnos.edad,
+        sexo: schema.alumnos.sexo,
         estado: schema.alumnos.estado,
         createdAt: schema.alumnos.createdAt,
         updatedAt: schema.alumnos.updatedAt,
@@ -152,6 +171,7 @@ export async function PUT(
       rut: row.rut,
       nombre: row.nombre,
       edad: row.edad,
+      sexo: normalizarSexo(row.sexo),
       estado: row.estado ?? 'activo',
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

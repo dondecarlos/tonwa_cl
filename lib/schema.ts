@@ -7,6 +7,7 @@ export const alumnos = sqliteTable('alumnos', {
   rut: text('rut').notNull().unique(), // RUT sin puntos ni guiones (ej: 12345678-9)
   nombre: text('nombre').notNull(), // NOMBRE APELLIDOS
   edad: integer('edad').notNull(),
+  sexo: text('sexo'), // 'H' | 'M' | null
   estado: text('estado').default('activo'), // 'activo' | 'inactivo'
   createdAt: text('createdAt').default('CURRENT_TIMESTAMP'),
   updatedAt: text('updatedAt'),
