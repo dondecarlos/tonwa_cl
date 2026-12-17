@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { obtenerFechaHoraChile } from '@/lib/chile-time';
 
 export interface MantenedorRegistrosPanelProps {
@@ -12,6 +12,11 @@ type EstadoRegistro = 'activo' | 'inactivo';
 type EstadoFiltro = 'todos' | EstadoRegistro;
 type SortKey = 'rut' | 'nombre' | 'edad' | 'visitas' | 'ultimoIngreso' | 'estado';
 type SortDir = 'asc' | 'desc';
+type PageSizeOption = 25 | 50 | 100;
+type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right';
+
+const PAGE_SIZE_OPTIONS: readonly PageSizeOption[] = [25, 50, 100];
+const DEFAULT_PAGE_SIZE: PageSizeOption = 50;
 
 interface RegistroRow {
   id: number | null;
@@ -81,25 +86,124 @@ function formatUltimoIngresoDisplay(raw: string | null): string {
   return trimmed;
 }
 
-function getUltimoIngresoSortMs(raw: string | null): number | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
+function normalizeForMatch(value: string, ignoreDots: boolean): string {
+  const withoutDiacritics = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  return ignoreDots ? withoutDiacritics.replace(/\./g, '') : withoutDiacritics;
+}
 
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const ms = Date.parse(`${trimmed}T00:00:00`);
-    return Number.isNaN(ms) ? null : ms;
+function renderHighlightedText(
+  text: string,
+  query: string,
+  ignoreDots = false
+): ReactNode {
+  const trimmedQuery = query.trim();
+  if (!text || !trimmedQuery) return text;
+
+  const tokens = Array.from(
+    new Set(
+      trimmedQuery
+        .split(/\s+/)
+        .map((token) => normalizeForMatch(token, ignoreDots))
+        .filter((token) => token.length > 0)
+    )
+  );
+
+  if (tokens.length === 0) return text;
+
+  const normalizedChars: Array<{ ch: string; origIndex: number }> = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const norm = normalizeForMatch(text[i], ignoreDots);
+    for (let j = 0; j < norm.length; j += 1) {
+      normalizedChars.push({ ch: norm[j], origIndex: i });
+    }
   }
 
-  const localMatch = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/.exec(trimmed);
-  if (localMatch) {
-    const timePart = localMatch[2].length === 5 ? `${localMatch[2]}:00` : localMatch[2];
-    const ms = Date.parse(`${localMatch[1]}T${timePart}`);
-    return Number.isNaN(ms) ? null : ms;
+  const normalizedStr = normalizedChars.map((item) => item.ch).join('');
+  if (!normalizedStr) return text;
+
+  const ranges: Array<{ start: number; end: number }> = [];
+
+  for (const token of tokens) {
+    let fromIndex = 0;
+    while (fromIndex < normalizedStr.length) {
+      const idx = normalizedStr.indexOf(token, fromIndex);
+      if (idx === -1) break;
+      const start = normalizedChars[idx].origIndex;
+      const end = normalizedChars[idx + token.length - 1].origIndex + 1;
+      ranges.push({ start, end });
+      fromIndex = idx + token.length;
+    }
   }
 
-  const ms = Date.parse(trimmed);
-  return Number.isNaN(ms) ? null : ms;
+  if (ranges.length === 0) return text;
+
+  ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: Array<{ start: number; end: number }> = [ranges[0]];
+  for (let i = 1; i < ranges.length; i += 1) {
+    const prev = merged[merged.length - 1];
+    const curr = ranges[i];
+    if (curr.start <= prev.end) {
+      prev.end = Math.max(prev.end, curr.end);
+    } else {
+      merged.push(curr);
+    }
+  }
+
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  merged.forEach((range, idx) => {
+    if (range.start > cursor) {
+      parts.push(text.slice(cursor, range.start));
+    }
+    parts.push(
+      <mark
+        key={`match-${idx}-${range.start}`}
+        className="bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 rounded px-0.5"
+      >
+        {text.slice(range.start, range.end)}
+      </mark>
+    );
+    cursor = range.end;
+  });
+
+  if (cursor < text.length) {
+    parts.push(text.slice(cursor));
+  }
+
+  return parts;
+}
+
+function getPaginationItems(currentPage: number, totalPages: number): PaginationItem[] {
+  if (totalPages <= 1) return [1];
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+
+  const items: PaginationItem[] = [1];
+  const windowStart = Math.max(2, currentPage - 1);
+  const windowEnd = Math.min(totalPages - 1, currentPage + 1);
+
+  if (windowStart > 3) {
+    items.push('ellipsis-left');
+  } else if (windowStart === 3) {
+    items.push(2);
+  }
+
+  for (let p = windowStart; p <= windowEnd; p += 1) {
+    items.push(p);
+  }
+
+  if (windowEnd < totalPages - 2) {
+    items.push('ellipsis-right');
+  } else if (windowEnd === totalPages - 2) {
+    items.push(totalPages - 1);
+  }
+
+  items.push(totalPages);
+  return items;
 }
 
 function extractUltimoIngreso(raw: Record<string, unknown>): string | null {
@@ -201,6 +305,13 @@ export default function MantenedorRegistrosPanel({
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('todos');
   const [busqueda, setBusqueda] = useState<string>('');
   const [debouncedQuery, setDebouncedQuery] = useState<string>('');
+  const prevDebouncedQueryRef = useRef<string>('');
+
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<PageSizeOption>(DEFAULT_PAGE_SIZE);
+  const [totalRegistros, setTotalRegistros] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [totalVisitas, setTotalVisitas] = useState<number>(0);
 
   const [registros, setRegistros] = useState<RegistroRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -219,9 +330,14 @@ export default function MantenedorRegistrosPanel({
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
 
   useEffect(() => {
+    const trimmed = busqueda.trim();
     const timer = setTimeout(() => {
-      setDebouncedQuery(busqueda.trim());
-    }, 220);
+      if (prevDebouncedQueryRef.current !== trimmed) {
+        prevDebouncedQueryRef.current = trimmed;
+        setDebouncedQuery(trimmed);
+        setPage(1);
+      }
+    }, 180);
     return () => clearTimeout(timer);
   }, [busqueda]);
 
@@ -237,17 +353,33 @@ export default function MantenedorRegistrosPanel({
 
       try {
         const params = new URLSearchParams();
-        if (estadoFiltro !== 'todos') params.set('estado', estadoFiltro);
+        params.set('page', String(page));
+        params.set('pageSize', String(pageSize));
+        params.set('estado', estadoFiltro);
         if (debouncedQuery) params.set('q', debouncedQuery);
+        params.set('sortBy', sortKey);
+        params.set('sortDir', sortDir);
 
-        const qs = params.toString();
-        const res = await fetch(qs ? `/api/registros?${qs}` : '/api/registros', {
+        const res = await fetch(`/api/registros?${params.toString()}`, {
           cache: 'no-store',
           signal: controller.signal,
         });
         const data = (await res.json()) as {
           registros?: Array<Record<string, unknown>>;
           alumnos?: Array<Record<string, unknown>>;
+          total?: number;
+          totalPersonas?: number;
+          totalVisitasAcumuladas?: number;
+          totalVisitas?: number;
+          page?: number;
+          pageSize?: number;
+          totalPages?: number;
+          pagination?: {
+            total?: number;
+            page?: number;
+            pageSize?: number;
+            totalPages?: number;
+          };
           error?: string;
         };
         if (!res.ok) {
@@ -262,8 +394,37 @@ export default function MantenedorRegistrosPanel({
 
         const normalized = rawList.map(normalizeRegistroRow);
 
+        const hasServerPagination =
+          typeof data.totalPages === 'number' ||
+          typeof data.page === 'number' ||
+          typeof data.pagination?.totalPages === 'number' ||
+          typeof data.pagination?.page === 'number';
+
+        const serverTotal =
+          data.total ?? data.pagination?.total ?? data.totalPersonas ?? normalized.length;
+        const effectivePageSize = data.pageSize ?? data.pagination?.pageSize ?? pageSize;
+        const computedTotalPages = Math.max(
+          1,
+          data.totalPages ??
+            data.pagination?.totalPages ??
+            Math.ceil(serverTotal / Math.max(1, effectivePageSize))
+        );
+
+        const displayRows =
+          !hasServerPagination && normalized.length > pageSize
+            ? normalized.slice((page - 1) * pageSize, page * pageSize)
+            : normalized;
+
+        const visitasAcumuladas =
+          data.totalVisitasAcumuladas ??
+          data.totalVisitas ??
+          normalized.reduce((acc, row) => acc + row.visitas, 0);
+
         if (active && !controller.signal.aborted) {
-          setRegistros(normalized);
+          setRegistros(displayRows);
+          setTotalRegistros(serverTotal);
+          setTotalPages(computedTotalPages);
+          setTotalVisitas(visitasAcumuladas);
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -283,7 +444,7 @@ export default function MantenedorRegistrosPanel({
       active = false;
       controller.abort();
     };
-  }, [estadoFiltro, debouncedQuery, refreshKey, reloadTick]);
+  }, [estadoFiltro, debouncedQuery, page, pageSize, sortKey, sortDir, refreshKey, reloadTick]);
 
   useEffect(() => {
     if (!editingRow) return;
@@ -296,61 +457,39 @@ export default function MantenedorRegistrosPanel({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [editingRow, savingEdit]);
 
-  const sortedRegistros = useMemo(() => {
-    const copy = [...registros];
-    copy.sort((a, b) => {
-      let cmp = 0;
-      switch (sortKey) {
-        case 'rut':
-          cmp = a.rut.localeCompare(b.rut, 'es-CL', { numeric: true });
-          break;
-        case 'nombre':
-          cmp = a.nombre.localeCompare(b.nombre, 'es-CL');
-          break;
-        case 'edad':
-          cmp = a.edad - b.edad;
-          break;
-        case 'visitas':
-          cmp = a.visitas - b.visitas;
-          break;
-        case 'ultimoIngreso': {
-          const msA = getUltimoIngresoSortMs(a.ultimoIngreso);
-          const msB = getUltimoIngresoSortMs(b.ultimoIngreso);
-          if (msA === null && msB === null) {
-            cmp = a.nombre.localeCompare(b.nombre, 'es-CL');
-            return cmp;
-          }
-          if (msA === null) return 1;
-          if (msB === null) return -1;
-          cmp = msA - msB;
-          break;
-        }
-        case 'estado':
-          cmp = a.estado.localeCompare(b.estado, 'es-CL');
-          break;
-      }
-
-      if (cmp === 0) {
-        cmp = a.nombre.localeCompare(b.nombre, 'es-CL');
-      }
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-    return copy;
-  }, [registros, sortKey, sortDir]);
-
-  const totalPersonas = sortedRegistros.length;
-  const totalVisitas = useMemo(
-    () => sortedRegistros.reduce((acc, row) => acc + row.visitas, 0),
-    [sortedRegistros]
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startItem = totalRegistros === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endItem = totalRegistros === 0 ? 0 : Math.min(safePage * pageSize, totalRegistros);
+  const paginationItems = useMemo(
+    () => getPaginationItems(safePage, totalPages),
+    [safePage, totalPages]
   );
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
       setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-      return;
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'ultimoIngreso' || key === 'visitas' ? 'desc' : 'asc');
     }
-    setSortKey(key);
-    setSortDir(key === 'ultimoIngreso' || key === 'visitas' ? 'desc' : 'asc');
+    setPage(1);
+  }
+
+  function handleClearBusqueda() {
+    setBusqueda('');
+    if (prevDebouncedQueryRef.current !== '') {
+      prevDebouncedQueryRef.current = '';
+      setDebouncedQuery('');
+      setPage(1);
+    }
+  }
+
+  function handleResetFilters() {
+    setEstadoFiltro('todos');
+    setBusqueda('');
+    prevDebouncedQueryRef.current = '';
+    setDebouncedQuery('');
+    setPage(1);
   }
 
   function abrirModalEditar(row: RegistroRow) {
@@ -432,20 +571,17 @@ export default function MantenedorRegistrosPanel({
 
   return (
     <div className="space-y-4">
-      {/* Barra de filtros compacta */}
+      {/* Barra de búsqueda estilo Google y filtros */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          {/* Buscador */}
-          <div className="md:col-span-8">
-            <label
-              htmlFor="registros-filtro-busqueda"
-              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-            >
-              Buscar por RUT o Nombre
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
+          {/* Buscador prominente */}
+          <div className="flex-1 min-w-0">
+            <label htmlFor="registros-filtro-busqueda" className="sr-only">
+              Buscar por nombre, apellido o RUT
             </label>
-            <div className="relative">
+            <div className="relative flex items-center">
               <svg
-                className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-5 h-5 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -462,22 +598,22 @@ export default function MantenedorRegistrosPanel({
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Ej. 12345678-5 o María García..."
-                className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs sm:text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                placeholder="Buscar por nombre, apellido o RUT (ej: carlos diaz, 15125990)..."
+                className="w-full h-11 pl-11 pr-10 rounded-full text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 shadow-xs focus:outline-none focus:bg-white dark:focus:bg-zinc-950 focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 transition"
               />
               {busqueda && (
                 <button
                   type="button"
-                  onClick={() => setBusqueda('')}
+                  onClick={handleClearBusqueda}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition cursor-pointer"
                 >
                   <svg
                     className="w-4 h-4"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth={1.75}
+                    strokeWidth={2}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
@@ -491,38 +627,42 @@ export default function MantenedorRegistrosPanel({
           </div>
 
           {/* Estado */}
-          <div className="md:col-span-4">
-            <label
-              htmlFor="registros-filtro-estado"
-              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-            >
+          <div className="md:w-44 shrink-0">
+            <label htmlFor="registros-filtro-estado" className="sr-only">
               Estado
             </label>
             <select
               id="registros-filtro-estado"
               value={estadoFiltro}
-              onChange={(e) => setEstadoFiltro(e.target.value as EstadoFiltro)}
-              className="w-full px-3 py-1.5 rounded-lg text-xs sm:text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+              onChange={(e) => {
+                setEstadoFiltro(e.target.value as EstadoFiltro);
+                setPage(1);
+              }}
+              className="w-full h-11 px-3.5 rounded-full text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer transition"
             >
-              <option value="todos">Todos</option>
-              <option value="activo">Activos</option>
-              <option value="inactivo">Inactivos</option>
+              <option value="todos">Estado: Todos</option>
+              <option value="activo">Estado: Activos</option>
+              <option value="inactivo">Estado: Inactivos</option>
             </select>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 text-xs text-zinc-500 dark:text-zinc-400">
-          <span className="font-medium tabular-nums">
-            {totalPersonas} {totalPersonas === 1 ? 'persona única' : 'personas únicas'} ·{' '}
-            {totalVisitas} {totalVisitas === 1 ? 'visita acumulada' : 'visitas acumuladas'}
-          </span>
+          <div className="flex items-center gap-2 font-medium tabular-nums">
+            <span>
+              {totalRegistros} {totalRegistros === 1 ? 'persona única' : 'personas únicas'} ·{' '}
+              {totalVisitas} {totalVisitas === 1 ? 'visita acumulada' : 'visitas acumuladas'}
+            </span>
+            {loading && registros.length > 0 && (
+              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                Actualizando...
+              </span>
+            )}
+          </div>
           {hasActiveFilters && (
             <button
               type="button"
-              onClick={() => {
-                setEstadoFiltro('todos');
-                setBusqueda('');
-              }}
+              onClick={handleResetFilters}
               className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
             >
               <svg
@@ -738,8 +878,12 @@ export default function MantenedorRegistrosPanel({
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-              {loading ? (
+            <tbody
+              className={`divide-y divide-zinc-100 dark:divide-zinc-800/80 transition-opacity ${
+                loading && registros.length > 0 ? 'opacity-60' : 'opacity-100'
+              }`}
+            >
+              {loading && registros.length === 0 ? (
                 <tr>
                   <td
                     colSpan={canEdit ? 8 : 7}
@@ -748,7 +892,7 @@ export default function MantenedorRegistrosPanel({
                     Cargando registros...
                   </td>
                 </tr>
-              ) : sortedRegistros.length === 0 ? (
+              ) : registros.length === 0 ? (
                 <tr>
                   <td
                     colSpan={canEdit ? 8 : 7}
@@ -758,7 +902,7 @@ export default function MantenedorRegistrosPanel({
                   </td>
                 </tr>
               ) : (
-                sortedRegistros.map((row) => {
+                registros.map((row) => {
                   const estadoMeta = ESTADO_META[row.estado];
 
                   return (
@@ -767,10 +911,10 @@ export default function MantenedorRegistrosPanel({
                       className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                     >
                       <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {row.rut}
+                        {renderHighlightedText(row.rut, debouncedQuery, true)}
                       </td>
                       <td className="px-4 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        {row.nombre}
+                        {renderHighlightedText(row.nombre, debouncedQuery, false)}
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
                         {row.edad > 0 ? `${row.edad} años` : '—'}
@@ -822,6 +966,92 @@ export default function MantenedorRegistrosPanel({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Barra de paginación */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600 dark:text-zinc-400">
+            <span className="tabular-nums">
+              Mostrando{' '}
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {startItem}–{endItem}
+              </span>{' '}
+              de{' '}
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {totalRegistros}
+              </span>{' '}
+              registros
+            </span>
+
+            <label className="inline-flex items-center gap-1.5">
+              <span>Por página:</span>
+              <select
+                aria-label="Registros por página"
+                value={pageSize}
+                onChange={(e) => {
+                  const nextSize = Number(e.target.value) as PageSizeOption;
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+                className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 text-xs font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
+              >
+                {PAGE_SIZE_OPTIONS.map((sizeOption) => (
+                  <option key={sizeOption} value={sizeOption}>
+                    {sizeOption}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <nav
+            aria-label="Paginación de registros"
+            className="flex flex-wrap items-center gap-1"
+          >
+            <button
+              type="button"
+              disabled={safePage <= 1 || loading}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              Anterior
+            </button>
+
+            {paginationItems.map((item) =>
+              typeof item === 'string' ? (
+                <span
+                  key={item}
+                  className="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500 select-none"
+                >
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  disabled={loading}
+                  aria-current={item === safePage ? 'page' : undefined}
+                  onClick={() => setPage(item)}
+                  className={`min-w-8 px-2.5 py-1.5 rounded-lg border text-xs font-medium tabular-nums transition cursor-pointer disabled:cursor-not-allowed ${
+                    item === safePage
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {item}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={safePage >= totalPages || loading}
+              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              Siguiente
+            </button>
+          </nav>
         </div>
       </div>
 
