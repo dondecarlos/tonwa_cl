@@ -47,7 +47,6 @@ interface QuickEntryModalProps {
 interface SpaceTone {
   topBar: string;
   headerBg: string;
-  pillActive: string;
 }
 
 function normalizeSpaceText(value?: string | null): string {
@@ -124,7 +123,6 @@ function getSpaceTone(nombre?: string | null, tipo?: string | null): SpaceTone {
     return {
       topBar: 'bg-red-600',
       headerBg: 'bg-red-50/70 dark:bg-red-950/30',
-      pillActive: 'bg-red-600 text-white border-red-600 dark:bg-red-600 dark:border-red-500',
     };
   }
 
@@ -138,7 +136,6 @@ function getSpaceTone(nombre?: string | null, tipo?: string | null): SpaceTone {
     return {
       topBar: 'bg-amber-500',
       headerBg: 'bg-amber-50/70 dark:bg-amber-950/30',
-      pillActive: 'bg-amber-500 text-zinc-950 border-amber-500 dark:bg-amber-500 dark:text-zinc-950 dark:border-amber-400',
     };
   }
 
@@ -151,14 +148,12 @@ function getSpaceTone(nombre?: string | null, tipo?: string | null): SpaceTone {
     return {
       topBar: 'bg-emerald-600',
       headerBg: 'bg-emerald-50/70 dark:bg-emerald-950/30',
-      pillActive: 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-600 dark:border-emerald-500',
     };
   }
 
   return {
     topBar: 'bg-zinc-700',
     headerBg: 'bg-zinc-50 dark:bg-zinc-950/60',
-    pillActive: 'bg-zinc-700 text-white border-zinc-700 dark:bg-zinc-200 dark:text-zinc-950 dark:border-zinc-200',
   };
 }
 
@@ -570,9 +565,9 @@ export default function QuickEntryModal({
                       }
                     }
                   }}
-                  placeholder="Buscar sala (F3)..."
+                  placeholder="Buscar sala…"
                   aria-label="Buscar sala"
-                  className="w-full h-8 pl-8 pr-7 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
+                  className="w-full h-10 pl-8 pr-11 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
                 />
                 {spaceSearch && (
                   <button
@@ -589,6 +584,10 @@ export default function QuickEntryModal({
                       <line x1="6" y1="6" x2="18" y2="18" />
                     </svg>
                   </button>
+                ) : (
+                  <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-zinc-200 dark:border-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 dark:text-zinc-500 pointer-events-none">
+                    F3
+                  </kbd>
                 )}
               </div>
 
@@ -674,7 +673,7 @@ export default function QuickEntryModal({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
+              <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
                 {filteredEspacios.map((esp) => {
                   const espIdStr = String(esp.id);
                   const isSelected = espIdStr === String(selectedEspacioId ?? '');
@@ -694,16 +693,14 @@ export default function QuickEntryModal({
                           ? `${esp.nombre} (En colación ${normalizeHHMM(esp.colacion_inicio) ?? '13:00'}–${normalizeHHMM(esp.colacion_fin) ?? '14:00'})`
                           : esp.nombre
                       }
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer ${
+                      className={`flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
                         isSelected
-                          ? espTone.pillActive
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-500'
                           : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                       }`}
                     >
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          isSelected ? 'bg-current opacity-90' : espTone.topBar
-                        }`}
+                        className={`w-2 h-2 rounded-full shrink-0 ${espTone.topBar}`}
                       />
                       <span className="truncate flex-1">{esp.nombre}</span>
                       {inColacion && (
@@ -716,6 +713,11 @@ export default function QuickEntryModal({
                         >
                           Colación
                         </span>
+                      )}
+                      {isSelected && (
+                        <svg className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
                       )}
                     </button>
                   );
