@@ -373,7 +373,6 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     maximo: 25,
     estado: 'abierto',
   });
-  const [turnoSeleccionado, setTurnoSeleccionado] = useState('');
   const [loadingData, setLoadingData] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const [diaEspecialHoy, setDiaEspecialHoy] = useState<DiaEspecialInfo | null>(null);
@@ -407,7 +406,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     quickEntryOpen;
 
   const cargarAsistentes = useCallback(
-    async (horaTurno = turnoSeleccionado, espacioIdOverride?: number | string | null) => {
+    async (horaTurno = '', espacioIdOverride?: number | string | null) => {
       const seq = ++asistentesFetchSeqRef.current;
       try {
         const espId =
@@ -439,7 +438,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         }
       }
     },
-    [turnoSeleccionado, selectedEspacioId]
+    [selectedEspacioId]
   );
 
   useEffect(() => {
@@ -448,7 +447,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     let active = true;
     const syncAsistentes = async () => {
       if (!active) return;
-      await cargarAsistentes(turnoSeleccionado, selectedEspacioId);
+      await cargarAsistentes('', selectedEspacioId);
     };
     void syncAsistentes();
     const interval = setInterval(() => {
@@ -458,7 +457,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       active = false;
       clearInterval(interval);
     };
-  }, [cargarAsistentes, turnoSeleccionado, selectedEspacioId, shouldPollAttendance]);
+  }, [cargarAsistentes, selectedEspacioId, shouldPollAttendance]);
 
   useEffect(() => {
     let active = true;
@@ -633,7 +632,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
       setEditing(null);
       setFeedback({ type: 'success', message: 'Asistencia actualizada correctamente' });
-      await cargarAsistentes(turnoSeleccionado);
+      await cargarAsistentes();
     } catch {
       const msg = 'Error de conexión al actualizar asistencia';
       setEditError(msg);
@@ -664,7 +663,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       }
       setDeleteTarget(null);
       setFeedback({ type: 'success', message: 'Alumno eliminado de la sala' });
-      await cargarAsistentes(turnoSeleccionado);
+      await cargarAsistentes();
     } catch {
       setFeedback({ type: 'error', message: 'Error de conexión al eliminar' });
     } finally {
@@ -796,7 +795,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 type="button"
                 onClick={() => {
                   setGlobalRefreshKey((prev) => prev + 1);
-                  void cargarAsistentes(turnoSeleccionado);
+                  void cargarAsistentes();
                 }}
                 className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
                 title="Actualizar datos"
@@ -1200,22 +1199,6 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                         hasta {turno.horaFin} · 60 min
                       </div>
                     </div>
-                    <select
-                      aria-label="Seleccionar turno"
-                      value={turnoSeleccionado}
-                      onChange={(e) => {
-                        setLoadingData(true);
-                        setTurnoSeleccionado(e.target.value);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium tabular-nums bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer"
-                    >
-                      <option value="07:00">07:00 - 08:00</option>
-                      <option value="08:00">08:00 - 09:00</option>
-                      <option value="09:00">09:00 - 10:00</option>
-                      <option value="10:00">10:00 - 11:00</option>
-                      <option value="14:00">14:00 - 15:00</option>
-                      <option value="15:00">15:00 - 16:00</option>
-                    </select>
                   </div>
                 </div>
               </div>
@@ -1481,8 +1464,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           isOpen={quickEntryOpen}
           onClose={() => setQuickEntryOpen(false)}
           turno={{ ...turno, maximo: cuposMax }}
-          turnoSeleccionado={turnoSeleccionado}
-          onRegistered={(espacioId) => cargarAsistentes(turnoSeleccionado, espacioId)}
+          turnoSeleccionado=""
+          onRegistered={(espacioId) => cargarAsistentes('', espacioId)}
           espacioNombre={selectedEspacio?.nombre}
           actividadNombre={selectedActividad || undefined}
           espacios={espaciosParaQuickEntry}
