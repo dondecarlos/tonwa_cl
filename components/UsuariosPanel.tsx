@@ -56,6 +56,7 @@ export default function UsuariosPanel() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Starts the initial user request; state is updated after the response.
     cargarUsuarios();
   }, [cargarUsuarios]);
 

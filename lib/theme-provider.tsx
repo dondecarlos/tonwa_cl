@@ -32,6 +32,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         : window.matchMedia('(prefers-color-scheme: dark)').matches
           ? 'dark'
           : 'light';
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize browser-only preferences after mount to avoid server/client mismatch.
     setThemeState(inicial);
     aplicar(inicial);
     setMounted(true);

@@ -58,7 +58,7 @@ export function LayoutV2({ children, title, showSidebar = true, mobileScroll = t
             aria-label="Menú lateral principal"
           >
             <Sidebar
-              user={{ nombre: 'Usuario', usuario: 'user123', rol: 'administrador' } as any}
+              user={{ nombre: 'Usuario', usuario: 'user123', rol: 'administrador' }}
               activeSection='dashboard_general'
               onSelectSection={(section) => console.log('Seleccionado:', section)}
               onLogout={handleLogout}

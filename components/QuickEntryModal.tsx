@@ -243,6 +243,7 @@ export default function QuickEntryModal({
   // Auto-focus RUT input on open and reset state
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset transient form state each time the modal opens.
       setSuccessBanner(null);
       setSessionCount(0);
       setSelectedNivel('__all__');

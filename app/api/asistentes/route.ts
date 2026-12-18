@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { validarRut } from '@/lib/rut';
+import { obtenerFechaChileHoy } from '@/lib/chile-time';
 import {
   actualizarAsistencia,
   buscarAlumnoPorRut,
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
 
-    await finalizarAsistenciasVencidasChile();
+    await finalizarAsistenciasVencidasChile(obtenerFechaChileHoy());
 
     const { searchParams } = new URL(req.url);
     const turnoParam = searchParams.get('turno');
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await finalizarAsistenciasVencidasChile();
+    await finalizarAsistenciasVencidasChile(obtenerFechaChileHoy());
 
     const body = await req.json();
     const { rut, nombre, edad, sexo, turno: horaInicio, espacio_id, espacio_nombre } = body ?? {};

@@ -1,5 +1,22 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
+import type { AuthUser } from '@/lib/auth';
+
+type SessionUser = Pick<AuthUser, 'usuario' | 'rol'> &
+  Partial<Pick<AuthUser, 'nombre'>> & { username: string };
+type HeaderSessionUser = Pick<AuthUser, 'usuario' | 'rol'> &
+  Partial<Pick<AuthUser, 'nombre'>> & { username?: string };
+
+function isSessionUser(value: unknown): value is HeaderSessionUser {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'usuario' in value &&
+    typeof value.usuario === 'string' &&
+    'rol' in value &&
+    typeof value.rol === 'string'
+  );
+}
 
 export class AppError extends Error {
   constructor(
@@ -30,32 +47,31 @@ export class ConflictError extends AppError {
 }
 
 export async function requireSession(
-  userOrReq: any,
+  userOrReq: NextRequest | SessionUser,
   requiredRoles?: string[]
-) {
-  let user = userOrReq;
+): Promise<SessionUser> {
+  let user: SessionUser;
 
   // Si es un Request / NextRequest, valida la cookie auth-token (con fallback a header x-user)
-  if (userOrReq && typeof userOrReq.headers === 'object') {
+  if ('headers' in userOrReq) {
     const cookieUser = await getSessionUserFromRequest(userOrReq);
     if (cookieUser) {
       user = { ...cookieUser, username: cookieUser.usuario };
     } else {
-      const userHeader = userOrReq.headers.get?.('x-user') ||
-                         userOrReq.headers['x-user'];
+      const userHeader = userOrReq.headers.get('x-user');
       if (!userHeader) {
         throw new AppError('AUTH_REQUIRED', 401, 'Session required');
       }
       try {
-        user = typeof userHeader === 'string' ? JSON.parse(userHeader) : userHeader;
+        const headerUser: unknown = JSON.parse(userHeader);
+        if (!isSessionUser(headerUser)) throw new Error('Invalid session');
+        user = { ...headerUser, username: headerUser.username ?? headerUser.usuario };
       } catch {
         throw new AppError('AUTH_REQUIRED', 401, 'Invalid session');
       }
     }
-  }
-
-  if (!user) {
-    throw new AppError('AUTH_REQUIRED', 401, 'Session required');
+  } else {
+    user = userOrReq;
   }
 
   if (requiredRoles && requiredRoles.length > 0 && !requiredRoles.includes(user.rol)) {
@@ -65,11 +81,13 @@ export async function requireSession(
   return user;
 }
 
-export function withApi(handler: (req: any, context?: any) => Promise<any>) {
-  return async (req: Request, context?: any) => {
+export function withApi<Context = undefined>(
+  handler: (req: NextRequest, context: Context) => Promise<Response>
+) {
+  return async (req: NextRequest, context: Context): Promise<Response> => {
     try {
       return await handler(req, context);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof AppError) {
         return NextResponse.json(
           { error: err.code, detail: err.detail },

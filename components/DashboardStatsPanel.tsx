@@ -282,6 +282,7 @@ export default function DashboardStatsPanel({
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Starts the initial stats request; state is updated after the response.
     fetchStats();
     const poll = setInterval(fetchStats, 30000);
     return () => clearInterval(poll);

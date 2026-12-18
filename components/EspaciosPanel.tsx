@@ -401,6 +401,7 @@ export default function EspaciosPanel({
 
   useEffect(() => {
     if (mode === 'create') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset the form when the parent switches this panel to create mode.
       resetForm();
       setLoading(false);
       return;

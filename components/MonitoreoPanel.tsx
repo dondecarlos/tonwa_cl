@@ -174,6 +174,7 @@ export default function MonitoreoPanel() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Starts the initial monitoring request; state is updated after the response.
     cargarMonitoreo(fecha, false);
     const interval = setInterval(() => {
       cargarMonitoreo(fecha, true);

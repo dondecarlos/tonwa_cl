@@ -432,11 +432,13 @@ export default function TicketeraPanel({
   }, [filtroArea, filtroEstado]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the parent-provided area when navigation changes.
     setFiltroArea(areaInicial);
     setNewArea(areaInicial === 'todas' ? 'inventario' : areaInicial);
   }, [areaInicial]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Starts the initial ticket request; state is updated after the response.
     cargarTickets();
   }, [cargarTickets]);
 
