@@ -1,7 +1,6 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { getDb, type DB } from './db';
 import {
-  asistencias,
   bitacoraIncidentes,
   centrosCosto,
   diasEspeciales,
@@ -11,7 +10,6 @@ import {
   turnosLaborales,
 } from './schema';
 import { obtenerFechaHoraChile } from './chile-time';
-import { ensureAsistenciasEspacioColumns } from './db-local';
 import {
   listarEspacios,
   listarHorarios,
@@ -348,20 +346,37 @@ export async function obtenerMonitoreoDiario(
 
   const db = await resolveDb(env);
   let turnosDia: Array<typeof turnos.$inferSelect> = [];
-  let asistenciasAll: Array<typeof asistencias.$inferSelect> = [];
+  let asistenciasDia: Array<{
+    alumnoId: number;
+    turnoId: number;
+    estado: string | null;
+  }> = [];
   let especialesDia: Array<typeof diasEspeciales.$inferSelect> = [];
 
   if (db) {
-    await ensureAsistenciasEspacioColumns(db);
-    [turnosDia, asistenciasAll, especialesDia] = await Promise.all([
+    [turnosDia, asistenciasDia, especialesDia] = await Promise.all([
       db.select().from(turnos).where(eq(turnos.fecha, fecha)),
-      db.select().from(asistencias),
+      db.all<{ alumnoId: number; turnoId: number; estado: string | null }>(sql`
+        SELECT a.alumnoId, a.turnoId, a.estado
+        FROM turnos t
+        INNER JOIN asistencias a ON a.turnoId = t.id
+        WHERE t.fecha = ${fecha}
+        UNION ALL
+        SELECT a.alumnoId, a.turnoId, a.estado
+        FROM asistencias a
+        -- shortcut: entrada uses ISO date/timestamps; widen this range if its format changes.
+        WHERE a.entrada >= ${fecha}
+          AND a.entrada < ${`${fecha}z`}
+          AND NOT EXISTS (
+            SELECT 1 FROM turnos t
+            WHERE t.id = a.turnoId AND t.fecha = ${fecha}
+          )
+      `),
       db.select().from(diasEspeciales).where(eq(diasEspeciales.fecha, fecha)),
     ]);
   }
 
   // Contabilizar ingresos y personas únicas de Sala de Máquinas desde turnos/asistencias
-  const turnoDiaIds = new Set(turnosDia.map((t) => t.id));
   const currentBlockStart = `${String(currentHour).padStart(2, '0')}:00`;
   const turnoActualIds = new Set(
     turnosDia.filter((t) => t.horaInicio === currentBlockStart).map((t) => t.id)
@@ -371,12 +386,8 @@ export async function obtenerMonitoreoDiario(
   const maquinasPersonasUnicas = new Set<number>();
   let maquinasPresenciaActual = 0;
 
-  for (const asis of asistenciasAll) {
+  for (const asis of asistenciasDia) {
     if (asis.estado === 'ausente' || asis.estado === 'error') continue;
-    const perteneceDia =
-      turnoDiaIds.has(asis.turnoId) ||
-      (typeof asis.entrada === 'string' && asis.entrada.startsWith(fecha));
-    if (!perteneceDia) continue;
 
     maquinasIngresosDia += 1;
     maquinasPersonasUnicas.add(asis.alumnoId);
