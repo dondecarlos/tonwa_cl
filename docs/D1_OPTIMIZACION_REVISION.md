@@ -47,6 +47,10 @@ La comprobación sintética de SQLite mantuvo los mismos IDs seleccionados y con
 
 Una revisión independiente de la consulta nueva aprobó la equivalencia para valores ISO normales y confirmó que la ruta mantiene autenticación. Dejó como límite los sufijos no estándar en `entrada`; la fuente declara este campo como timestamp ISO.
 
+### Estado posterior a la revisión
+
+La optimización adicional se publicó en el commit `13ffe90` y está desplegada al 100% (Worker `53823112-7b40-467f-8b6a-56917ade069f`). Tres solicitudes autenticadas a `/api/monitoreo-diario` respondieron HTTP 200 en 772, 777 y 851 ms (mediana 777 ms). Son tiempos de respuesta de extremo a extremo, no una comparación anterior ni una medición del `rows_read` facturado. La comparación en D1 Insights sigue pendiente.
+
 ## Evidencia local
 
 - `check-dashboard-query.py`: compara la consulta nueva con la lógica anterior usando 1.008 registros sintéticos; 7 están dentro del período y se devuelven dos grupos por fecha.
