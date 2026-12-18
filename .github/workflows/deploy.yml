@@ -33,6 +33,7 @@ jobs:
         run: |
           npm run build:vinext
           rm -rf dist-cf/bundle dist-cf/assets
+          mkdir -p dist-cf
           cp -R .cloudflare/output/v1/workers/default/bundle dist-cf/bundle
           cp -R .cloudflare/output/v1/workers/default/assets dist-cf/assets
           rm -rf .cloudflare/output
