@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sql } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
-import { getDbAsync, alumnos, turnos, asistencias } from '@/lib/db';
-import { ensureAsistenciasEspacioColumns } from '@/lib/db-local';
+import { getDbAsync } from '@/lib/db';
 import { listarEspacios } from '@/lib/espacios';
 
 function formatDateYYYYMMDD(date: Date): string {
@@ -79,50 +79,61 @@ export async function GET(req: NextRequest) {
       weekBuckets[w].inicio = formatDateYYYYMMDD(startD);
       weekBuckets[w].fin = formatDateYYYYMMDD(endD);
     }
+    const endExclusive = new Date(now);
+    endExclusive.setDate(now.getDate() + 1);
+    const endExclusiveStr = formatDateYYYYMMDD(endExclusive);
+    const currentBlockStart = `${String(currentHour).padStart(2, '0')}:00`;
 
     try {
       const db = await getDbAsync();
-      await ensureAsistenciasEspacioColumns(db);
-      const [allAlumnos, allTurnos, allAsistencias] = await Promise.all([
-        db.select().from(alumnos),
-        db.select().from(turnos),
-        db.select().from(asistencias),
+      const [alumnosCount, recentAttendance] = await Promise.all([
+        db.get<{ total: number }>(sql`
+          SELECT COUNT(*) AS total
+          FROM alumnos
+          WHERE estado IS NULL OR estado <> 'inactivo'
+        `),
+        db.all<{ fecha: string; ingresos: number; ocupacion: number }>(sql`
+          SELECT fecha,
+            SUM(CASE WHEN COALESCE(estado, '') NOT IN ('ausente', 'error') THEN 1 ELSE 0 END) AS ingresos,
+            SUM(CASE WHEN fecha = ${todayStr} AND horaInicio = ${currentBlockStart} AND estado = 'presente' THEN 1 ELSE 0 END) AS ocupacion
+          FROM (
+            SELECT t.fecha AS fecha, a.estado AS estado, t.horaInicio AS horaInicio
+            FROM turnos t
+            INNER JOIN asistencias a ON a.turnoId = t.id
+            WHERE t.fecha >= ${weekBuckets[0].inicio} AND t.fecha <= ${todayStr}
+            UNION ALL
+            SELECT SUBSTR(a.entrada, 1, 10) AS fecha, a.estado AS estado, t.horaInicio AS horaInicio
+            FROM asistencias a
+            LEFT JOIN turnos t ON t.id = a.turnoId
+            WHERE (t.fecha IS NULL OR t.fecha = '')
+              AND a.entrada >= ${weekBuckets[0].inicio}
+              AND a.entrada < ${endExclusiveStr}
+          )
+          GROUP BY fecha
+        `),
       ]);
 
-      totalAlumnos = allAlumnos.filter((a) => a.estado !== 'inactivo').length;
-
-      const turnoById = new Map(allTurnos.map((t) => [t.id, t]));
+      totalAlumnos = Number(alumnosCount?.total ?? 0);
       const weekStartStr = last7Dates[0];
-      const currentBlockStart = `${String(currentHour).padStart(2, '0')}:00`;
-
-      for (const asis of allAsistencias) {
-        if (asis.estado === 'ausente' || asis.estado === 'error') continue;
-        const t = turnoById.get(asis.turnoId);
-        const fecha = t?.fecha || (asis.entrada ? asis.entrada.slice(0, 10) : '');
-        if (!fecha) continue;
-
+      for (const row of recentAttendance) {
+        const fecha = row.fecha;
+        const ingresos = Number(row.ingresos ?? 0);
         if (fecha === todayStr) {
-          ingresosHoy++;
-          if (
-            inServiceHours &&
-            t?.horaInicio === currentBlockStart &&
-            asis.estado === 'presente'
-          ) {
-            ocupacionActual++;
-          }
+          ingresosHoy = ingresos;
+          ocupacionActual = inServiceHours ? Number(row.ocupacion ?? 0) : 0;
         }
 
         if (fecha >= weekStartStr && fecha <= todayStr) {
-          ingresosSemana++;
+          ingresosSemana += ingresos;
         }
 
         if (dayCounts.has(fecha)) {
-          dayCounts.set(fecha, (dayCounts.get(fecha) ?? 0) + 1);
+          dayCounts.set(fecha, ingresos);
         }
 
         for (const wb of weekBuckets) {
           if (fecha >= wb.inicio && fecha <= wb.fin) {
-            wb.total++;
+            wb.total += ingresos;
           }
         }
       }
