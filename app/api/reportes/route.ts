@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sql } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
-import { getDbAsync, alumnos, turnos, asistencias } from '@/lib/db';
-import { ensureAsistenciasEspacioColumns } from '@/lib/db-local';
+import { getDbAsync } from '@/lib/db';
 import { listarReservasEspacios, obtenerEspacioPorId } from '@/lib/espacios';
 
 type TipoReporte = 'clase' | 'semanal' | 'mensual' | 'rango';
@@ -61,34 +61,54 @@ export async function GET(req: NextRequest) {
     const rows: ReportRow[] = [];
 
     try {
-      const db = await getDbAsync();
-      await ensureAsistenciasEspacioColumns(db);
-      const [allAlumnos, allTurnos, allAsistencias] = await Promise.all([
-        db.select().from(alumnos),
-        db.select().from(turnos),
-        db.select().from(asistencias),
-      ]);
+      if (!espacio || espacio.tipo !== 'cancha_voleibol') {
+        const db = await getDbAsync();
+        const asistenciaRows = await db.all<{
+          fecha: string;
+          turnoId: number | null;
+          horaInicio: string | null;
+          horaFin: string | null;
+          alumnoId: number;
+          nombre: string | null;
+          rut: string | null;
+          estado: string | null;
+        }>(sql`
+          SELECT asistencia.id, asistencia.fecha, asistencia.turnoId, asistencia.horaInicio, asistencia.horaFin,
+            asistencia.alumnoId, alumnos.nombre, alumnos.rut, asistencia.estado
+          FROM (
+            SELECT a.id AS id, t.fecha AS fecha, t.id AS turnoId, t.horaInicio AS horaInicio,
+              t.horaFin AS horaFin, a.alumnoId AS alumnoId, a.estado AS estado
+            FROM turnos t
+            INNER JOIN asistencias a ON a.turnoId = t.id
+            WHERE t.fecha >= ${desde} AND t.fecha <= ${hasta}
+            UNION ALL
+            SELECT a.id AS id, SUBSTR(a.entrada, 1, 10) AS fecha, t.id AS turnoId,
+              t.horaInicio AS horaInicio, t.horaFin AS horaFin,
+              a.alumnoId AS alumnoId, a.estado AS estado
+            FROM asistencias a
+            LEFT JOIN turnos t ON t.id = a.turnoId
+            WHERE (t.fecha IS NULL OR t.fecha = '')
+              AND a.entrada >= ${desde}
+              AND a.entrada < ${`${hasta}z`}
+          ) AS asistencia
+          LEFT JOIN alumnos ON alumnos.id = asistencia.alumnoId
+          ORDER BY asistencia.id ASC
+        `);
 
-      const alumnoMap = new Map(allAlumnos.map((a) => [a.id, a]));
-      const turnoMap = new Map(allTurnos.map((t) => [t.id, t]));
-
-      for (const asis of allAsistencias) {
-        const t = turnoMap.get(asis.turnoId);
-        const fecha = t?.fecha || (asis.entrada ? asis.entrada.slice(0, 10) : '');
-        if (!fecha || fecha < desde || fecha > hasta) continue;
-        // Si se filtró por un espacio distinto a sala de máquinas / gimnasio, omitimos asistencias genéricas
-        if (espacio && espacio.tipo === 'cancha_voleibol') continue;
-
-        const al = alumnoMap.get(asis.alumnoId);
-        rows.push({
-          fecha,
-          bloque: t ? `${t.horaInicio} - ${t.horaFin}` : '-',
-          espacio: espacio?.nombre || 'Sala de Máquinas',
-          alumno_o_solicitante: al?.nombre || `Alumno #${asis.alumnoId}`,
-          rut: al?.rut || '-',
-          estado: asis.estado || 'presente',
-          origen: 'asistencia',
-        });
+        for (const asistencia of asistenciaRows) {
+          rows.push({
+            fecha: asistencia.fecha,
+            bloque:
+              asistencia.turnoId !== null
+                ? `${asistencia.horaInicio} - ${asistencia.horaFin}`
+                : '-',
+            espacio: espacio?.nombre || 'Sala de Máquinas',
+            alumno_o_solicitante: asistencia.nombre || `Alumno #${asistencia.alumnoId}`,
+            rut: asistencia.rut || '-',
+            estado: asistencia.estado || 'presente',
+            origen: 'asistencia',
+          });
+        }
       }
     } catch (dbErr) {
       console.error('reportes DB fallback:', dbErr);
