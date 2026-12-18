@@ -22,8 +22,8 @@ export default function IngresoRapidoModal({ isOpen, onClose, onSubmit }: Ingres
       await onSubmit(formData);
       setFormData({ espacio_id: '', persona_nombre: '', rut: '' });
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Error al registrar entrada');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al registrar entrada');
     } finally {
       setLoading(false);
     }

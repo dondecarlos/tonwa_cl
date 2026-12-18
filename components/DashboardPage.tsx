@@ -400,6 +400,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [savingEdit, setSavingEdit] = useState(false);
 
   const asistentesFetchSeqRef = useRef(0);
+  const shouldPollAttendance =
+    effectiveActiveSection === 'asistencia' ||
+    effectiveActiveSection === 'dashboard_general' ||
+    effectiveActiveSection === 'kpis' ||
+    quickEntryOpen;
 
   const cargarAsistentes = useCallback(
     async (horaTurno = turnoSeleccionado, espacioIdOverride?: number | string | null) => {
@@ -438,6 +443,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   );
 
   useEffect(() => {
+    if (!shouldPollAttendance) return;
+
     let active = true;
     const syncAsistentes = async () => {
       if (!active) return;
@@ -451,7 +458,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       active = false;
       clearInterval(interval);
     };
-  }, [cargarAsistentes, turnoSeleccionado, selectedEspacioId]);
+  }, [cargarAsistentes, turnoSeleccionado, selectedEspacioId, shouldPollAttendance]);
 
   useEffect(() => {
     let active = true;
@@ -538,6 +545,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   useEffect(() => {
     if (actividadesPermitidas.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep the selected activity within the current allow-list.
       setSelectedActividad('');
       return;
     }

@@ -362,6 +362,7 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   }, [blkEspacioId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Starts the calendar API load; state is updated after the response.
     cargarDatos();
   }, [cargarDatos]);
 

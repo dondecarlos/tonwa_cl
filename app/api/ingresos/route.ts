@@ -25,8 +25,6 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
 
-    await finalizarAsistenciasVencidasChile();
-
     const { searchParams } = new URL(req.url);
 
     const rawFecha = searchParams.get('fecha')?.trim() ?? '';
@@ -37,6 +35,8 @@ export async function GET(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    await finalizarAsistenciasVencidasChile(fechaFiltro === 'todas' ? undefined : fechaFiltro);
 
     const rawEspacioId = searchParams.get('espacioId');
     let espacioIdFiltro: number | null = null;

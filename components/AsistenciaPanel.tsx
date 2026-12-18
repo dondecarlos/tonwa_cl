@@ -20,14 +20,15 @@ export default function AsistenciaPanel() {
       setRegistros(datos);
       setStats(estadisticas);
       setError('');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error cargando datos');
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Starts the initial API load; state is updated after the response.
     cargarDatos();
   }, []);
 
@@ -43,8 +44,8 @@ export default function AsistenciaPanel() {
         throw new Error(err.detail || 'Error registrando entrada');
       }
       await cargarDatos();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error registrando entrada');
       throw err;
     }
   }
@@ -58,8 +59,8 @@ export default function AsistenciaPanel() {
       });
       if (!res.ok) throw new Error('Error registrando salida');
       await cargarDatos();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error registrando salida');
     }
   }
 

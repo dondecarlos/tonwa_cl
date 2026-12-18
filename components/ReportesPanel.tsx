@@ -138,6 +138,7 @@ export default function ReportesPanel() {
 
   useEffect(() => {
     if (activeTab === 'reportes') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Load the data for the selected tab from the API.
       cargarReportes();
     } else {
       cargarAuditoria();

@@ -1,6 +1,6 @@
 // Capa de acceso a datos compatible con Cloudflare D1 (producción) y fallback en memoria (desarrollo local)
 
-import { eq, and, desc, lt, ne, sql } from 'drizzle-orm';
+import { eq, and, desc, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { getDb, getDbAsync, type DB } from './db';
 import { alumnos, turnos, asistencias } from './schema';
 import { obtenerCapacidadMaxima, obtenerConfigHorarios, type ConfigHorarios } from './parametros';
@@ -302,35 +302,24 @@ export interface TurnoEvaluado {
 }
 
 export async function cerrarTurnosVencidos(): Promise<number> {
-  const { fecha, minutosDelDia } = obtenerFechaHoraChile();
+  const { fecha, hora, minutosDelDia } = obtenerFechaHoraChile();
   let cerrados = 0;
 
   const db = await getD1();
   if (db) {
-    // Cerrar turnos de fechas anteriores que no estén cerrados
-    const anteriores = await db
-      .select({ id: turnos.id })
-      .from(turnos)
-      .where(and(lt(turnos.fecha, fecha), ne(turnos.estado, 'cerrado')));
-
-    for (const t of anteriores) {
-      await db.update(turnos).set({ estado: 'cerrado' }).where(eq(turnos.id, t.id));
-      cerrados++;
-    }
-
-    // Cerrar turnos de hoy cuya horaFin <= hora actual en Chile
-    const deHoy = await db
-      .select()
-      .from(turnos)
-      .where(and(eq(turnos.fecha, fecha), ne(turnos.estado, 'cerrado')));
-
-    for (const t of deHoy) {
-      if (horaAMinutos(t.horaFin) <= minutosDelDia) {
-        await db.update(turnos).set({ estado: 'cerrado' }).where(eq(turnos.id, t.id));
-        cerrados++;
-      }
-    }
-    return cerrados;
+    // Un solo UPDATE por conjunto: fechas anteriores + turnos de hoy ya finalizados.
+    // Reemplaza SELECT + UPDATE por fila (N+1) que corría en cada GET de /api/asistentes.
+    const actualizados = await db
+      .update(turnos)
+      .set({ estado: 'cerrado' })
+      .where(
+        and(
+          ne(turnos.estado, 'cerrado'),
+          or(lt(turnos.fecha, fecha), and(eq(turnos.fecha, fecha), lte(turnos.horaFin, hora)))
+        )
+      )
+      .returning({ id: turnos.id });
+    return actualizados.length;
   }
 
   const store = getMemoryStore();
@@ -349,21 +338,26 @@ export async function cerrarTurnosVencidos(): Promise<number> {
  * cuyos turnos ya finalizaron según la fecha y hora actuales de Chile,
  * asignando como `salida` la `horaFin` del turno correspondiente.
  */
-export async function finalizarAsistenciasVencidasChile(): Promise<void> {
+export async function finalizarAsistenciasVencidasChile(fechaFiltro?: string): Promise<void> {
   try {
     const { fecha, hora } = obtenerFechaHoraChile();
+    if (fechaFiltro && fechaFiltro > fecha) return;
+
     const db = await getDbAsync();
+    const turnosVencidos =
+      fechaFiltro === undefined
+        ? sql`SELECT id FROM turnos WHERE fecha < ${fecha} OR (fecha = ${fecha} AND horaFin <= ${hora})`
+        : fechaFiltro < fecha
+          ? sql`SELECT id FROM turnos WHERE fecha = ${fechaFiltro}`
+          : sql`SELECT id FROM turnos WHERE fecha = ${fechaFiltro} AND horaFin <= ${hora}`;
+
     await db.run(sql`
       UPDATE asistencias
       SET salida = (SELECT t.horaFin FROM turnos t WHERE t.id = asistencias.turnoId),
           updatedAt = CURRENT_TIMESTAMP
       WHERE estado = 'presente'
         AND (salida IS NULL OR TRIM(salida) = '')
-        AND turnoId IN (
-          SELECT id FROM turnos
-          WHERE fecha < ${fecha}
-             OR (fecha = ${fecha} AND horaFin <= ${hora})
-        )
+        AND turnoId IN (${turnosVencidos})
     `);
   } catch (error) {
     console.error('Error en finalizarAsistenciasVencidasChile:', error);
@@ -409,12 +403,12 @@ function resolverBloqueHorario(
   return null;
 }
 
-export async function obtenerOCrearTurnoActual(horaInicio?: string): Promise<Turno> {
-  const config = await obtenerConfigHorarios();
-  const ahora = obtenerFechaHoraChile();
+async function obtenerOCrearTurnoActual(
+  horaInicio: string,
+  config: ConfigHorarios,
+  ahora: ReturnType<typeof obtenerFechaHoraChile>
+): Promise<Turno> {
   const fecha = ahora.fecha;
-
-  await cerrarTurnosVencidos();
 
   const bloque =
     resolverBloqueHorario(config, ahora.minutosDelDia, horaInicio) ?? {
@@ -526,7 +520,7 @@ export async function resolverTurnoActualChile(
     };
   }
 
-  const turno = await obtenerOCrearTurnoActual(bloque.horaInicio);
+  const turno = await obtenerOCrearTurnoActual(bloque.horaInicio, config, ahora);
   const finMin = horaAMinutos(turno.horaFin);
   const limiteMin = finMin - config.cierreAnticipadoMin;
   const horaLimiteIngreso = restarMinutos(turno.horaFin, config.cierreAnticipadoMin);

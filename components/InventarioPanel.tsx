@@ -291,6 +291,7 @@ export default function InventarioPanel({
   const [activeTab, setActiveTab] = useState<'stock' | 'prestamos' | 'movimientos' | 'ticketera'>(initialTab);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep the selected tab synchronized with the parent section.
     setActiveTab(initialTab);
   }, [initialTab]);
   const [items, setItems] = useState<InventarioItem[]>([]);
@@ -455,6 +456,7 @@ export default function InventarioPanel({
       setLoading(false);
     });
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Load configuration from the API when this panel mounts.
     void fetchInventarioConfig();
 
     fetch('/api/espacios?activos=true', { cache: 'no-store' })
