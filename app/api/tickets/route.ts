@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { D1Database } from '@cloudflare/workers-types';
 import {
+  AppError,
   ValidationError,
   requireSession,
   withApi,
@@ -64,6 +65,7 @@ export interface TicketRow {
   prioridad: PrioridadTicket;
   titulo: string;
   reserva_espacio_id: number | null;
+  solicitud_id?: string | null;
   espacio_id: number | null;
   espacio_nombre: string;
   solicitante_nombre: string;
@@ -218,6 +220,7 @@ export async function ensureTicketsTables(db: D1Database): Promise<void> {
       )`
     )
     .run();
+
 }
 
 export async function insertTicketHistorial(
@@ -253,8 +256,36 @@ function buildFolio(seq: number): string {
   return `TCK-${compact}-${String(seq).padStart(3, '0')}`;
 }
 
+export const AREAS_VISIBLE_USUARIO: readonly AreaTicket[] = [
+  'inventario',
+  'profesores',
+  'comunicados',
+  'objetos_perdidos',
+] as const;
+
+export function getSessionUserNames(sessionUser: {
+  usuario?: string;
+  username?: string;
+  nombre?: string;
+}): string[] {
+  const candidates = [sessionUser.usuario, sessionUser.username, sessionUser.nombre]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim().toLowerCase());
+  return Array.from(new Set(candidates));
+}
+
+export function isTicketOwner(
+  ticketSolicitante: string | null | undefined,
+  sessionUser: { usuario?: string; username?: string; nombre?: string }
+): boolean {
+  const normalized = (ticketSolicitante ?? '').trim().toLowerCase();
+  if (!normalized) return false;
+  return getSessionUserNames(sessionUser).includes(normalized);
+}
+
 export const GET = withApi(async (req: NextRequest) => {
-  await requireSession(req);
+  const sessionUser = await requireSession(req);
+  const isStaff = sessionUser.rol === 'administrador' || sessionUser.rol === 'digitador';
 
   const area = req.nextUrl.searchParams.get('area')?.trim() || '';
   const estado = req.nextUrl.searchParams.get('estado')?.trim() || '';
@@ -264,6 +295,13 @@ export const GET = withApi(async (req: NextRequest) => {
   if (!db) {
     const store = getTicketsMemoryStore();
     let tickets = [...store.tickets];
+    if (!isStaff) {
+      tickets = tickets.filter(
+        (t) =>
+          AREAS_VISIBLE_USUARIO.includes(t.area_destino) ||
+          isTicketOwner(t.solicitante_nombre, sessionUser)
+      );
+    }
     if (area) tickets = tickets.filter((t) => t.area_destino === area);
     if (estado) tickets = tickets.filter((t) => t.estado === estado);
     if (reservaIdParam) {
@@ -287,6 +325,21 @@ export const GET = withApi(async (req: NextRequest) => {
 
   const conditions: string[] = [];
   const params: unknown[] = [];
+
+  if (!isStaff) {
+    const areaPlaceholders = AREAS_VISIBLE_USUARIO.map(() => '?').join(', ');
+    const userNames = getSessionUserNames(sessionUser);
+    if (userNames.length > 0) {
+      const namePlaceholders = userNames.map(() => '?').join(', ');
+      conditions.push(
+        `(area_destino IN (${areaPlaceholders}) OR LOWER(TRIM(solicitante_nombre)) IN (${namePlaceholders}))`
+      );
+      params.push(...AREAS_VISIBLE_USUARIO, ...userNames);
+    } else {
+      conditions.push(`area_destino IN (${areaPlaceholders})`);
+      params.push(...AREAS_VISIBLE_USUARIO);
+    }
+  }
 
   if (area && AREAS_TICKET.includes(area as AreaTicket)) {
     conditions.push('area_destino = ?');
@@ -386,10 +439,19 @@ export const POST = withApi(async (req: NextRequest) => {
       ? body.titulo.trim().slice(0, 180)
       : `Solicitud de ${areaDestino}`;
 
+  const sessionDisplayName = (
+    (typeof sessionUser.nombre === 'string' && sessionUser.nombre.trim()) ||
+    sessionUser.username ||
+    sessionUser.usuario
+  )
+    .trim()
+    .slice(0, 120);
   const solicitanteNombre =
-    typeof body?.solicitante_nombre === 'string' && body.solicitante_nombre.trim()
-      ? body.solicitante_nombre.trim().slice(0, 120)
-      : sessionUser.nombre || sessionUser.username;
+    sessionUser.rol === 'usuario'
+      ? sessionDisplayName
+      : typeof body?.solicitante_nombre === 'string' && body.solicitante_nombre.trim()
+        ? body.solicitante_nombre.trim().slice(0, 120)
+        : sessionDisplayName;
 
   const solicitanteRut =
     typeof body?.solicitante_rut === 'string' ? body.solicitante_rut.trim().slice(0, 20) : '';
@@ -425,6 +487,13 @@ export const POST = withApi(async (req: NextRequest) => {
     body?.difundir_calendarios === '1'
       ? 1
       : 0;
+  if (sessionUser.rol === 'usuario' && areaDestino === 'comunicados' && difundirCalendarios === 1) {
+    throw new AppError(
+      'FORBIDDEN',
+      403,
+      'Solo personal autorizado puede difundir comunicados a calendarios'
+    );
+  }
   const ticketReferenciaIdRaw =
     body?.ticket_referencia_id !== undefined &&
     body?.ticket_referencia_id !== null &&

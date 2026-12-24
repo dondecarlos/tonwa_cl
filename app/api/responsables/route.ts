@@ -9,16 +9,17 @@ import {
 import { apiRateLimiter } from '@/middleware/rate-limit';
 import { registrarAuditoria } from '@/lib/espacios';
 
-const TIPOS_RESPONSABLE = [
+const TIPOS_RESPONSABLE_BASE = [
+  'trabajador',
   'profesor',
   'encargado_area',
   'club',
   'particular',
 ] as const;
 
-type TipoResponsable = (typeof TIPOS_RESPONSABLE)[number];
+type TipoResponsable = string;
 
-interface ResponsableRow {
+export interface ResponsableRow {
   id: number;
   nombre: string;
   tipo: TipoResponsable;
@@ -49,6 +50,10 @@ function getMemoryStore(): ResponsablesMemoryStore {
   return globalForResponsables.__tonwaResponsablesMemoryStore;
 }
 
+export function buscarResponsableMemoria(id: number): ResponsableRow | null {
+  return getMemoryStore().items.find((item) => item.id === id) ?? null;
+}
+
 async function getD1Binding(): Promise<D1Database | null> {
   const cfWorkersSpec = 'cloudflare:workers';
   try {
@@ -77,14 +82,57 @@ function parseNombre(value: unknown): string {
   return nombre;
 }
 
+let responsablesSchemaChecked = false;
+
+async function ensureCustomTiposSchema(db: D1Database): Promise<void> {
+  if (responsablesSchemaChecked) return;
+  const row = await db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'responsables'")
+    .first<{ sql?: string }>();
+  const ddl = row?.sql ?? '';
+  if (ddl && /CHECK\s*\(/i.test(ddl)) {
+    await db.batch([
+      db.prepare(`CREATE TABLE IF NOT EXISTS responsables_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        rut TEXT NOT NULL DEFAULT '',
+        telefono TEXT NOT NULL DEFAULT '',
+        correo TEXT NOT NULL DEFAULT '',
+        especialidades TEXT NOT NULL DEFAULT '',
+        activo INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )`),
+      db.prepare(
+        'INSERT INTO responsables_new (id, nombre, tipo, rut, telefono, correo, especialidades, activo, created_at) SELECT id, nombre, tipo, rut, telefono, correo, especialidades, activo, created_at FROM responsables'
+      ),
+      db.prepare('DROP TABLE responsables'),
+      db.prepare('ALTER TABLE responsables_new RENAME TO responsables'),
+      db.prepare(
+        'CREATE INDEX IF NOT EXISTS idx_responsables_internos_activos ON responsables(activo, tipo, nombre)'
+      ),
+    ]);
+  }
+  responsablesSchemaChecked = true;
+}
+
 function parseTipo(value: unknown): TipoResponsable {
-  const tipo = typeof value === 'string' ? value.trim() : '';
-  if (!TIPOS_RESPONSABLE.includes(tipo as TipoResponsable)) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const tipo = raw.replace(/\s+/g, ' ').toLowerCase();
+  if (!tipo || tipo.length < 2 || tipo.length > 40) {
     throw new ValidationError(
-      'tipo inválido (use profesor, encargado_area, club o particular)'
+      'tipo inválido (debe tener entre 2 y 40 caracteres)'
     );
   }
-  return tipo as TipoResponsable;
+  if (!/^[a-z0-9áéíóúüñ][a-z0-9áéíóúüñ _-]*[a-z0-9áéíóúüñ]$/.test(tipo)) {
+    throw new ValidationError(
+      'tipo inválido (usa letras, números, espacios, guiones o guión bajo)'
+    );
+  }
+  if ((TIPOS_RESPONSABLE_BASE as readonly string[]).includes(tipo)) {
+    return tipo;
+  }
+  return tipo;
 }
 
 function parseOptionalText(value: unknown, field: string, maxLen = 300): string {
@@ -108,7 +156,7 @@ function parseActivo(value: unknown, defaultValue: 0 | 1 = 1): 0 | 1 {
 }
 
 export const GET = withApi(async (req: NextRequest) => {
-  const sessionUser = await requireSession(req);
+  const sessionUser = await requireSession(req, ['administrador', 'digitador']);
   await apiRateLimiter(sessionUser.usuario);
 
   const db = await getD1Binding();
@@ -148,6 +196,7 @@ export const POST = withApi(async (req: NextRequest) => {
   let created: ResponsableRow | null = null;
 
   if (db) {
+    await ensureCustomTiposSchema(db);
     created = await db
       .prepare(
         'INSERT INTO responsables (nombre, tipo, rut, telefono, correo, especialidades, activo) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, nombre, tipo, rut, telefono, correo, especialidades, activo, created_at'
@@ -201,6 +250,7 @@ export const PUT = withApi(async (req: NextRequest) => {
   let updated: ResponsableRow | null = null;
 
   if (db) {
+    await ensureCustomTiposSchema(db);
     const existing = await db
       .prepare(
         'SELECT id, nombre, tipo, rut, telefono, correo, especialidades, activo, created_at FROM responsables WHERE id = ?'
@@ -310,6 +360,7 @@ export const DELETE = withApi(async (req: NextRequest) => {
 
   const db = await getD1Binding();
   if (db) {
+    await ensureCustomTiposSchema(db);
     const existing = await db
       .prepare('SELECT id, nombre, tipo FROM responsables WHERE id = ?')
       .bind(id)

@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession, withApi } from '@/lib/api-errors';
 import { validarRut, formatearRut } from '@/lib/rut';
 import { buscarAlumnoPorRut } from '@/lib/db-local';
 
-export async function POST(req: NextRequest) {
+export const POST = withApi(async (req: NextRequest) => {
+  await requireSession(req, ['administrador', 'digitador']);
+
   try {
     const body = await req.json();
     const { rut } = body ?? {};
@@ -47,4 +50,4 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
-}
+});

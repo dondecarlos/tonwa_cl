@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession, withApi } from '@/lib/api-errors';
 
-export async function POST(req: NextRequest) {
+export const POST = withApi(async (req: NextRequest) => {
+  await requireSession(req, ['administrador']);
+
   try {
     const body = await req.json();
     const { email, password, nombre } = body;
@@ -27,4 +30,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
-}
+});

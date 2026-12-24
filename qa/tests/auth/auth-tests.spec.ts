@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const BASE_URL = 'http://localhost:3000';
-const ADMIN = { usuario: 'admin', password: 'TonwaGym!2026#Safe94' };
+const ADMIN = { usuario: process.env.QA_ADMIN_USER || 'admin', password: process.env.QA_ADMIN_PASSWORD || '' };
 
 test.describe('Authentication', () => {
   test('01 Landing loads', async ({ page }) => {

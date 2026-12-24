@@ -53,6 +53,10 @@ export async function getAdminCredentials(): Promise<{
   const env = await getRuntimeEnv();
   const user = env.ADMIN_USER || process.env?.ADMIN_USER;
   const password = env.ADMIN_PASSWORD || process.env?.ADMIN_PASSWORD;
+  if (!env.AUTH_SECRET && !process.env?.AUTH_SECRET && !password && process.env.NODE_ENV === 'production') {
+    // Sin esto los tokens se firmarían con un texto público.
+    throw new Error('Falta AUTH_SECRET o ADMIN_PASSWORD');
+  }
   const secret =
     env.AUTH_SECRET ||
     process.env?.AUTH_SECRET ||
@@ -204,5 +208,16 @@ export async function getSessionUserFromRequest(req: {
   cookies: { get(name: string): { value: string } | undefined };
 }): Promise<AuthUser | null> {
   const token = req.cookies.get(AUTH_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const sesion = await verifySessionToken(token);
+  if (!sesion) return null;
+
+  // El administrador de entorno no está en la tabla usuarios.
+  const { user: admin } = await getAdminCredentials();
+  if (sesion.rol === 'administrador' && admin && sesion.usuario === admin) return sesion;
+
+  // El estado y el rol vigentes mandan sobre los que se firmaron en el token.
+  const { buscarUsuarioPorUsername } = await import('./users');
+  const actual = await buscarUsuarioPorUsername(sesion.usuario);
+  const rol = actual && actual.activo === 1 ? normalizeRole(actual.rol) : null;
+  return rol ? { ...sesion, rol } : null;
 }
