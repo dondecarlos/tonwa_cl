@@ -4,20 +4,6 @@ import type { AuthUser } from '@/lib/auth';
 
 type SessionUser = Pick<AuthUser, 'usuario' | 'rol'> &
   Partial<Pick<AuthUser, 'nombre'>> & { username: string };
-type HeaderSessionUser = Pick<AuthUser, 'usuario' | 'rol'> &
-  Partial<Pick<AuthUser, 'nombre'>> & { username?: string };
-
-function isSessionUser(value: unknown): value is HeaderSessionUser {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'usuario' in value &&
-    typeof value.usuario === 'string' &&
-    'rol' in value &&
-    typeof value.rol === 'string'
-  );
-}
-
 export class AppError extends Error {
   constructor(
     public code: string,
@@ -52,24 +38,13 @@ export async function requireSession(
 ): Promise<SessionUser> {
   let user: SessionUser;
 
-  // Si es un Request / NextRequest, valida la cookie auth-token (con fallback a header x-user)
+  // La única credencial aceptada es la cookie auth-token firmada.
   if ('headers' in userOrReq) {
     const cookieUser = await getSessionUserFromRequest(userOrReq);
-    if (cookieUser) {
-      user = { ...cookieUser, username: cookieUser.usuario };
-    } else {
-      const userHeader = userOrReq.headers.get('x-user');
-      if (!userHeader) {
-        throw new AppError('AUTH_REQUIRED', 401, 'Session required');
-      }
-      try {
-        const headerUser: unknown = JSON.parse(userHeader);
-        if (!isSessionUser(headerUser)) throw new Error('Invalid session');
-        user = { ...headerUser, username: headerUser.username ?? headerUser.usuario };
-      } catch {
-        throw new AppError('AUTH_REQUIRED', 401, 'Invalid session');
-      }
+    if (!cookieUser) {
+      throw new AppError('AUTH_REQUIRED', 401, 'Session required');
     }
+    user = { ...cookieUser, username: cookieUser.usuario };
   } else {
     user = userOrReq;
   }
@@ -81,7 +56,7 @@ export async function requireSession(
   return user;
 }
 
-export function withApi<Context = undefined>(
+export function withApi<Context = unknown>(
   handler: (req: NextRequest, context: Context) => Promise<Response>
 ) {
   return async (req: NextRequest, context: Context): Promise<Response> => {

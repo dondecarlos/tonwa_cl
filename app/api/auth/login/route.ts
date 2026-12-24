@@ -9,6 +9,11 @@ import {
   type AuthUser,
 } from '@/lib/auth';
 import { buscarUsuarioPorUsername } from '@/lib/users';
+import { contarIntento, olvidarIntentos } from '@/middleware/rate-limit';
+
+const VENTANA_MS = 15 * 60_000;
+const MAX_POR_CUENTA = 5;
+const MAX_POR_IP = 50;
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +24,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Usuario y contraseña requeridos' },
         { status: 400 }
+      );
+    }
+
+    // Se cuenta antes de comprobar la contraseña, para que las peticiones en paralelo no pasen.
+    const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'unknown';
+    const claveCuenta = `login:${ip}:${usuario.trim().toLowerCase()}`;
+    if (
+      (await contarIntento(`login:${ip}`, VENTANA_MS)) > MAX_POR_IP ||
+      (await contarIntento(claveCuenta, VENTANA_MS)) > MAX_POR_CUENTA
+    ) {
+      return NextResponse.json(
+        { error: 'Demasiados intentos. Espera unos minutos.' },
+        { status: 429 }
       );
     }
 
@@ -50,6 +68,8 @@ export async function POST(req: NextRequest) {
         { status: 401 }
       );
     }
+
+    await olvidarIntentos(claveCuenta);
 
     const token = await createSessionToken(authenticatedUser);
 

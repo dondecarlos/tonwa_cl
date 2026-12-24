@@ -48,7 +48,7 @@ function buildCorreoEstado(rows: ParametroRecord[]) {
 }
 
 export const GET = withApi(async (req: NextRequest) => {
-  const sessionUser = await requireSession(req);
+  const sessionUser = await requireSession(req, ['administrador', 'digitador']);
   await apiRateLimiter(sessionUser.usuario);
 
   const rows = await listarParametrosPorPrefijo('correo_');

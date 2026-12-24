@@ -18,6 +18,7 @@ type EstadoEvento = (typeof ESTADOS_EVENTO)[number];
 
 interface CalendarioEventoRow {
   id: number;
+  ticket_id?: number | null;
   modulo: ModuloCalendario;
   titulo: string;
   responsable_nombre: string;
@@ -42,7 +43,7 @@ const HALF_HOUR_RE = /^([01]\d|2[0-3]):(00|30)$/;
 const COLOR_RE = /^[a-z0-9_-]{2,24}$/i;
 
 const SELECT_EVENTO_FIELDS =
-  'id, modulo, titulo, responsable_nombre, area_o_recurso, fecha, hora_inicio, hora_fin, estado, color, notas, created_at, updated_at';
+  'id, ticket_id, modulo, titulo, responsable_nombre, area_o_recurso, fecha, hora_inicio, hora_fin, estado, color, notas, created_at, updated_at';
 
 const globalForCalendarioModular = globalThis as unknown as {
   __tonwaCalendarioModularMemoryStore?: CalendarioModularMemoryStore;
@@ -148,6 +149,40 @@ function getMemoryStore(): CalendarioModularMemoryStore {
     };
   }
   return globalForCalendarioModular.__tonwaCalendarioModularMemoryStore;
+}
+
+export function registrarEventoTicketEnMemoria(
+  input: Omit<CalendarioEventoRow, 'id' | 'created_at' | 'updated_at'>
+): CalendarioEventoRow {
+  const store = getMemoryStore();
+  const existing = store.items.find((item) => item.ticket_id === input.ticket_id);
+  if (existing) return existing;
+  const now = new Date().toISOString();
+  const created: CalendarioEventoRow = {
+    ...input,
+    id: store.nextId++,
+    created_at: now,
+    updated_at: now,
+  };
+  store.items.push(created);
+  return created;
+}
+
+export function eliminarEventoTicketEnMemoria(ticketId: number): void {
+  const store = getMemoryStore();
+  store.items = store.items.filter((item) => item.ticket_id !== ticketId);
+}
+
+export function actualizarEventoTicketEnMemoria(
+  ticketId: number,
+  input: { titulo: string; estado: EstadoEvento; notas: string }
+): void {
+  const event = getMemoryStore().items.find((item) => item.ticket_id === ticketId);
+  if (!event) return;
+  event.titulo = input.titulo.slice(0, 180);
+  event.estado = input.estado;
+  event.notas = input.notas.slice(0, 500);
+  event.updated_at = new Date().toISOString();
 }
 
 async function getD1Binding(): Promise<D1Database | null> {
@@ -340,7 +375,7 @@ async function assertNoWorkerConflict(params: {
 }
 
 export const GET = withApi(async (req: NextRequest) => {
-  const sessionUser = await requireSession(req);
+  const sessionUser = await requireSession(req, ['administrador', 'digitador']);
   await apiRateLimiter(sessionUser.usuario);
 
   const modulo = parseModulo(req.nextUrl.searchParams.get('modulo'));
@@ -494,6 +529,9 @@ export const PUT = withApi(async (req: NextRequest) => {
   if (!existing) {
     throw new NotFoundError('Evento de calendario no encontrado');
   }
+  if (existing.ticket_id) {
+    throw new ConflictError('Este evento está vinculado a una solicitud de inventario; gestiona los cambios desde el ticket.');
+  }
 
   const titulo =
     body.titulo !== undefined
@@ -628,18 +666,21 @@ export const DELETE = withApi(async (req: NextRequest) => {
   if (db) {
     const existing = await db
       .prepare(
-        'SELECT id, titulo, responsable_nombre, fecha, hora_inicio, hora_fin FROM calendario_eventos WHERE id = ? AND modulo = ?'
+        'SELECT id, ticket_id, titulo, responsable_nombre, fecha, hora_inicio, hora_fin FROM calendario_eventos WHERE id = ? AND modulo = ?'
       )
       .bind(id, modulo)
       .first<
         Pick<
           CalendarioEventoRow,
-          'id' | 'titulo' | 'responsable_nombre' | 'fecha' | 'hora_inicio' | 'hora_fin'
+          'id' | 'ticket_id' | 'titulo' | 'responsable_nombre' | 'fecha' | 'hora_inicio' | 'hora_fin'
         >
       >();
 
     if (!existing) {
       throw new NotFoundError('Evento de calendario no encontrado');
+    }
+    if (existing.ticket_id) {
+      throw new ConflictError('Este evento está vinculado a una solicitud de inventario; gestiona los cambios desde el ticket.');
     }
 
     const res = await db
@@ -665,6 +706,9 @@ export const DELETE = withApi(async (req: NextRequest) => {
     );
     if (!existing) {
       throw new NotFoundError('Evento de calendario no encontrado');
+    }
+    if (existing.ticket_id) {
+      throw new ConflictError('Este evento está vinculado a una solicitud de inventario; gestiona los cambios desde el ticket.');
     }
     store.items = store.items.filter(
       (item) => !(item.id === id && item.modulo === modulo)

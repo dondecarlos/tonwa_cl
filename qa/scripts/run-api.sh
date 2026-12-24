@@ -100,7 +100,7 @@ else
     },
     {
       "key": "admin_password",
-      "value": "TonwaGym!2026#Safe94",
+      "value": "${QA_ADMIN_PASSWORD:-}",
       "type": "string"
     }
   ],

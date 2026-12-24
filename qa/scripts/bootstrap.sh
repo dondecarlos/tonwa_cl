@@ -185,7 +185,7 @@ else
   cat > "$PROJECT_DIR/.env.local.example" << 'ENV_EOF'
 # Admin credentials - set these for authentication
 ADMIN_USER=admin
-ADMIN_PASSWORD=TonwaGym!2026#Safe94
+ADMIN_PASSWORD=${ADMIN_PASSWORD:-change_me_local}
 # Database
 DATABASE_URL=file:tonwa.db
 ENV

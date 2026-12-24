@@ -12,10 +12,21 @@ import {
 const ESTADOS_VALIDOS = new Set(['activo', 'inactivo']);
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ rut: string }> }
 ) {
   try {
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+    if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol digitador o administrador' },
+        { status: 403 }
+      );
+    }
+
     const { rut } = await params;
     const rutLimpio = limpiarRut(decodeURIComponent(rut));
     const alumno = await buscarAlumnoPorRut(rutLimpio);

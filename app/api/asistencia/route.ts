@@ -3,7 +3,7 @@ import { withApi, requireSession, ValidationError } from '@/lib/api-errors';
 import { registrarEntrada, registrarSalida, listarAsistencia, obtenerStats } from '@/lib/asistencia';
 
 export const GET = withApi(async (req: NextRequest) => {
-  await requireSession(req);
+  await requireSession(req, ['administrador', 'digitador']);
 
   const { searchParams } = new URL(req.url);
   const espacio_id = searchParams.get('espacio_id') || undefined;
@@ -22,7 +22,7 @@ export const GET = withApi(async (req: NextRequest) => {
 });
 
 export const POST = withApi(async (req: NextRequest) => {
-  const sessionUser = await requireSession(req);
+  await requireSession(req, ['administrador', 'digitador']);
 
   const body = await req.json();
   const { accion, espacio_id, persona_nombre, rut } = body;

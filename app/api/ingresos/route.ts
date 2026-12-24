@@ -24,6 +24,12 @@ export async function GET(req: NextRequest) {
     if (!sessionUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
+    if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol administrador o digitador' },
+        { status: 403 }
+      );
+    }
 
     const { searchParams } = new URL(req.url);
 

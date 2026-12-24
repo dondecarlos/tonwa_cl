@@ -19,6 +19,12 @@ export async function GET(req: NextRequest) {
     if (!sessionUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
+    if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol administrador o digitador' },
+        { status: 403 }
+      );
+    }
 
     const rawTipo = req.nextUrl.searchParams.get('tipo') || 'semanal';
     const tipo: TipoReporte =

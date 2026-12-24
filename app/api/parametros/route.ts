@@ -17,8 +17,21 @@ export async function GET(req: NextRequest) {
     if (!sessionUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
+    if (sessionUser.rol === 'usuario') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol administrador o digitador' },
+        { status: 403 }
+      );
+    }
 
-    const parametros = await listarParametros();
+    const allParametros = await listarParametros();
+    const parametros =
+      sessionUser.rol === 'administrador'
+        ? allParametros
+        : allParametros.filter((p) => {
+            const clave = p.clave.toLowerCase();
+            return !clave.includes('correo') && !clave.includes('email');
+          });
     const valores: Record<string, string> = {};
     for (const p of parametros) {
       valores[p.clave] = p.valor;

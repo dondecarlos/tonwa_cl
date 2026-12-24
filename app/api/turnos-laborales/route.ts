@@ -14,7 +14,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
 export const GET = withApi(async (req: NextRequest) => {
-    const sessionUser = await requireSession(req);
+    const sessionUser = await requireSession(req, ['administrador', 'digitador']);
     await apiRateLimiter(sessionUser.usuario);
 
     const fecha = req.nextUrl.searchParams.get('fecha')?.trim() || undefined;

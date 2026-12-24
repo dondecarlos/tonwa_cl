@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession, withApi } from '@/lib/api-errors';
 import { listarAlumnos } from '@/lib/db-local';
 
-export async function GET(req: NextRequest) {
+export const GET = withApi(async (req: NextRequest) => {
+  await requireSession(req, ['administrador', 'digitador']);
+
   try {
     const { searchParams } = new URL(req.url);
     const estado = searchParams.get('estado') || undefined;
@@ -13,4 +16,4 @@ export async function GET(req: NextRequest) {
     console.error(error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
-}
+});

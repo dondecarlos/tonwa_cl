@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { D1Database } from '@cloudflare/workers-types';
 import {
+  AppError,
   NotFoundError,
   ValidationError,
   requireSession,
@@ -8,12 +9,14 @@ import {
 } from '@/lib/api-errors';
 import { registrarAuditoria } from '@/lib/espacios';
 import { obtenerFechaHoraChile } from '@/lib/chile-time';
+import { actualizarEventoTicketEnMemoria } from '@/app/api/calendario-modular/route';
 import {
   AREAS_TICKET,
   ensureTicketsTables,
   getTicketsD1,
   getTicketsMemoryStore,
   insertTicketHistorial,
+  isTicketOwner,
   type AreaTicket,
   type TicketHistorialRow,
   type TicketItemRow,
@@ -48,11 +51,12 @@ async function syncTicketToCalendar(
     const res = await db
       .prepare(
         `INSERT INTO calendario_eventos (
-          modulo, titulo, responsable_nombre, area_o_recurso,
+          ticket_id, modulo, titulo, responsable_nombre, area_o_recurso,
           fecha, hora_inicio, hora_fin, estado, color, notas, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmado', 'emerald', ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'programado', 'emerald', ?, ?, ?)`
       )
       .bind(
+        ticket.id,
         modulo,
         tituloEvento.slice(0, 180),
         ticket.solicitante_nombre,
@@ -110,10 +114,15 @@ export const PATCH = withApi(
       throw new ValidationError(`Acción inválida: ${accion}`);
     }
 
+    const managementActions = ['aprobar', 'observar', 'rechazar', 'entregar', 'devolver', 'derivar'];
+    const requesterActions = ['aceptar_observacion', 'reenviar', 'escalar', 'cerrar', 'cancelar'];
+
     // Acciones del departamento requieren administrador o digitador
-    if (['aprobar', 'observar', 'rechazar', 'entregar', 'devolver', 'derivar'].includes(accion)) {
+    if (managementActions.includes(accion)) {
       if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
-        throw new ValidationError(
+        throw new AppError(
+          'FORBIDDEN',
+          403,
           'Solo personal autorizado (administrador/digitador) puede gestionar este ticket'
         );
       }
@@ -139,6 +148,13 @@ export const PATCH = withApi(
       const store = getTicketsMemoryStore();
       const ticket = store.tickets.find((t) => t.id === ticketId);
       if (!ticket) throw new NotFoundError('Ticket no encontrado');
+      if (
+        sessionUser.rol === 'usuario' &&
+        requesterActions.includes(accion) &&
+        !isTicketOwner(ticket.solicitante_nombre, sessionUser)
+      ) {
+        throw new AppError('FORBIDDEN', 403, 'No tienes permisos para modificar este ticket');
+      }
 
       let mensajeHistorial = '';
       if (accion === 'aprobar') {
@@ -231,6 +247,31 @@ export const PATCH = withApi(
         mensaje: mensajeHistorial,
         created_at: now,
       });
+      if (ticket.calendario_evento_id) {
+        const eventState =
+          ticket.estado === 'rechazada' || ticket.estado === 'cancelada'
+            ? 'cancelado'
+            : ticket.estado === 'entregada' || ticket.estado === 'devuelta' || ticket.estado === 'cerrada'
+              ? 'completado'
+              : 'programado';
+        const statusText =
+          ticket.estado === 'aprobada'
+            ? 'Disponibilidad confirmada por Inventario.'
+            : ticket.estado === 'observada_parcial'
+              ? 'Pendiente: Inventario propuso una entrega parcial.'
+              : ticket.estado === 'rechazada' || ticket.estado === 'cancelada'
+                ? 'Solicitud cancelada o rechazada por Inventario.'
+                : ticket.estado === 'entregada'
+                  ? 'Insumos entregados.'
+                  : ticket.estado === 'devuelta'
+                    ? 'Insumos devueltos.'
+                    : 'Solicitud pendiente de confirmación por Inventario.';
+        actualizarEventoTicketEnMemoria(ticket.id, {
+          titulo: `Solicitud ${ticket.estado} · ${ticket.titulo}`,
+          estado: eventState,
+          notas: [statusText, ticket.observacion_respuesta].filter(Boolean).join(' | '),
+        });
+      }
       return NextResponse.json({ success: true, ticket }, { status: 200 });
     }
 
@@ -241,6 +282,13 @@ export const PATCH = withApi(
       .bind(ticketId)
       .first<Omit<TicketRow, 'items' | 'historial'>>();
     if (!row) throw new NotFoundError('Ticket no encontrado');
+    if (
+      sessionUser.rol === 'usuario' &&
+      requesterActions.includes(accion) &&
+      !isTicketOwner(row.solicitante_nombre, sessionUser)
+    ) {
+      throw new AppError('FORBIDDEN', 403, 'No tienes permisos para modificar este ticket');
+    }
 
     const itemsRes = await db
       .prepare('SELECT * FROM solicitudes_tickets_items WHERE ticket_id = ? ORDER BY id ASC')
@@ -463,6 +511,50 @@ export const PATCH = withApi(
         ticketId
       )
       .run();
+
+    if (calendarioEventoId) {
+      const eventoEstado =
+        nuevoEstado === 'rechazada' || nuevoEstado === 'cancelada'
+          ? 'cancelado'
+          : nuevoEstado === 'entregada' || nuevoEstado === 'devuelta' || nuevoEstado === 'cerrada'
+            ? 'completado'
+            : 'programado';
+      const estadoSolicitud =
+        nuevoEstado === 'aprobada'
+          ? 'Disponibilidad confirmada por Inventario.'
+          : nuevoEstado === 'observada_parcial'
+            ? 'Pendiente: Inventario propuso una entrega parcial.'
+            : nuevoEstado === 'rechazada' || nuevoEstado === 'cancelada'
+              ? 'Solicitud cancelada o rechazada por Inventario.'
+              : nuevoEstado === 'entregada'
+                ? 'Insumos entregados.'
+                : nuevoEstado === 'devuelta'
+                  ? 'Insumos devueltos.'
+                  : nuevaObsRespuesta || 'Solicitud pendiente de confirmación por Inventario.';
+      const eventoNotas = [
+        estadoSolicitud,
+        row.espacio_nombre ? `Espacio: ${row.espacio_nombre}` : '',
+        nuevaObsRespuesta ? `Obs. Inventario: ${nuevaObsRespuesta}` : '',
+        nuevaObsSolicitante ? `Obs. Solicitante: ${nuevaObsSolicitante}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ')
+        .slice(0, 500);
+      await db
+        .prepare(
+          `UPDATE calendario_eventos
+           SET titulo = ?, estado = ?, notas = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .bind(
+          `Solicitud ${nuevoEstado} · ${row.titulo}`.slice(0, 180),
+          eventoEstado,
+          eventoNotas,
+          now,
+          calendarioEventoId
+        )
+        .run();
+    }
 
     await insertTicketHistorial(db, {
       ticket_id: ticketId,

@@ -193,7 +193,7 @@ function parseActivo(value: unknown, defaultValue: 0 | 1 = 1): 0 | 1 {
 }
 
 export const GET = withApi(async (req: NextRequest) => {
-  const sessionUser = await requireSession(req);
+  const sessionUser = await requireSession(req, ['administrador', 'digitador']);
   await apiRateLimiter(sessionUser.usuario);
 
   const db = await getD1Binding();

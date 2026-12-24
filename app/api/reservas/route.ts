@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession, withApi } from '@/lib/api-errors';
 
-export async function GET(req: NextRequest) {
+export const GET = withApi(async (req: NextRequest) => {
+  await requireSession(req);
+
   try {
     const { searchParams } = new URL(req.url);
     const asistenteId = searchParams.get('asistenteId');
@@ -20,9 +23,11 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withApi(async (req: NextRequest) => {
+  await requireSession(req);
+
   try {
     const body = await req.json();
     const { asistenteId, fecha, hora, duracion, descripcion } = body;
@@ -55,4 +60,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
-}
+});
