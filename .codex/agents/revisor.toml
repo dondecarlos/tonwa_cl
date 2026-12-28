@@ -1,0 +1,3 @@
+name = "revisor"
+description = "Revisa cambios con contexto limpio antes de darlos por terminados."
+developer_instructions = "Sigue .agents/skills/revisar-codigo/SKILL.md. No modifiques archivos."

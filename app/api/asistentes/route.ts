@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { validarRut } from '@/lib/rut';
 import { obtenerFechaChileHoy } from '@/lib/chile-time';
+import { listarEspacios, obtenerEspacioPorId } from '@/lib/espacios';
 import {
   actualizarAsistencia,
   buscarAlumnoPorRut,
@@ -46,12 +47,25 @@ export async function GET(req: NextRequest) {
 
     const evaluacion = await resolverTurnoActualChile(horaInicioSolicitada);
 
+    if (horaInicioSolicitada && !evaluacion.turnoSolicitadoPermitido) {
+      return NextResponse.json(
+        {
+          error:
+            evaluacion.siguienteTurno?.horaInicio === horaInicioSolicitada
+              ? `El siguiente turno estará disponible desde las ${evaluacion.siguienteTurno.habilitadoDesde}.`
+              : evaluacion.siguienteTurno
+                ? `Solo puedes seleccionar el siguiente turno (${evaluacion.siguienteTurno.horaInicio}) para registrar por adelantado.`
+                : 'No hay otro turno disponible hoy.',
+        },
+        { status: 409 }
+      );
+    }
+
     if (evaluacion.sinTurnosDisponibles || !evaluacion.turno) {
       return NextResponse.json(
         {
           success: true,
           sinTurnosDisponibles: true,
-          cierreAnticipadoMin: evaluacion.cierreAnticipadoMin,
           horaLimiteIngreso: null,
           ingresoCerrado: true,
           horaActualChile: evaluacion.horaActualChile,
@@ -77,7 +91,6 @@ export async function GET(req: NextRequest) {
       {
         success: true,
         sinTurnosDisponibles: false,
-        cierreAnticipadoMin: evaluacion.cierreAnticipadoMin,
         horaLimiteIngreso: evaluacion.horaLimiteIngreso,
         ingresoCerrado: evaluacion.ingresoCerrado,
         horaActualChile: evaluacion.horaActualChile,
@@ -90,9 +103,10 @@ export async function GET(req: NextRequest) {
           presente: presentes,
           maximo: turno.capacidadMax,
           estado: estadoTurno,
-          cierreAnticipadoMin: evaluacion.cierreAnticipadoMin,
           horaLimiteIngreso: evaluacion.horaLimiteIngreso,
           ingresoCerrado: evaluacion.ingresoCerrado,
+          siguienteTurno: evaluacion.siguienteTurno,
+          siguienteTurnoDisponible: evaluacion.siguienteTurnoDisponible,
         },
         asistencias,
       },
@@ -139,6 +153,33 @@ export async function POST(req: NextRequest) {
     const espacioNombreNormalizado =
       typeof espacio_nombre === 'string' ? espacio_nombre.trim() : '';
 
+    const espacioSolicitado = espacioIdNormalizado !== null
+      ? await obtenerEspacioPorId(espacioIdNormalizado)
+      : espacioNombreNormalizado
+        ? (await listarEspacios()).find(
+            (item) => item.nombre.localeCompare(espacioNombreNormalizado, 'es', { sensitivity: 'base' }) === 0
+          ) ?? null
+        : null;
+    if (
+      ((espacioIdNormalizado !== null || espacioNombreNormalizado) && !espacioSolicitado) ||
+      (espacioSolicitado && (espacioSolicitado.activo !== 1 || espacioSolicitado.estado_operativo !== 'operativo'))
+    ) {
+      const estado = !espacioSolicitado
+          ? 'ya no existe'
+          : espacioSolicitado.activo !== 1
+            ? 'está inactivo'
+            : espacioSolicitado.estado_operativo === 'en_mantenimiento'
+              ? 'está en mantenimiento'
+              : 'está fuera de servicio';
+      const motivo = espacioSolicitado?.motivo_estado.trim();
+      return NextResponse.json(
+        {
+          error: `${espacioSolicitado?.nombre ?? 'La sala seleccionada'} ${estado} y no acepta ingresos.${motivo ? ` Motivo: ${motivo}` : ''}`,
+        },
+        { status: 409 }
+      );
+    }
+
     const validacion = validarRut(rut);
     if (!validacion.valido || !validacion.rutLimpio) {
       return NextResponse.json({ error: validacion.mensaje }, { status: 400 });
@@ -148,6 +189,20 @@ export async function POST(req: NextRequest) {
     const horaInicioSolicitada =
       typeof horaInicio === 'string' && /^\d{2}:\d{2}$/.test(horaInicio) ? horaInicio : null;
     const evaluacion = await resolverTurnoActualChile(horaInicioSolicitada);
+
+    if (!evaluacion.turnoSolicitadoPermitido) {
+      return NextResponse.json(
+        {
+          error:
+            evaluacion.siguienteTurno?.horaInicio === horaInicioSolicitada
+              ? `El siguiente turno estará disponible desde las ${evaluacion.siguienteTurno.habilitadoDesde}.`
+              : evaluacion.siguienteTurno
+                ? `Solo puedes seleccionar el siguiente turno (${evaluacion.siguienteTurno.horaInicio}) para registrar por adelantado.`
+                : 'No hay otro turno disponible hoy.',
+        },
+        { status: 409 }
+      );
+    }
 
     if (evaluacion.sinTurnosDisponibles || !evaluacion.turno) {
       return NextResponse.json(
@@ -168,7 +223,7 @@ export async function POST(req: NextRequest) {
     if (evaluacion.ingresoCerrado) {
       return NextResponse.json(
         {
-          error: `El ingreso para el turno ${turno.horaInicio}–${turno.horaFin} cerró a las ${evaluacion.horaLimiteIngreso} (${evaluacion.cierreAnticipadoMin} minutos antes del fin de turno).`,
+          error: `El ingreso para el turno ${turno.horaInicio}–${turno.horaFin} cerró a las ${evaluacion.horaLimiteIngreso} (15 minutos después del inicio del turno).`,
         },
         { status: 409 }
       );

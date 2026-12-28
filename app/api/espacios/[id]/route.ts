@@ -3,6 +3,7 @@ import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   actualizarEspacio,
   eliminarEspacio,
+  existeTipoEspacioPersonalizado,
   parseEspacioExtraPayload,
   registrarAuditoria,
   TIPOS_ESPACIO,
@@ -55,6 +56,33 @@ export async function PUT(
         );
       }
       updates.tipo = tipo as TipoEspacio;
+      if (tipo !== 'otro' && body?.tipo_personalizado_id == null) {
+        updates.tipo_personalizado_id = null;
+      }
+    }
+
+    if (body?.tipo_personalizado_id !== undefined) {
+      const customId = body.tipo_personalizado_id == null ? null : Number(body.tipo_personalizado_id);
+      const effectiveType = typeof body?.tipo === 'string' ? body.tipo.trim() : undefined;
+      if (
+        customId !== null &&
+        (!Number.isInteger(customId) || customId <= 0 || (effectiveType !== undefined && effectiveType !== 'otro'))
+      ) {
+        return NextResponse.json(
+          { error: 'tipo_personalizado_id debe ser válido y usarse con tipo otro' },
+          { status: 400 }
+        );
+      }
+      if (customId !== null && !(await existeTipoEspacioPersonalizado(customId))) {
+        return NextResponse.json(
+          { error: 'Tipo de espacio personalizado no encontrado' },
+          { status: 400 }
+        );
+      }
+      updates.tipo_personalizado_id = customId;
+      if (customId !== null && effectiveType === undefined) {
+        updates.tipo = 'otro';
+      }
     }
 
     if (body?.capacidad_default !== undefined) {

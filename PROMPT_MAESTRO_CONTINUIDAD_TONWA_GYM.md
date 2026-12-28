@@ -3,6 +3,8 @@
 > **Versión:** 2026-12-10 · **Commit de referencia:** `b64fd20` (rama `main`)
 > **Propósito:** Documento 100% autocontenido para retomar el desarrollo con cualquier agente/modelo (Antigravity, Claude Code, Codex, OpenCode) sin perder contexto, arquitectura, estándares visuales, flujos de deploy ni criterios de verificación.
 
+> **Precedencia operativa:** `AGENTS.md` rige orquestación, selección de modelos y autorizaciones. Los comandos de migración, despliegue y commit de este documento son referencias que requieren autorización explícita por acción; su presencia aquí no autoriza ejecutarlos.
+
 ---
 
 ## 1. Prompt de Arranque Rápido (Copiar y Pegar en una Nueva Sesión)
@@ -16,9 +18,9 @@ Reglas obligatorias:
 2. Orquesta cambios medianos/grandes en paralelo con subagentes especializados:
    - Agente Backend/D1 (migraciones SQL idempotentes, APIs con `withApi`, `requireSession`, `registrarAuditoria`, fallback local sin 500).
    - Agente Frontend/UI (diseño moderno `zinc` + `emerald`, bordes `1px`, `tabular-nums`, SVGs inline 16px, cero emojis crudos, modo claro y oscuro).
-   - Agente Verificador (build de producción, deploy a Cloudflare y auditoría real en Chrome/Playwright exigiendo 0 errores de consola y 0 errores de red >=400).
-3. NUNCA hagas `git push` sin mi aprobación explícita. Sí puedes hacer `git commit` local tras verificar en producción.
-4. NUNCA declares una tarea "lista" sin ejecutar el build real, desplegar a `https://gym.tonwa.cl/` y verificar HTTP 200 + 0 errores en Chrome real.
+- Agente verificador (build y auditoría local; deploy a Cloudflare y auditoría real de producción solo después de autorización explícita, exigiendo 0 errores de consola y 0 errores de red >=400).
+3. Nunca hagas push, merge, commit, migración D1 remota o deploy sin la autorización correspondiente; el usuario ejecuta acciones hacia remoto cuando los hooks del proyecto así lo exijan.
+4. Para cambios de aplicación, corre el build local aplicable. La verificación de producción (deploy a `https://gym.tonwa.cl/`, HTTP 200 y auditoría Chrome sin errores) es un gate separado que solo se ejecuta con autorización explícita; sin ella, informa el estado de producción como pendiente.
 5. Mantén siempre la hora oficial de Chile (`America/Santiago` vía `lib/chile-time.ts`).
 
 Mi siguiente requerimiento es: [ESCRIBE AQUÍ TU NUEVA TAREA]
@@ -127,12 +129,12 @@ Acordeón exclusivo suave en modo expandido (`w-60`) + Rail compacto de iconos (
 ## 5. Modelo de Orquestación Multiagente (Protocolo Diario del Orchestrator)
 
 ### Roles y Ruteo de Modelos (Quota-Aware)
-- **Orquestador Principal (modelo primario):** diseña arquitectura, define contratos de API (`snake_case`), coordina subagentes en paralelo, aplica migraciones D1, ejecuta build/deploy y certifica en producción.
-- **Subagentes Constructores en Paralelo (`TypeName: "self"`, `Model: "flash"`):**
+- **Orquestador Principal:** diseña arquitectura, define contratos de API (`snake_case`), coordina subagentes reales y consolida evidencia. Coordina migraciones D1 remotas, despliegues y certificación solo después de autorización explícita; sin ella, completa la validación local y deja producción pendiente.
+- **Subagentes constructores en paralelo (modelo elegido por rol, riesgo y disponibilidad; no hay modelo predeterminado):**
   - **Agente Backend & D1:** crea migración SQL idempotente (`migrations/00XX_*.sql`), valida en `sqlite3 :memory:` ejecutándola 2 veces, implementa endpoints `app/api/**` con `withApi` + `requireSession` + `registrarAuditoria` + fallback local, y pasa `eslint` + `tsc --noEmit`.
   - **Agente Frontend & UI:** registra módulo en `lib/permisos.ts`, `lib/roles-permisos.ts`, `Sidebar.tsx` y `DashboardPage.tsx`, construye componentes con estándar `zinc` + `emerald` (SVGs 16px, light/dark, `tabular-nums`), y pasa `eslint` + `tsc --noEmit`.
-- **Subagente Auditor Independiente (`TypeName: "research"`, `Model: "flash"` — solo lectura):** contrasta docs, contratos, migraciones, rutas y permisos contra el código real antes de cerrar tareas críticas.
-- **Agente / Gate Verificador (Chrome Real):** tras `wrangler deploy` + `sleep 5`, corre la auditoría real en Chromium (`audit_gym.mjs`) exigiendo **`Console/Page/UI Errors: 0`** y **`Network Errors (>=400): 0`** en todas las vistas.
+- **Subagente auditor independiente (solo lectura):** contrasta docs, contratos, migraciones, rutas y permisos contra el código real antes de cerrar tareas críticas. Cuando sea posible, usa modelo distinto del implementador y registra el modelo efectivo o que no se expone.
+- **Agente / Gate Verificador (Chrome Real):** tras un `wrangler deploy` autorizado + `sleep 5`, corre la auditoría real en Chromium (`audit_gym.mjs`) exigiendo **`Console/Page/UI Errors: 0`** y **`Network Errors (>=400): 0`** en todas las vistas.
 
 ### Principios Operativos Diarios
 - **Evidencia antes que suposiciones:** nunca validar una hipótesis ni declarar "listo" sin correr el comando real (D1, `curl`, `eslint`, `vite build`, Chrome real).
@@ -142,8 +144,8 @@ Acordeón exclusivo suave en modo expandido (`w-60`) + Rail compacto de iconos (
 ### Flujo Paso a Paso por Requerimiento
 1. **Clasificación y Diseño Breve:** dividir requerimientos grandes en Fases y acordar contrato exacto de API antes de lanzar agentes.
 2. **Ejecución en Paralelo:** lanzar Backend/D1 + Frontend/UI simultáneamente sin mezclar archivos ni responsabilidades.
-3. **Integración, Migración y Deploy:** aplicar migración D1 remota, compilar con `NODE_ENV=production` y desplegar con `wrangler deploy`.
-4. **Certificación Real y Commit:** esperar 5s, correr Chrome real (`18/18` vistas, `0` errores) y hacer `git commit` local.
+3. **Integración y validación local:** validar la migración de forma local, compilar con `NODE_ENV=production` y ejecutar los checks disponibles. Migración D1 remota y `wrangler deploy` requieren autorización explícita por acción.
+4. **Certificación y cierre:** la auditoría Chrome de producción (`18/18` vistas, `0` errores) se ejecuta después de un deploy autorizado. El commit local sigue la política de autorización de `AGENTS.md`.
 
 ---
 

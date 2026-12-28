@@ -23,7 +23,17 @@ interface SidebarProps {
   desktopHidden?: boolean;
   onToggleDesktop?: () => void;
   permisos?: PermisosPorModulo | null;
+  carlosView?: CarlosView | null;
+  onSelectCarlos?: (view: CarlosView) => void;
 }
+
+// Menú temporal "carlos": vistas de desarrollo. Quitar cuando el usuario lo indique.
+export type CarlosView = 'endpoints' | 'tipografia';
+
+const CARLOS_ITEMS: { id: CarlosView; label: string }[] = [
+  { id: 'endpoints', label: 'Inventario de endpoints' },
+  { id: 'tipografia', label: 'Tipografía y Estilos' },
+];
 
 const ROLE_META: Record<UserRole, { label: string; badgeClass: string }> = {
   administrador: {
@@ -390,6 +400,8 @@ export default function Sidebar({
   desktopHidden = false,
   onToggleDesktop,
   permisos,
+  carlosView = null,
+  onSelectCarlos,
 }: SidebarProps) {
   const roleMeta = ROLE_META[user.rol] ?? ROLE_META.usuario;
 
@@ -586,6 +598,36 @@ export default function Sidebar({
             </div>
           );
         })}
+
+        {onSelectCarlos && (
+          <div className="py-0.5">
+            <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              carlos (temporal)
+            </div>
+            <div className="ml-[18px] pl-3 border-l border-zinc-200/90 dark:border-zinc-800 space-y-0.5 py-0.5">
+              {CARLOS_ITEMS.map((item) => {
+                const active = carlosView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectCarlos(item.id);
+                      onCloseMobile();
+                    }}
+                    className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[13px] transition-all duration-150 text-left cursor-pointer ${
+                      active
+                        ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 font-normal'
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* Footer Actions */}

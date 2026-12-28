@@ -1,10 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  formatearRutConDv,
+  validarCorreoElectronico,
+  validarRutChileno,
+  validarTelefonoChilenoPersonal,
+} from '@/lib/validaciones-cl';
 
-export type TipoResponsable = 'profesor' | 'encargado_area' | 'club' | 'particular';
+export type TipoResponsable = string;
 type FiltroTipoResponsable = 'todos' | 'clubes_particulares' | TipoResponsable;
-type TabPersonalId = 'todos' | 'encargado_area' | 'profesor' | 'clubes_particulares';
 
 interface ResponsableItem {
   id: number;
@@ -22,14 +27,20 @@ interface ResponsablesPanelProps {
   canEdit?: boolean;
 }
 
-const TIPO_OPTIONS: { value: TipoResponsable; label: string }[] = [
+interface TipoOption {
+  value: string;
+  label: string;
+}
+
+const DEFAULT_TIPO_OPTIONS: TipoOption[] = [
   { value: 'profesor', label: 'Profesor' },
   { value: 'encargado_area', label: 'Encargado de Área' },
+  { value: 'trabajador', label: 'Trabajador' },
   { value: 'club', label: 'Club' },
   { value: 'particular', label: 'Particular' },
 ];
 
-const TIPO_META: Record<TipoResponsable, { label: string; badgeClass: string }> = {
+const TIPO_META: Record<string, { label: string; badgeClass: string }> = {
   profesor: {
     label: 'Profesor',
     badgeClass:
@@ -39,6 +50,11 @@ const TIPO_META: Record<TipoResponsable, { label: string; badgeClass: string }> 
     label: 'Encargado de Área',
     badgeClass:
       'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900/60',
+  },
+  trabajador: {
+    label: 'Trabajador',
+    badgeClass:
+      'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/60',
   },
   club: {
     label: 'Club',
@@ -52,24 +68,85 @@ const TIPO_META: Record<TipoResponsable, { label: string; badgeClass: string }> 
   },
 };
 
-function normalizeTipoResponsable(raw: unknown): TipoResponsable {
-  const clean = String(raw ?? '')
+const CUSTOM_BADGE_CLASS =
+  'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-900/60';
+
+const BASE_ESPECIALIDADES: string[] = [
+  'Sala de Máquinas',
+  'Cancha de Fútbol',
+  'Cancha de Vóleibol',
+  'Gimnasio',
+  'Zumba',
+  'Baile Entretenido',
+  'Fútbol',
+  'Vóleibol',
+  'Funcional',
+  'Spinning',
+  'Pilates',
+  'Yoga',
+];
+
+function formatTipoLabel(value: string): string {
+  const meta = TIPO_META[value];
+  if (meta) return meta.label;
+  return value
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function getTipoMeta(tipo: string): { label: string; badgeClass: string } {
+  return (
+    TIPO_META[tipo] ?? {
+      label: formatTipoLabel(tipo),
+      badgeClass: CUSTOM_BADGE_CLASS,
+    }
+  );
+}
+
+function normalizeSearchKey(raw: string): string {
+  return raw
     .trim()
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
+}
 
-  if (clean === 'profesor') return 'profesor';
+function parseEspecialidadesList(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const part of raw.split(',')) {
+    const clean = part.trim();
+    if (!clean) continue;
+    const key = normalizeSearchKey(clean);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(clean);
+  }
+  return list;
+}
+
+function normalizeTipoResponsable(raw: unknown): TipoResponsable {
+  const clean = String(raw ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  if (!clean) return 'profesor';
+
+  const sinAcentos = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (sinAcentos === 'profesor') return 'profesor';
   if (
-    clean === 'encargado_area' ||
-    clean === 'encargado de area' ||
-    clean === 'encargado'
+    sinAcentos === 'encargado_area' ||
+    sinAcentos === 'encargado de area' ||
+    sinAcentos === 'encargado'
   ) {
     return 'encargado_area';
   }
-  if (clean === 'club') return 'club';
-  if (clean === 'particular') return 'particular';
-  return 'profesor';
+  if (sinAcentos === 'trabajador') return 'trabajador';
+  if (sinAcentos === 'club') return 'club';
+  if (sinAcentos === 'particular') return 'particular';
+  return clean;
 }
 
 function normalizeResponsable(raw: Record<string, unknown>): ResponsableItem {
@@ -125,7 +202,16 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
   const [editingId, setEditingId] = useState<number | null>(null);
   const [nombre, setNombre] = useState('');
   const [tipo, setTipo] = useState<TipoResponsable>('profesor');
-  const [especialidades, setEspecialidades] = useState('');
+  const [customTipos, setCustomTipos] = useState<TipoOption[]>([]);
+  const [showCrearTipo, setShowCrearTipo] = useState(false);
+  const [nuevoTipo, setNuevoTipo] = useState('');
+
+  const [selectedEspecialidades, setSelectedEspecialidades] = useState<string[]>([]);
+  const [customEspecialidades, setCustomEspecialidades] = useState<string[]>([]);
+  const [especialidadSearch, setEspecialidadSearch] = useState('');
+  const [showCrearEspecialidad, setShowCrearEspecialidad] = useState(false);
+  const [nuevaEspecialidad, setNuevaEspecialidad] = useState('');
+
   const [rut, setRut] = useState('');
   const [telefono, setTelefono] = useState('');
   const [correo, setCorreo] = useState('');
@@ -183,11 +269,63 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
     };
   }, [fetchResponsables]);
 
+  const tipoOptions = useMemo(() => {
+    const map = new Map<string, TipoOption>();
+    for (const opt of DEFAULT_TIPO_OPTIONS) {
+      map.set(opt.value, opt);
+    }
+    for (const opt of customTipos) {
+      if (!map.has(opt.value)) {
+        map.set(opt.value, opt);
+      }
+    }
+    for (const r of responsables) {
+      if (r.tipo && !map.has(r.tipo)) {
+        map.set(r.tipo, { value: r.tipo, label: formatTipoLabel(r.tipo) });
+      }
+    }
+    return Array.from(map.values());
+  }, [customTipos, responsables]);
+
+  const especialidadesCatalogo = useMemo(() => {
+    const map = new Map<string, string>();
+    const addItem = (item: string) => {
+      const clean = item.trim();
+      if (!clean) return;
+      const key = normalizeSearchKey(clean);
+      if (!map.has(key)) map.set(key, clean);
+    };
+
+    for (const base of BASE_ESPECIALIDADES) addItem(base);
+    for (const r of responsables) {
+      for (const esp of parseEspecialidadesList(r.especialidades)) {
+        addItem(esp);
+      }
+    }
+    for (const custom of customEspecialidades) addItem(custom);
+    for (const selected of selectedEspecialidades) addItem(selected);
+
+    return Array.from(map.values());
+  }, [responsables, customEspecialidades, selectedEspecialidades]);
+
+  const filteredEspecialidades = useMemo(() => {
+    const q = normalizeSearchKey(especialidadSearch);
+    if (!q) return especialidadesCatalogo;
+    return especialidadesCatalogo.filter((esp) =>
+      normalizeSearchKey(esp).includes(q)
+    );
+  }, [especialidadesCatalogo, especialidadSearch]);
+
   const resetForm = () => {
     setEditingId(null);
     setNombre('');
     setTipo('profesor');
-    setEspecialidades('');
+    setShowCrearTipo(false);
+    setNuevoTipo('');
+    setSelectedEspecialidades([]);
+    setEspecialidadSearch('');
+    setShowCrearEspecialidad(false);
+    setNuevaEspecialidad('');
     setRut('');
     setTelefono('');
     setCorreo('');
@@ -198,7 +336,12 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
     setEditingId(item.id);
     setNombre(item.nombre);
     setTipo(item.tipo);
-    setEspecialidades(item.especialidades ?? '');
+    setShowCrearTipo(false);
+    setNuevoTipo('');
+    setSelectedEspecialidades(parseEspecialidadesList(item.especialidades));
+    setEspecialidadSearch('');
+    setShowCrearEspecialidad(false);
+    setNuevaEspecialidad('');
     setRut(item.rut ?? '');
     setTelefono(item.telefono ?? '');
     setCorreo(item.correo ?? '');
@@ -206,20 +349,132 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
     setFeedback(null);
   };
 
+  const handleAgregarTipo = () => {
+    const cleanText = nuevoTipo.trim().replace(/\s+/g, ' ');
+    const value = cleanText.toLowerCase();
+    if (!value || value.length < 2 || value.length > 40) {
+      setFeedback({
+        type: 'error',
+        message: 'El nuevo tipo debe tener entre 2 y 40 caracteres.',
+      });
+      return;
+    }
+    if (!/^[a-z0-9áéíóúüñ][a-z0-9áéíóúüñ _-]*[a-z0-9áéíóúüñ]$/.test(value)) {
+      setFeedback({
+        type: 'error',
+        message: 'El tipo solo puede incluir letras, números, espacios, guiones o guión bajo.',
+      });
+      return;
+    }
+
+    const label = formatTipoLabel(cleanText);
+    setCustomTipos((prev) =>
+      prev.some((opt) => opt.value === value) ? prev : [...prev, { value, label }]
+    );
+    setTipo(value);
+    setNuevoTipo('');
+    setShowCrearTipo(false);
+    setFeedback(null);
+  };
+
+  const handleAgregarEspecialidad = () => {
+    const clean = nuevaEspecialidad.trim().replace(/\s+/g, ' ');
+    if (!clean) {
+      setFeedback({
+        type: 'error',
+        message: 'Ingresa el nombre de la especialidad o área.',
+      });
+      return;
+    }
+    const key = normalizeSearchKey(clean);
+    const existing = especialidadesCatalogo.find(
+      (esp) => normalizeSearchKey(esp) === key
+    );
+    const canonical = existing ?? clean;
+
+    if (!existing) {
+      setCustomEspecialidades((prev) => [...prev, canonical]);
+    }
+    setSelectedEspecialidades((prev) =>
+      prev.some((esp) => normalizeSearchKey(esp) === key) ? prev : [...prev, canonical]
+    );
+    setNuevaEspecialidad('');
+    setShowCrearEspecialidad(false);
+    setFeedback(null);
+  };
+
+  const toggleEspecialidad = (esp: string) => {
+    const key = normalizeSearchKey(esp);
+    setSelectedEspecialidades((prev) =>
+      prev.some((item) => normalizeSearchKey(item) === key)
+        ? prev.filter((item) => normalizeSearchKey(item) !== key)
+        : [...prev, esp]
+    );
+  };
+
+  const handleRutBlur = () => {
+    const trimmed = rut.trim();
+    if (!trimmed) return;
+    setRut(formatearRutConDv(trimmed));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit || !nombre.trim()) return;
 
-    setSubmitting(true);
     setFeedback(null);
 
+    let rutFinal = '';
+    if (rut.trim()) {
+      const resRut = validarRutChileno(rut);
+      if (!resRut.valido) {
+        setFeedback({
+          type: 'error',
+          message: resRut.error || 'El RUT ingresado no es válido.',
+        });
+        return;
+      }
+      rutFinal = resRut.formateado;
+      setRut(rutFinal);
+    }
+
+    let telefonoFinal = '';
+    if (telefono.trim()) {
+      const resTelefono = validarTelefonoChilenoPersonal(telefono);
+      if (!resTelefono.valido) {
+        setFeedback({
+          type: 'error',
+          message: resTelefono.error || 'El teléfono ingresado no es válido.',
+        });
+        return;
+      }
+      telefonoFinal = resTelefono.normalizado;
+      setTelefono(telefonoFinal);
+    }
+
+    let correoFinal = '';
+    if (correo.trim()) {
+      const resCorreo = validarCorreoElectronico(correo);
+      if (!resCorreo.valido) {
+        setFeedback({
+          type: 'error',
+          message: resCorreo.error || 'El correo electrónico ingresado no es válido.',
+        });
+        return;
+      }
+      correoFinal = correo.trim();
+    }
+
+    setSubmitting(true);
+
+    const especialidadesJoined = selectedEspecialidades.join(', ');
     const payload = {
       nombre: nombre.trim(),
       tipo,
-      especialidades: especialidades.trim() || null,
-      rut: rut.trim() || null,
-      telefono: telefono.trim() || null,
-      correo: correo.trim() || null,
+      especialidades: especialidadesJoined || null,
+      rut: rutFinal || null,
+      telefono: telefonoFinal || null,
+      correo: correoFinal || null,
       activo: activo ? 1 : 0,
     };
 
@@ -265,7 +520,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
   const handleEliminar = async (item: ResponsableItem) => {
     if (!canEdit) return;
     const confirmed = window.confirm(
-      `¿Eliminar a "${item.nombre}" (${TIPO_META[item.tipo].label})?`
+      `¿Eliminar a "${item.nombre}" (${getTipoMeta(item.tipo).label})?`
     );
     if (!confirmed) return;
 
@@ -294,49 +549,6 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
     }
   };
 
-  const tabCounts = useMemo(() => {
-    let encargadoArea = 0;
-    let profesor = 0;
-    let clubesParticulares = 0;
-    for (const r of responsables) {
-      if (r.tipo === 'encargado_area') encargadoArea += 1;
-      else if (r.tipo === 'profesor') profesor += 1;
-      else if (r.tipo === 'club' || r.tipo === 'particular') clubesParticulares += 1;
-    }
-    return {
-      todos: responsables.length,
-      encargado_area: encargadoArea,
-      profesor,
-      clubes_particulares: clubesParticulares,
-    };
-  }, [responsables]);
-
-  const activeTab: TabPersonalId =
-    filtroTipo === 'encargado_area'
-      ? 'encargado_area'
-      : filtroTipo === 'profesor'
-      ? 'profesor'
-      : filtroTipo === 'clubes_particulares' ||
-        filtroTipo === 'club' ||
-        filtroTipo === 'particular'
-      ? 'clubes_particulares'
-      : 'todos';
-
-  const personalTabs: { id: TabPersonalId; label: string; count: number }[] = [
-    { id: 'todos', label: 'Todos', count: tabCounts.todos },
-    {
-      id: 'encargado_area',
-      label: 'Trabajadores / Encargados',
-      count: tabCounts.encargado_area,
-    },
-    { id: 'profesor', label: 'Profesores', count: tabCounts.profesor },
-    {
-      id: 'clubes_particulares',
-      label: 'Clubes y Particulares',
-      count: tabCounts.clubes_particulares,
-    },
-  ];
-
   const filteredResponsables = useMemo(() => {
     if (filtroTipo === 'todos') return responsables;
     if (filtroTipo === 'clubes_particulares') {
@@ -347,71 +559,6 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
 
   return (
     <div className="space-y-6">
-      {/* Encabezado y Pestañas del Mantenedor General de Personal */}
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
-            <svg
-              className="w-4 h-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.75}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Mantenedor General de Personal
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Centraliza trabajadores/encargados de áreas, profesores de clases, clubes y particulares en un solo lugar.
-            </p>
-          </div>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Categorías de personal"
-          className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80"
-        >
-          {personalTabs.map((tab) => {
-            const isSelected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setFiltroTipo(tab.id)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border ${
-                  isSelected
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                    : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
-                    isSelected
-                      ? 'bg-white/20 text-white'
-                      : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {feedback && (
         <div
           role="alert"
@@ -457,7 +604,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
                   {editingId !== null ? 'Editar Responsable' : 'Agregar Responsable / Profesor'}
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Registra profesores, encargados de área, clubes o solicitantes particulares.
+                  Registra profesores, encargados de área, trabajadores, clubes o solicitantes particulares.
                 </p>
               </div>
             </div>
@@ -475,7 +622,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
 
           <form
             onSubmit={handleSubmit}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-start"
           >
             <div className="sm:col-span-2">
               <label
@@ -496,43 +643,74 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="resp-tipo"
-                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
-              >
-                Tipo *
-              </label>
+            <div className="sm:col-span-2 lg:col-span-2">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="resp-tipo"
+                  className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                >
+                  Tipo *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowCrearTipo((prev) => !prev)}
+                  className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  + Crear tipo
+                </button>
+              </div>
               <select
                 id="resp-tipo"
                 value={tipo}
                 onChange={(e) => setTipo(e.target.value as TipoResponsable)}
                 className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
               >
-                {TIPO_OPTIONS.map((opt) => (
+                {tipoOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
-            </div>
 
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label
-                htmlFor="resp-especialidades"
-                className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
-              >
-                Especialidades / Áreas
-              </label>
-              <input
-                id="resp-especialidades"
-                type="text"
-                maxLength={250}
-                value={especialidades}
-                onChange={(e) => setEspecialidades(e.target.value)}
-                placeholder="Ej. Sala de Máquinas, Zumba, Baile"
-                className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-              />
+              {showCrearTipo && (
+                <div className="mt-2 flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={nuevoTipo}
+                    onChange={(e) => setNuevoTipo(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAgregarTipo();
+                      } else if (e.key === 'Escape') {
+                        setShowCrearTipo(false);
+                        setNuevoTipo('');
+                      }
+                    }}
+                    placeholder="Ej. Kinesiólogo"
+                    aria-label="Nuevo tipo de responsable"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAgregarTipo}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer shrink-0"
+                  >
+                    Agregar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCrearTipo(false);
+                      setNuevoTipo('');
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>
@@ -548,6 +726,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
                 maxLength={20}
                 value={rut}
                 onChange={(e) => setRut(e.target.value)}
+                onBlur={handleRutBlur}
                 placeholder="12.345.678-9"
                 className="w-full px-3 py-2 rounded-lg text-sm font-mono bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
               />
@@ -569,6 +748,104 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
                 placeholder="+56 9 1234 5678"
                 className="w-full px-3 py-2 rounded-lg text-sm font-mono bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
               />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-3">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="resp-especialidades-search"
+                  className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                >
+                  Especialidades / Áreas
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowCrearEspecialidad((prev) => !prev)}
+                  className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  + Crear especialidad
+                </button>
+              </div>
+
+              {showCrearEspecialidad && (
+                <div className="mb-2 flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={nuevaEspecialidad}
+                    onChange={(e) => setNuevaEspecialidad(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAgregarEspecialidad();
+                      } else if (e.key === 'Escape') {
+                        setShowCrearEspecialidad(false);
+                        setNuevaEspecialidad('');
+                      }
+                    }}
+                    placeholder="Ej. Halterofilia"
+                    aria-label="Nueva especialidad o área"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAgregarEspecialidad}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition cursor-pointer shrink-0"
+                  >
+                    Agregar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCrearEspecialidad(false);
+                      setNuevaEspecialidad('');
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+
+              <input
+                id="resp-especialidades-search"
+                type="text"
+                value={especialidadSearch}
+                onChange={(e) => setEspecialidadSearch(e.target.value)}
+                placeholder="Buscar especialidad o área..."
+                className="w-full px-3 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 mb-2"
+              />
+
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">
+                {filteredEspecialidades.length === 0 ? (
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Sin especialidades que coincidan.
+                  </span>
+                ) : (
+                  filteredEspecialidades.map((esp) => {
+                    const key = normalizeSearchKey(esp);
+                    const isSelected = selectedEspecialidades.some(
+                      (item) => normalizeSearchKey(item) === key
+                    );
+                    return (
+                      <button
+                        key={esp}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => toggleEspecialidad(esp)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                            : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        {isSelected && <span aria-hidden="true">✓</span>}
+                        <span>{esp}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
             <div className="sm:col-span-2">
@@ -607,11 +884,11 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
               </select>
             </div>
 
-            <div>
+            <div className="sm:col-span-2 lg:col-span-6 flex justify-end">
               <button
                 type="submit"
                 disabled={submitting || !nombre.trim()}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
               >
                 <svg
                   className="w-4 h-4 shrink-0"
@@ -672,7 +949,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
             >
               <option value="todos">Todos los tipos</option>
               <option value="clubes_particulares">Clubes y Particulares</option>
-              {TIPO_OPTIONS.map((opt) => (
+              {tipoOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -728,7 +1005,7 @@ export default function ResponsablesPanel({ canEdit = true }: ResponsablesPanelP
                 </tr>
               ) : (
                 filteredResponsables.map((r) => {
-                  const tipoMeta = TIPO_META[r.tipo] ?? TIPO_META.profesor;
+                  const tipoMeta = getTipoMeta(r.tipo);
                   const isActivo = r.activo !== 0;
                   const isEditingThis = editingId === r.id;
                   return (

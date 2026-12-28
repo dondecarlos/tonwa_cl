@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: Paleta visual obligatoria de Tonwa Gym.
+---
 # Regla Obligatoria: Paleta Visual Estricta (Tonwa Gym)
 
 **Aplica a todo componente, página, modal, badge y tabla en `tonwa_cl/`.**

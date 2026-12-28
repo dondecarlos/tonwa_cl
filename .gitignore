@@ -43,3 +43,8 @@ next-env.d.ts
 .vinext/
 .cloudflare/
 dist-cf/
+
+# agentes de IA (personal)
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md

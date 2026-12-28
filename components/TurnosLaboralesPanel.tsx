@@ -2106,7 +2106,7 @@ export default function TurnosLaboralesPanel({ user }: TurnosLaboralesPanelProps
                                         defaultWorker,
                                     })
                                   }
-                                  className="opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100 transition-opacity mt-auto py-1 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 text-[10px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer"
+                                  className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                 >
                                   + Agregar otro
                                 </button>

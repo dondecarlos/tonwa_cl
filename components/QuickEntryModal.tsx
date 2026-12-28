@@ -18,14 +18,18 @@ export interface QuickEntryTurnoInfo {
   presente: number;
   maximo: number;
   estado: 'abierto' | 'lleno' | 'cerrado';
+  ingresoCerrado?: boolean;
+  horaLimiteIngreso?: string | null;
 }
 
 export interface QuickEntryEspacioInfo {
   id: number;
   nombre: string;
+  activo?: number;
   tipo?: string | null;
   nivel_piso?: string | null;
   estado_operativo?: string | null;
+  motivo_estado?: string | null;
   aplica_colacion?: number | null;
   colacion_inicio?: string | null;
   colacion_fin?: string | null;
@@ -202,16 +206,22 @@ export default function QuickEntryModal({
   const [sessionCount, setSessionCount] = useState(0);
   const [selectedNivel, setSelectedNivel] = useState<string>('__all__');
   const [spaceSearch, setSpaceSearch] = useState('');
+  const [spacePickerOpen, setSpacePickerOpen] = useState(false);
   const [soloDisponiblesAhora, setSoloDisponiblesAhora] = useState(true);
 
   const rutInputRef = useRef<HTMLInputElement | null>(null);
   const nombreInputRef = useRef<HTMLInputElement | null>(null);
+  const apellidoInputRef = useRef<HTMLInputElement | null>(null);
+  const edadInputRef = useRef<HTMLInputElement | null>(null);
+  const submitButtonRef = useRef<HTMLButtonElement | null>(null);
   const spaceSearchRef = useRef<HTMLInputElement | null>(null);
+  const spacePickerButtonRef = useRef<HTMLButtonElement | null>(null);
   const validateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const lleno = turno.presente >= turno.maximo;
+  const turnoIngresoCerrado = Boolean(turno.ingresoCerrado || turno.estado === 'cerrado');
 
   const resetForm = (focusRut = true) => {
     if (validateTimerRef.current) {
@@ -243,6 +253,7 @@ export default function QuickEntryModal({
       setSessionCount(0);
       setSelectedNivel('__all__');
       setSpaceSearch('');
+      setSpacePickerOpen(false);
       setSoloDisponiblesAhora(true);
       resetForm(true);
     } else {
@@ -252,7 +263,6 @@ export default function QuickEntryModal({
     return () => {
       if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   // Auto-dismiss centered error popup after 4.5s
@@ -266,7 +276,7 @@ export default function QuickEntryModal({
     return () => clearTimeout(t);
   }, [errorMsg]);
 
-  // Escape key closes error popup first, otherwise closes modal; F3 focuses space search
+  // Escape closes the active layer; F3 opens the full space picker.
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -278,16 +288,25 @@ export default function QuickEntryModal({
           rutInputRef.current?.focus();
           return;
         }
+        if (spacePickerOpen) {
+          setSpacePickerOpen(false);
+          setSpaceSearch('');
+          spacePickerButtonRef.current?.focus();
+          return;
+        }
         onClose();
       } else if (e.key === 'F3') {
         e.preventDefault();
-        spaceSearchRef.current?.focus();
-        spaceSearchRef.current?.select();
+        setSpacePickerOpen(true);
+        requestAnimationFrame(() => {
+          spaceSearchRef.current?.focus();
+          spaceSearchRef.current?.select();
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose, errorMsg]);
+  }, [isOpen, onClose, errorMsg, spacePickerOpen]);
 
   const handleRutChange = (value: string) => {
     const cleaned = cleanRutChars(value).slice(0, 9);
@@ -333,7 +352,11 @@ export default function QuickEntryModal({
 
         if (!res.ok || !data.valid) {
           setRutStatus('invalid');
-          setRutMessage(data.message || data.mensaje || 'RUT inválido');
+          setRutMessage(
+            res.status === 401
+              ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+              : data.message || data.mensaje || 'RUT inválido'
+          );
           setAlumnoExistente(null);
           return;
         }
@@ -362,12 +385,17 @@ export default function QuickEntryModal({
   const activeEspacio =
     espacios?.find((esp) => String(esp.id) === String(selectedEspacioId ?? '')) ?? null;
   const activeEspacioNombre = activeEspacio?.nombre ?? '';
+  const espacioNoOperativo = Boolean(
+    activeEspacio && (activeEspacio.activo === 0 || !isOperationalSpace(activeEspacio.estado_operativo))
+  );
+  const ingresoCerrado = turnoIngresoCerrado || espacioNoOperativo;
 
   const isNewStudent = rutStatus === 'valid' && !alumnoExistente;
   const fullName = `${nombre} ${apellido}`.trim();
   const edadNum = Number(edad);
   const canSubmit =
     !lleno &&
+    !ingresoCerrado &&
     !submitting &&
     rutStatus === 'valid' &&
     (Boolean(alumnoExistente) ||
@@ -443,8 +471,8 @@ export default function QuickEntryModal({
 
   const displayEspacioNombre = activeEspacio?.nombre ?? espacioNombre;
   const tone = getSpaceTone(displayEspacioNombre, activeEspacio?.tipo);
-  const operationalEspacios = (espacios ?? []).filter((esp) =>
-    isOperationalSpace(esp.estado_operativo)
+  const operationalEspacios = (espacios ?? []).filter(
+    (esp) => esp.activo !== 0 && isOperationalSpace(esp.estado_operativo)
   );
   const hasColacionFilter = operationalEspacios.some((esp) => esp.aplica_colacion === 1);
   const currentHHMM = getEffectiveHHMM(turno.horaInicio);
@@ -470,6 +498,14 @@ export default function QuickEntryModal({
     }
     return true;
   });
+  const selectedEspacioVisible = filteredEspacios.find(
+    (esp) => String(esp.id) === String(selectedEspacioId ?? '')
+  );
+  const visibleEspacios = spaceSearchNorm
+    ? filteredEspacios
+    : selectedEspacioVisible
+      ? [selectedEspacioVisible, ...filteredEspacios.filter((esp) => esp !== selectedEspacioVisible).slice(0, 1)]
+      : filteredEspacios.slice(0, 2);
 
   return (
     <div
@@ -505,6 +541,14 @@ export default function QuickEntryModal({
                 ? ` · ${actividadNombre}`
                 : ''}
             </p>
+            {turnoSeleccionado && (
+              <p
+                role="status"
+                className="mt-2 inline-flex items-center rounded-md border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
+              >
+                Registro anticipado para el siguiente turno
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -533,148 +577,156 @@ export default function QuickEntryModal({
 
         {/* 1-click space selector */}
         {showSpaceSwitcher && (
-          <div className="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 min-w-0">
-                <svg
-                  className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
+          <div className="relative px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Sala seleccionada
+              </span>
+              <button
+                ref={spacePickerButtonRef}
+                type="button"
+                aria-expanded={spacePickerOpen}
+                aria-controls="quick-space-picker"
+                onClick={() => {
+                  const opening = !spacePickerOpen;
+                  setSpaceSearch('');
+                  setSpacePickerOpen(opening);
+                  if (opening) requestAnimationFrame(() => spaceSearchRef.current?.focus());
+                }}
+                className="inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
-                <input
-                  ref={spaceSearchRef}
-                  type="text"
-                  value={spaceSearch}
-                  onChange={(e) => setSpaceSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const firstMatch = filteredEspacios[0];
-                      if (firstMatch) {
-                        onSelectEspacio?.(String(firstMatch.id));
-                        setSpaceSearch('');
-                        rutInputRef.current?.focus();
-                      }
-                    }
-                  }}
-                  placeholder="Buscar sala…"
-                  aria-label="Buscar sala"
-                  className="w-full h-10 pl-8 pr-11 rounded-lg text-xs bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500 transition"
-                />
-                {spaceSearch && (
-                  <button
-                    type="button"
-                    aria-label="Limpiar búsqueda de sala"
-                    onClick={() => {
-                      setSpaceSearch('');
-                      spaceSearchRef.current?.focus();
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-                  >
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                  </button>
-                ) : (
-                  <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-zinc-200 dark:border-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 dark:text-zinc-500 pointer-events-none">
-                    F3
-                  </kbd>
-                )}
-              </div>
-
-              {hasColacionFilter && (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={soloDisponiblesAhora}
-                  onClick={() => setSoloDisponiblesAhora((prev) => !prev)}
-                  title={
-                    soloDisponiblesAhora
-                      ? 'Ocultando salas en horario de colación. Clic para ver todas.'
-                      : 'Mostrando todas las salas operativas. Clic para ocultar salas en colación.'
-                  }
-                  className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border transition cursor-pointer ${
-                    soloDisponiblesAhora
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/80'
-                      : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      soloDisponiblesAhora ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-500'
-                    }`}
-                  />
-                  <span>Solo disponibles</span>
-                </button>
-              )}
+                <span>Buscar sala</span>
+                <kbd className="rounded border border-zinc-200 dark:border-zinc-700 px-1 py-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">F3</kbd>
+              </button>
             </div>
 
-            {niveles.length > 1 && (
-              <div className="flex items-center gap-1 overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setSelectedNivel('__all__')}
-                  aria-pressed={effectiveNivel === '__all__'}
-                  className={`shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
-                    effectiveNivel === '__all__'
-                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
-                      : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  Todos
-                </button>
-                {niveles.map((nivel) => {
-                  const isActiveNivel = effectiveNivel === nivel;
-                  return (
+            <div className="grid grid-cols-2 gap-1.5">
+              {visibleEspacios.map((esp) => {
+                const espIdStr = String(esp.id);
+                const isSelected = espIdStr === String(selectedEspacioId ?? '');
+                const espTone = getSpaceTone(esp.nombre, esp.tipo);
+                const inColacion = isInColacionWindow(esp, currentHHMM);
+                return (
+                  <button
+                    key={esp.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectEspacio?.(espIdStr);
+                      setSpaceSearch('');
+                      setSpacePickerOpen(false);
+                      rutInputRef.current?.focus();
+                    }}
+                    aria-pressed={isSelected}
+                    title={inColacion ? `${esp.nombre} (En colación)` : esp.nombre}
+                    className={`flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+                      isSelected
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-800 dark:text-white dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
+                        : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${espTone.topBar}`} />
+                    <span className="truncate flex-1">{esp.nombre}</span>
+                    {isSelected && (
+                      <svg className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {spacePickerOpen && (
+              <div
+                id="quick-space-picker"
+                role="region"
+                aria-label="Buscar y seleccionar sala"
+                className="absolute left-5 right-5 top-full z-30 mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-3 shadow-lg space-y-2"
+              >
+                <div className="relative">
+                  <svg className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    ref={spaceSearchRef}
+                    type="search"
+                    value={spaceSearch}
+                    onChange={(e) => setSpaceSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const firstMatch = filteredEspacios[0];
+                        if (firstMatch) {
+                          onSelectEspacio?.(String(firstMatch.id));
+                          setSpaceSearch('');
+                          setSpacePickerOpen(false);
+                          rutInputRef.current?.focus();
+                        }
+                      }
+                    }}
+                    placeholder="Buscar sala…"
+                    aria-label="Buscar sala"
+                    className="w-full h-10 pl-8 pr-10 rounded-lg text-xs bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500"
+                  />
+                  {spaceSearch && (
                     <button
-                      key={nivel}
                       type="button"
-                      onClick={() => setSelectedNivel(nivel)}
-                      aria-pressed={isActiveNivel}
-                      className={`shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
-                        isActiveNivel
-                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
-                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                      aria-label="Limpiar búsqueda de sala"
+                      onClick={() => {
+                        setSpaceSearch('');
+                        spaceSearchRef.current?.focus();
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  {niveles.length > 1 && (
+                    <select
+                      aria-label="Filtrar salas por nivel"
+                      value={effectiveNivel}
+                      onChange={(e) => setSelectedNivel(e.target.value)}
+                      className="min-w-0 h-9 px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300"
+                    >
+                      <option value="__all__">Todos los niveles</option>
+                      {niveles.map((nivel) => <option key={nivel} value={nivel}>{nivel}</option>)}
+                    </select>
+                  )}
+                  {hasColacionFilter && (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={soloDisponiblesAhora}
+                      onClick={() => setSoloDisponiblesAhora((prev) => !prev)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-full text-xs font-medium border cursor-pointer ${
+                        soloDisponiblesAhora
+                          ? 'bg-emerald-50 dark:bg-emerald-800 text-emerald-700 dark:text-emerald-50 border-emerald-200 dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
+                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800'
                       }`}
                     >
-                      {nivel}
+                      Solo disponibles
                     </button>
-                  );
-                })}
-              </div>
-            )}
+                  )}
+                </div>
 
-            {filteredEspacios.length === 0 ? (
-              <div className="flex items-center justify-between gap-2 py-1">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {spaceSearch.trim()
-                    ? `Sin salas que coincidan con “${spaceSearch.trim()}”.`
-                    : hasColacionFilter && soloDisponiblesAhora
-                    ? 'Todas las salas operativas están en horario de colación.'
-                    : 'No hay salas disponibles.'}
-                </p>
-                {hasColacionFilter && soloDisponiblesAhora && (
-                  <button
-                    type="button"
-                    onClick={() => setSoloDisponiblesAhora(false)}
-                    className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-                  >
-                    Ver todas
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
-                {filteredEspacios.map((esp) => {
+                {filteredEspacios.length === 0 ? (
+                  <p role="status" className="py-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    {spaceSearch.trim() ? `Sin salas que coincidan con “${spaceSearch.trim()}”.` : 'No hay salas disponibles.'}
+                  </p>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto overscroll-contain touch-pan-y space-y-1">
+                    {filteredEspacios.map((esp) => {
                   const espIdStr = String(esp.id);
                   const isSelected = espIdStr === String(selectedEspacioId ?? '');
                   const espTone = getSpaceTone(esp.nombre, esp.tipo);
@@ -685,6 +737,8 @@ export default function QuickEntryModal({
                       type="button"
                       onClick={() => {
                         onSelectEspacio?.(espIdStr);
+                        setSpaceSearch('');
+                        setSpacePickerOpen(false);
                         rutInputRef.current?.focus();
                       }}
                       aria-pressed={isSelected}
@@ -693,9 +747,9 @@ export default function QuickEntryModal({
                           ? `${esp.nombre} (En colación ${normalizeHHMM(esp.colacion_inicio) ?? '13:00'}–${normalizeHHMM(esp.colacion_fin) ?? '14:00'})`
                           : esp.nombre
                       }
-                      className={`flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+                        className={`w-full flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
                         isSelected
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-500'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-800 dark:text-white dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
                           : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                       }`}
                     >
@@ -721,7 +775,9 @@ export default function QuickEntryModal({
                       )}
                     </button>
                   );
-                })}
+                    })}
+              </div>
+                )}
               </div>
             )}
           </div>
@@ -762,6 +818,27 @@ export default function QuickEntryModal({
               </span>
             </div>
           )}
+
+          {espacioNoOperativo && activeEspacio ? (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-medium"
+            >
+              {activeEspacio.nombre} no acepta ingresos: {activeEspacio.activo === 0
+                ? 'está inactiva'
+                : normalizeSpaceText(activeEspacio.estado_operativo).includes('mantenc')
+                  ? 'está en mantenimiento'
+                  : 'está fuera de servicio'}.
+              {activeEspacio.motivo_estado?.trim() ? ` Motivo: ${activeEspacio.motivo_estado.trim()}.` : ''}
+            </div>
+          ) : ingresoCerrado && !lleno ? (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 text-xs font-medium"
+            >
+              El ingreso a este turno cerró{turno.horaLimiteIngreso ? ` a las ${turno.horaLimiteIngreso}` : ''}. Selecciona un turno disponible para continuar.
+            </div>
+          ) : null}
 
           {/* Centered modal popup for API error (e.g. student already present in another room) */}
           {errorMsg && (
@@ -834,7 +911,7 @@ export default function QuickEntryModal({
                 type="text"
                 autoComplete="off"
                 value={rut}
-                disabled={lleno || submitting}
+                disabled={lleno || ingresoCerrado || submitting}
                 onChange={(e) => handleRutChange(e.target.value)}
                 placeholder="Ej: 12345678-5"
                 className={`w-full px-3.5 py-2.5 text-base font-mono tabular-nums border rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
@@ -904,6 +981,12 @@ export default function QuickEntryModal({
                       value={nombre}
                       disabled={submitting}
                       onChange={(e) => setNombre(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          apellidoInputRef.current?.focus();
+                        }
+                      }}
                       placeholder="Juan"
                       className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
@@ -916,11 +999,18 @@ export default function QuickEntryModal({
                       Apellido
                     </label>
                     <input
+                      ref={apellidoInputRef}
                       id="quick-apellido-input"
                       type="text"
                       value={apellido}
                       disabled={submitting}
                       onChange={(e) => setApellido(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          edadInputRef.current?.focus();
+                        }
+                      }}
                       placeholder="Pérez"
                       className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
@@ -935,6 +1025,7 @@ export default function QuickEntryModal({
                       Edad (&gt;15) *
                     </label>
                     <input
+                      ref={edadInputRef}
                       id="quick-edad-input"
                       type="number"
                       min={16}
@@ -942,6 +1033,12 @@ export default function QuickEntryModal({
                       value={edad}
                       disabled={submitting}
                       onChange={(e) => setEdad(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing && canSubmit) {
+                          e.preventDefault();
+                          submitButtonRef.current?.focus();
+                        }
+                      }}
                       placeholder="22"
                       className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                     />
@@ -1001,6 +1098,7 @@ export default function QuickEntryModal({
               </button>
 
               <button
+                ref={submitButtonRef}
                 type="submit"
                 disabled={!canSubmit}
                 className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 text-white font-medium py-2 px-4 rounded-lg transition text-sm disabled:cursor-not-allowed cursor-pointer"

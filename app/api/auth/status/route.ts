@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUTH_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionUserFromRequest } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
-  const token = req.cookies.get(AUTH_COOKIE_NAME)?.value;
-  const user = await verifySessionToken(token);
+  const user = await getSessionUserFromRequest(req);
 
   if (!user) {
     return NextResponse.json({ authenticated: false, user: null }, { status: 200 });

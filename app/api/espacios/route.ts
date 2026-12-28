@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   crearEspacio,
+  existeTipoEspacioPersonalizado,
   listarEspacios,
   parseEspacioExtraPayload,
   registrarAuditoria,
@@ -42,6 +43,9 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
     const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : '';
     const tipo = typeof body?.tipo === 'string' ? body.tipo.trim() : '';
+    const tipoPersonalizadoId = body?.tipo_personalizado_id == null
+      ? null
+      : Number(body.tipo_personalizado_id);
     const capacidad =
       body?.capacidad_default !== undefined ? Number(body.capacidad_default) : 25;
     const activo = body?.activo !== undefined ? (body.activo ? 1 : 0) : 1;
@@ -60,6 +64,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (tipoPersonalizadoId !== null) {
+      if (!Number.isInteger(tipoPersonalizadoId) || tipoPersonalizadoId <= 0 || tipo !== 'otro') {
+        return NextResponse.json(
+          { error: 'tipo_personalizado_id debe ser válido y usarse con tipo otro' },
+          { status: 400 }
+        );
+      }
+      if (!(await existeTipoEspacioPersonalizado(tipoPersonalizadoId))) {
+        return NextResponse.json({ error: 'Tipo de espacio personalizado no encontrado' }, { status: 400 });
+      }
+    }
+
     if (!Number.isInteger(capacidad) || capacidad < 1 || capacidad > 500) {
       return NextResponse.json(
         { error: 'capacidad_default debe ser un entero entre 1 y 500' },
@@ -75,6 +91,7 @@ export async function POST(req: NextRequest) {
     const created = await crearEspacio({
       nombre,
       tipo: tipo as TipoEspacio,
+      tipo_personalizado_id: tipoPersonalizadoId,
       capacidad_default: capacidad,
       activo,
       ...extraParsed.data,

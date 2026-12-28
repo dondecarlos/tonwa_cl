@@ -294,11 +294,13 @@ export async function crearAlumno(
 export interface TurnoEvaluado {
   turno: Turno | null;
   sinTurnosDisponibles: boolean;
-  cierreAnticipadoMin: number;
   horaLimiteIngreso: string | null;
   ingresoCerrado: boolean;
   horaActualChile: string;
   fechaChile: string;
+  siguienteTurno: { horaInicio: string; horaFin: string; habilitadoDesde: string } | null;
+  siguienteTurnoDisponible: boolean;
+  turnoSolicitadoPermitido: boolean;
 }
 
 export async function cerrarTurnosVencidos(): Promise<number> {
@@ -375,7 +377,8 @@ function resolverBloqueHorario(
 
   if (horaInicioSolicitada && /^\d{2}:\d{2}$/.test(horaInicioSolicitada)) {
     const iniMin = horaAMinutos(horaInicioSolicitada);
-    const finMin = Math.min(iniMin + duracion, 1439);
+    if (iniMin < aperturaMin || iniMin >= cierreMin) return null;
+    const finMin = Math.min(iniMin + duracion, cierreMin);
     return {
       horaInicio: horaInicioSolicitada,
       horaFin: minutosAHora(finMin),
@@ -507,34 +510,64 @@ export async function resolverTurnoActualChile(
 
   await cerrarTurnosVencidos();
 
-  const bloque = resolverBloqueHorario(config, ahora.minutosDelDia, horaInicioSolicitada);
+  const bloqueActual = resolverBloqueHorario(config, ahora.minutosDelDia);
+  const duracionTurno = Math.max(15, config.duracionTurnoMin);
+  const cierreMin = horaAMinutos(config.horaCierre);
+  const siguienteTurno = bloqueActual && horaAMinutos(bloqueActual.horaFin) < cierreMin
+    ? {
+        horaInicio: bloqueActual.horaFin,
+        horaFin: minutosAHora(
+          Math.min(horaAMinutos(bloqueActual.horaFin) + duracionTurno, cierreMin)
+        ),
+        habilitadoDesde: restarMinutos(bloqueActual.horaFin, 15),
+      }
+    : null;
+  const siguienteTurnoDisponible = Boolean(
+    bloqueActual &&
+      siguienteTurno &&
+      ahora.minutosDelDia >= horaAMinutos(siguienteTurno.habilitadoDesde) &&
+      ahora.minutosDelDia < horaAMinutos(bloqueActual.horaFin)
+  );
+  const turnoSolicitadoPermitido =
+    !horaInicioSolicitada ||
+    horaInicioSolicitada === bloqueActual?.horaInicio ||
+    (horaInicioSolicitada === siguienteTurno?.horaInicio && siguienteTurnoDisponible);
+  const bloque = turnoSolicitadoPermitido
+    ? resolverBloqueHorario(config, ahora.minutosDelDia, horaInicioSolicitada)
+    : null;
   if (!bloque) {
     return {
       turno: null,
       sinTurnosDisponibles: true,
-      cierreAnticipadoMin: config.cierreAnticipadoMin,
       horaLimiteIngreso: null,
       ingresoCerrado: true,
       horaActualChile: ahora.hora,
       fechaChile: ahora.fecha,
+      siguienteTurno,
+      siguienteTurnoDisponible,
+      turnoSolicitadoPermitido,
     };
   }
 
   const turno = await obtenerOCrearTurnoActual(bloque.horaInicio, config, ahora);
-  const finMin = horaAMinutos(turno.horaFin);
-  const limiteMin = finMin - config.cierreAnticipadoMin;
-  const horaLimiteIngreso = restarMinutos(turno.horaFin, config.cierreAnticipadoMin);
+  const limiteMin = Math.min(
+    horaAMinutos(turno.horaInicio) + 15,
+    horaAMinutos(turno.horaFin)
+  );
+  const horaLimiteIngreso = minutosAHora(limiteMin);
   const ingresoCerrado =
     turno.estado === 'cerrado' || ahora.minutosDelDia >= limiteMin;
 
   return {
     turno,
     sinTurnosDisponibles: false,
-    cierreAnticipadoMin: config.cierreAnticipadoMin,
     horaLimiteIngreso,
     ingresoCerrado,
     horaActualChile: ahora.hora,
     fechaChile: ahora.fecha,
+    siguienteTurno,
+    siguienteTurnoDisponible,
+    turnoSolicitadoPermitido,
   };
 }
 

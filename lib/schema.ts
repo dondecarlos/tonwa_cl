@@ -65,10 +65,23 @@ export const diasEspeciales = sqliteTable('dias_especiales', {
   created_at: text('created_at').default('CURRENT_TIMESTAMP'),
 });
 
+export const tiposEspacio = sqliteTable('tipos_espacio', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull().unique(),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
+export const tiposUsoReserva = sqliteTable('tipos_uso_reserva', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull().unique(),
+  created_at: text('created_at').default('CURRENT_TIMESTAMP'),
+});
+
 export const espacios = sqliteTable('espacios', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   nombre: text('nombre').notNull().unique(),
   tipo: text('tipo').notNull(), // 'gimnasio' | 'sala_maquinas' | 'cancha_voleibol' | 'otro'
+  tipo_personalizado_id: integer('tipo_personalizado_id').references(() => tiposEspacio.id),
   capacidad_default: integer('capacidad_default').notNull().default(25),
   activo: integer('activo').notNull().default(1),
   created_at: text('created_at').default('CURRENT_TIMESTAMP'),
@@ -94,6 +107,12 @@ export const reservasEspacios = sqliteTable('reservas_espacios', {
   hora_fin: text('hora_fin').notNull(), // HH:mm
   solicitante: text('solicitante').notNull(),
   rut: text('rut'),
+  solicitante_tipo: text('solicitante_tipo').notNull().default('interno'),
+  responsable_id: integer('responsable_id'),
+  telefono: text('telefono').notNull().default(''),
+  correo: text('correo').notNull().default(''),
+  solicitud_id: text('solicitud_id'),
+  solicitud_hash: text('solicitud_hash').notNull().default(''),
   tipo_uso: text('tipo_uso').notNull().default('entrenamiento'),
   estado: text('estado').notNull().default('confirmada'), // 'confirmada' | 'pendiente' | 'cancelada'
   notas: text('notas'),
@@ -125,6 +144,7 @@ export const auditoria = sqliteTable('auditoria', {
   accion: text('accion').notNull(),
   entidad: text('entidad').notNull(),
   detalle: text('detalle'),
+  solicitud_id: text('solicitud_id'),
   created_at: text('created_at').default('CURRENT_TIMESTAMP'),
 });
 

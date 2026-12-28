@@ -1,0 +1,18 @@
+{
+  "proyecto": "Tonwa Gym",
+  "modulo": "Espacios y Reservas",
+  "fase_actual": "F1",
+  "actualizado": "2026-12-19 12:30",
+  "tareas": [
+    {"id": "F1-T1", "fase": "F1", "nombre": "Menú del módulo en orden exacto", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F1-T2", "fase": "F1", "nombre": "Formulario Crear Espacio", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F1-T3", "fase": "F1", "nombre": "Regla de 30 min en CLAUDE.md raíz", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F1-T4", "fase": "F1", "nombre": "Sincronía calendario al crear y eliminar", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F1", "fase": "F1", "nombre": "Verificación fase 1", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F2-T1", "fase": "F2", "nombre": "Cabecera y tarjetas de Reservar Espacios", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F2-T2", "fase": "F2", "nombre": "Formulario de reserva", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F2-T3", "fase": "F2", "nombre": "Popup ticket de insumos (transacción única)", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F2-T4", "fase": "F2", "nombre": "Calendario de Espacios con reservas y tickets", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"},
+    {"id": "F2", "fase": "F2", "nombre": "Verificación fase 2", "estado": "PENDIENTE", "evidencia": "—", "pendiente": "—"}
+  ]
+}

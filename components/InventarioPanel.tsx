@@ -973,6 +973,11 @@ export default function InventarioPanel({
     setConfigModalOpen(true);
   };
 
+  const openConfigModalForTab = (tab: 'centros' | 'categorias') => {
+    setConfigTab(tab);
+    openConfigModal();
+  };
+
   const handleCreateConfigItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
@@ -1005,10 +1010,18 @@ export default function InventarioPanel({
       }
 
       if (data.item) {
+        const createdItem = data.item as InventarioConfigItem;
         if (tipo === 'centro_costo') {
-          setCentrosCosto((prev) => [...prev, data.item as InventarioConfigItem]);
+          setCentrosCosto((prev) => [...prev, createdItem]);
+          if (itemModalOpen) {
+            setItemCentroCostoCodigo(createdItem.codigo);
+          }
         } else {
-          setCategoriasConfig((prev) => [...prev, data.item as InventarioConfigItem]);
+          setCategoriasConfig((prev) => [...prev, createdItem]);
+          if (itemModalOpen) {
+            setItemCategoriaCodigo(createdItem.codigo);
+            setItemCategoria(CATEGORIA_CODIGO_TO_SLUG[createdItem.codigo.toUpperCase()] ?? 'otro');
+          }
         }
       }
       await fetchInventarioConfig();
@@ -1943,9 +1956,18 @@ export default function InventarioPanel({
               {!editingItem && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                      Centro de Costo *
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Centro de Costo *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => openConfigModalForTab('centros')}
+                        className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        + Crear centro
+                      </button>
+                    </div>
                     <select
                       value={itemCentroCostoCodigo}
                       onChange={(e) => setItemCentroCostoCodigo(e.target.value)}
@@ -1960,9 +1982,18 @@ export default function InventarioPanel({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                      Categoría *
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Categoría *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => openConfigModalForTab('categorias')}
+                        className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        + Crear categoría
+                      </button>
+                    </div>
                     <select
                       value={itemCategoriaCodigo}
                       onChange={(e) => {
@@ -2467,7 +2498,7 @@ export default function InventarioPanel({
       {/* Modal: Centros de Costo y Categorías */}
       {configModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-label="Centros de Costo y Categorías"

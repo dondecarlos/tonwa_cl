@@ -108,7 +108,7 @@ All documented business rules discovered from code analysis and API behavior.
   - `hora_apertura`: 07:00
   - `hora_cierre`: 22:00
   - `duracion_turno_min`: 60
-  - `cierre_anticipado_min`: 10
+  - `cierre_anticipado_min`: 10 (legacy parameter; attendance admission no longer uses it)
 
 ### Rule CF-2: Parameter Update Propagation
 - **Source**: `parametros.ts` lines 159-220
@@ -124,7 +124,13 @@ All documented business rules discovered from code analysis and API behavior.
   - `horaApertura` → opens system at this time
   - `horaCierre` → closes system at this time
   - `duracionTurnoMin` → session length
-  - `cierreAnticipadoMin` → early close warning minutes
+  - `cierreAnticipadoMin` → legacy setting; not used to determine attendance admission
+
+### Rule TS-2: Attendance Admission Windows
+- Current-turn admission closes when capacity is full or 15 minutes after the turn starts, whichever comes first.
+- Admission to the next scheduled turn opens 15 minutes before that turn starts.
+- The next-turn request is accepted only for the immediately following configured slot; the server checks the window using `America/Santiago`.
+- The rule follows configured turn durations, including 30, 60, and 120 minutes.
 
 ## Turn/Session Rules
 
@@ -183,6 +189,12 @@ All documented business rules discovered from code analysis and API behavior.
 - **Behavior**: Removes attendance record
 - **Updates**: `turnos.capacidadActual` decremented
 - **Test**: Canceling attendance reduces capacity count
+
+### Rule AT-3: Attendance Requires an Available Space
+- **Source**: `app/api/asistentes/route.ts` POST and `lib/espacios.ts` `obtenerEspacioPorId`
+- **Behavior**: Before creating an attendance, the server re-reads the selected space and rejects it if it is inactive, under maintenance, or out of service.
+- **UI**: The dashboard and quick-entry form show the room status and prevent submission; time-closed turns remain separately marked as `Cerrado`.
+- **Test**: A stale client cannot register into a space whose operational state changed after the page loaded.
 
 ## Data Integrity Rules
 

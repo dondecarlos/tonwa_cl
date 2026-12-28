@@ -83,25 +83,13 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     ],
   },
   {
-    id: 'monitoreo_reportes',
-    label: 'Dashboards y Monitoreo',
-    items: [
-      { id: 'dashboard_general', label: 'Dashboard General' },
-      { id: 'actividad_hoy', label: 'Actividad de Hoy' },
-      { id: 'monitoreo', label: 'Monitoreo Diario' },
-      { id: 'kpis', label: 'Resumen KPIs' },
-      { id: 'reportes', label: 'Reportes y Trazabilidad' },
-      { id: 'bitacora', label: 'Bitácora e Incidentes' },
-    ],
-  },
-  {
     id: 'reservas_salas',
     label: 'Espacios y Reservas',
     items: [
-      { id: 'espacios', label: 'Listado de Espacios' },
       { id: 'espacios_nuevo', label: 'Crear Espacio' },
-      { id: 'reservas', label: 'Reservar Espacio' },
-      { id: 'calendario', label: 'Calendario de Salas' },
+      { id: 'espacios', label: 'Listado de Espacios' },
+      { id: 'reservas', label: 'Reservar Espacios' },
+      { id: 'calendario', label: 'Calendario de Espacios' },
     ],
   },
   {
@@ -144,6 +132,18 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'tickets_administrativo', label: 'Administración' },
       { id: 'tickets_comunicados', label: 'Comunicados' },
       { id: 'tickets_objetos_perdidos', label: 'Objetos Perdidos' },
+    ],
+  },
+  {
+    id: 'monitoreo_reportes',
+    label: 'Dashboards y Monitoreo',
+    items: [
+      { id: 'dashboard_general', label: 'Dashboard General' },
+      { id: 'actividad_hoy', label: 'Actividad de Hoy' },
+      { id: 'monitoreo', label: 'Monitoreo Diario' },
+      { id: 'kpis', label: 'Resumen KPIs' },
+      { id: 'reportes', label: 'Reportes y Trazabilidad' },
+      { id: 'bitacora', label: 'Bitácora e Incidentes' },
     ],
   },
   {
@@ -190,8 +190,8 @@ export const SECTION_TITLES: Record<NavSection, string> = {
   tickets_objetos_perdidos: 'Objetos Perdidos',
   espacios: 'Listado de Espacios',
   espacios_nuevo: 'Crear Espacio',
-  reservas: 'Reservar Espacio',
-  calendario: 'Calendario de Salas',
+  reservas: 'Reservar Espacios',
+  calendario: 'Calendario de Espacios',
   monitoreo: 'Monitoreo Diario',
   kpis: 'Resumen KPIs',
   reportes: 'Reportes y Trazabilidad',

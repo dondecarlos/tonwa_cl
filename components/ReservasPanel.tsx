@@ -2,145 +2,63 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AuthUser } from '@/lib/auth';
+import { horaAMinutos, obtenerFechaHoraChile } from '@/lib/chile-time';
 import {
-  horaAMinutos,
-  minutosAHora,
-  obtenerFechaHoraChile,
-  sumarMinutos,
-} from '@/lib/chile-time';
-
-interface Espacio {
-  id: number;
-  nombre: string;
-  tipo: string;
-  capacidad_default: number;
-  activo?: number;
-}
-
-interface ResponsableOption {
-  id: number;
-  nombre: string;
-  tipo: string;
-  rut: string | null;
-  activo: number;
-}
-
-interface ReservaEspacio {
-  id: number;
-  espacio_id: number;
-  espacio_nombre?: string;
-  fecha: string;
-  hora_inicio: string;
-  hora_fin: string;
-  solicitante: string;
-  rut?: string | null;
-  tipo_uso: string;
-  estado: 'confirmada' | 'pendiente' | 'cancelada' | string;
-  notas?: string | null;
-  llaves_entregadas?: boolean;
-  hora_entrega_llaves?: string | null;
-  obs_inicio?: string | null;
-  llaves_devueltas?: boolean;
-  hora_devolucion_llaves?: string | null;
-  obs_termino?: string | null;
-  created_at?: string;
-}
-
-type SortKey = 'espacio' | 'fecha' | 'horario' | 'solicitante' | 'tipo_uso' | 'estado';
+  validarCorreoElectronico,
+  validarRutChileno,
+  validarTelefonoChilenoPersonal,
+} from '@/lib/validaciones-cl';
+import ReservaFormCard from './reservas/ReservaFormCard';
+import {
+  ReservaInsumosModal,
+  ReservaLlavesModal,
+  TipoUsoModal,
+} from './reservas/ReservaModals';
+import ReservasTable from './reservas/ReservasTable';
+import {
+  ALL_TIME_SLOTS,
+  dedupeTiposUso,
+  DEFAULT_TIPO_USO_OPTIONS,
+  getDefaultHoraFin,
+  getInitialSchedule,
+  normalizeEstadoOperativo,
+  rangosProgramados,
+  START_TIME_SLOTS,
+  sumarDiasYMD,
+  sumarMesesClamped,
+  type Espacio,
+  type FeedbackState,
+  type InsumoReservaItem,
+  type InventarioOption,
+  type PrioridadInsumos,
+  type ReservaEspacio,
+  type ResponsableOption,
+  type SolicitanteTipo,
+  type SortKey,
+  type TipoUsoOption,
+} from './reservas/reservas-types';
 
 interface ReservasPanelProps {
   user: AuthUser;
+  canEdit?: boolean;
 }
 
-const MIN_HORA_MINUTOS = 7 * 60; // 07:00
-const MAX_HORA_MINUTOS = 22 * 60; // 22:00
-const BLOQUE_MINUTOS = 30;
-
-const ALL_TIME_SLOTS: string[] = Array.from(
-  { length: (MAX_HORA_MINUTOS - MIN_HORA_MINUTOS) / BLOQUE_MINUTOS + 1 },
-  (_, idx) => minutosAHora(MIN_HORA_MINUTOS + idx * BLOQUE_MINUTOS)
-);
-
-const START_TIME_SLOTS: string[] = ALL_TIME_SLOTS.slice(0, -1); // 07:00 .. 21:30
-
-function sumarDiasYMD(ymd: string, dias: number): string {
-  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
-  const dt = new Date(Date.UTC(y, m - 1, d + dias));
-  const yy = dt.getUTCFullYear();
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(dt.getUTCDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
-}
-
-function getDefaultHoraFin(inicioHHMM: string): string {
-  const plus60 = sumarMinutos(inicioHHMM, 60);
-  if (horaAMinutos(plus60) <= MAX_HORA_MINUTOS && ALL_TIME_SLOTS.includes(plus60)) {
-    return plus60;
+function readOptionalText(record: Record<string, unknown>, keys: string[]): string | null {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string') return value;
   }
-  const plus30 = sumarMinutos(inicioHHMM, 30);
-  if (horaAMinutos(plus30) <= MAX_HORA_MINUTOS && ALL_TIME_SLOTS.includes(plus30)) {
-    return plus30;
-  }
-  return '22:00';
+  return null;
 }
 
-function getNextAvailableStartSlot(minutosDelDia: number): string | null {
-  const nextBoundary = (Math.floor(minutosDelDia / BLOQUE_MINUTOS) + 1) * BLOQUE_MINUTOS;
-  const candidate = Math.max(MIN_HORA_MINUTOS, nextBoundary);
-  if (candidate > MAX_HORA_MINUTOS - BLOQUE_MINUTOS) {
-    return null;
-  }
-  return minutosAHora(candidate);
-}
-
-function getInitialSchedule(): { fecha: string; horaInicio: string; horaFin: string } {
-  const nowChile = obtenerFechaHoraChile();
-  const nextSlot = getNextAvailableStartSlot(nowChile.minutosDelDia);
-  if (nextSlot) {
-    return {
-      fecha: nowChile.fecha,
-      horaInicio: nextSlot,
-      horaFin: getDefaultHoraFin(nextSlot),
-    };
-  }
-  return {
-    fecha: sumarDiasYMD(nowChile.fecha, 1),
-    horaInicio: '07:00',
-    horaFin: '08:00',
-  };
-}
-
-function formatTipoResponsableLabel(raw: string): string {
-  const clean = raw
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-  if (clean === 'profesor') return 'Profesor';
-  if (clean === 'encargado_area' || clean === 'encargado de area' || clean === 'encargado') {
-    return 'Encargado de Área';
-  }
-  if (clean === 'club') return 'Club';
-  if (clean === 'particular') return 'Particular';
-  return raw || 'Responsable';
-}
-
-const TIPO_USO_OPTIONS = [
-  { value: 'entrenamiento', label: 'Entrenamiento' },
-  { value: 'partido', label: 'Partido / Vóleibol' },
-  { value: 'clase_dirigida', label: 'Clase Dirigida' },
-  { value: 'evento', label: 'Evento / Torneo' },
-  { value: 'mantenimiento', label: 'Mantenimiento' },
-];
-
-export default function ReservasPanel({ user }: ReservasPanelProps) {
-  const canManage = user.rol === 'administrador' || user.rol === 'digitador';
+export default function ReservasPanel({ user, canEdit }: ReservasPanelProps) {
+  const canManage = canEdit ?? (user.rol === 'administrador' || user.rol === 'digitador');
 
   const [espacios, setEspacios] = useState<Espacio[]>([]);
   const [reservas, setReservas] = useState<ReservaEspacio[]>([]);
   const [responsables, setResponsables] = useState<ResponsableOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const [chileNow, setChileNow] = useState(() => obtenerFechaHoraChile());
   const fechaHoyChile = chileNow.fecha;
@@ -152,22 +70,61 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const [horaInicio, setHoraInicio] = useState(initialSchedule.horaInicio);
   const [horaFin, setHoraFin] = useState(initialSchedule.horaFin);
   const [selectedResponsableId, setSelectedResponsableId] = useState('');
-  const [solicitante, setSolicitante] = useState(user.nombre || user.usuario);
+  const [responsableSearch, setResponsableSearch] = useState('');
+  const [solicitanteTipo, setSolicitanteTipo] = useState<SolicitanteTipo>('interno');
+  const [solicitante, setSolicitante] = useState('');
   const [rut, setRut] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [correo, setCorreo] = useState('');
   const [tipoUso, setTipoUso] = useState('entrenamiento');
+  const [tipoUsoCatalogo, setTipoUsoCatalogo] = useState<TipoUsoOption[]>(() =>
+    dedupeTiposUso(DEFAULT_TIPO_USO_OPTIONS)
+  );
+  const [tipoUsoModal, setTipoUsoModal] = useState(false);
+  const [nuevoTipoUso, setNuevoTipoUso] = useState('');
+  const [savingTipoUso, setSavingTipoUso] = useState(false);
   const [notas, setNotas] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Solicitud de insumos vinculada a la reserva (Ticketera)
-  const [inventarioOptions, setInventarioOptions] = useState<
-    Array<{ id: number; nombre: string; stock_disponible: number }>
-  >([]);
-  const [insumosReserva, setInsumosReserva] = useState<
-    Array<{ item_id: number | null; item_nombre: string; cantidad_solicitada: number }>
-  >([]);
-  const [insumoSelectId, setInsumoSelectId] = useState('');
-  const [insumoCustom, setInsumoCustom] = useState('');
-  const [insumoQty, setInsumoQty] = useState(1);
+  const [inventarioOptions, setInventarioOptions] = useState<InventarioOption[]>([]);
+  const [insumosReserva, setInsumosReserva] = useState<InsumoReservaItem[]>([]);
+  const [mostrarModalInsumos, setMostrarModalInsumos] = useState(false);
+  const [solicitudInsumosActiva, setSolicitudInsumosActiva] = useState(false);
+  const [solicitudId, setSolicitudId] = useState('');
+  const [prioridadInsumos, setPrioridadInsumos] = useState<PrioridadInsumos>('normal');
+  const [tituloInsumos, setTituloInsumos] = useState('');
+  const [notasInsumos, setNotasInsumos] = useState('');
+
+  // Table filter & sorting state
+  const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey>('fecha');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Llaves / Observaciones modal state
+  const [llavesModalReserva, setLlavesModalReserva] = useState<ReservaEspacio | null>(null);
+  const [llavesEntregadas, setLlavesEntregadas] = useState(false);
+  const [horaEntrega, setHoraEntrega] = useState('');
+  const [obsInicio, setObsInicio] = useState('');
+  const [llavesDevueltas, setLlavesDevueltas] = useState(false);
+  const [horaDevolucion, setHoraDevolucion] = useState('');
+  const [obsFin, setObsFin] = useState('');
+  const [savingLlaves, setSavingLlaves] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/tipos-uso-reserva', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.tipos)) {
+          const fromApi = d.tipos.map((t: { nombre: string }) => ({
+            value: String(t.nombre ?? ''),
+            label: String(t.nombre ?? ''),
+          }));
+          setTipoUsoCatalogo(dedupeTiposUso([...DEFAULT_TIPO_USO_OPTIONS, ...fromApi]));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch('/api/inventario', { cache: 'no-store' })
@@ -186,23 +143,6 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
       .catch(() => {});
   }, []);
 
-  // Table filter & sorting state
-  const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
-
-  // Llaves / Observaciones modal state
-  const [llavesModalReserva, setLlavesModalReserva] = useState<ReservaEspacio | null>(null);
-  const [llavesEntregadas, setLlavesEntregadas] = useState(false);
-  const [horaEntrega, setHoraEntrega] = useState('');
-  const [obsInicio, setObsInicio] = useState('');
-  const [llavesDevueltas, setLlavesDevueltas] = useState(false);
-  const [horaDevolucion, setHoraDevolucion] = useState('');
-  const [obsTermino, setObsTermino] = useState('');
-  const [savingLlaves, setSavingLlaves] = useState(false);
-
-  // Sorting state
-  const [sortKey, setSortKey] = useState<SortKey>('fecha');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-
   const fetchDatos = useCallback(async (): Promise<{
     espaciosList: Espacio[] | null;
     reservasList: ReservaEspacio[] | null;
@@ -215,6 +155,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         fetch('/api/reservas-espacios', { cache: 'no-store' }),
         fetch('/api/responsables', { cache: 'no-store' }).catch(() => null),
       ]);
+
       let espaciosList: Espacio[] | null = null;
       let reservasList: ReservaEspacio[] | null = null;
       let responsablesList: ResponsableOption[] | null = null;
@@ -228,8 +169,16 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           tipo: String(e.tipo ?? ''),
           capacidad_default: Number(e.capacidad_default ?? e.capacidadMaxima ?? 20),
           activo: e.activo !== undefined ? Number(e.activo) : 1,
+          estado_operativo: normalizeEstadoOperativo(e.estado_operativo),
+          motivo_estado:
+            typeof e.motivo_estado === 'string' && e.motivo_estado.trim()
+              ? e.motivo_estado.trim()
+              : null,
+          programacion_actividades:
+            typeof e.programacion_actividades === 'string' ? e.programacion_actividades : '[]',
         }));
       }
+
       if (resRes.ok) {
         const dRes = await resRes.json();
         const rawList = Array.isArray(dRes) ? dRes : dRes.reservas ?? dRes.items ?? [];
@@ -249,44 +198,31 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           rut: typeof r.rut === 'string' ? r.rut : null,
           tipo_uso: String(r.tipo_uso ?? r.tipoUso ?? 'entrenamiento'),
           estado: String(r.estado ?? 'confirmada'),
-          notas: typeof r.notas === 'string' ? r.notas : typeof r.motivo === 'string' ? r.motivo : null,
+          notas:
+            typeof r.notas === 'string' ? r.notas : typeof r.motivo === 'string' ? r.motivo : null,
           llaves_entregadas: Boolean(r.llaves_entregadas ?? r.llavesEntregadas),
-          hora_entrega_llaves:
-            typeof r.hora_entrega_llaves === 'string'
-              ? r.hora_entrega_llaves
-              : typeof r.horaEntregaLlaves === 'string'
-              ? r.horaEntregaLlaves
-              : typeof r.hora_entrega === 'string'
-              ? r.hora_entrega
-              : null,
-          obs_inicio:
-            typeof r.obs_inicio === 'string'
-              ? r.obs_inicio
-              : typeof r.observaciones_inicio === 'string'
-              ? r.observaciones_inicio
-              : typeof r.obsInicio === 'string'
-              ? r.obsInicio
-              : null,
+          hora_entrega_llaves: readOptionalText(r, [
+            'hora_entrega_llaves',
+            'horaEntregaLlaves',
+            'hora_entrega',
+          ]),
+          obs_inicio: readOptionalText(r, ['obs_inicio', 'observaciones_inicio', 'obsInicio']),
           llaves_devueltas: Boolean(r.llaves_devueltas ?? r.llavesDevueltas),
-          hora_devolucion_llaves:
-            typeof r.hora_devolucion_llaves === 'string'
-              ? r.hora_devolucion_llaves
-              : typeof r.horaDevolucionLlaves === 'string'
-              ? r.horaDevolucionLlaves
-              : typeof r.hora_devolucion === 'string'
-              ? r.hora_devolucion
-              : null,
-          obs_termino:
-            typeof r.obs_termino === 'string'
-              ? r.obs_termino
-              : typeof r.observaciones_termino === 'string'
-              ? r.observaciones_termino
-              : typeof r.obsTermino === 'string'
-              ? r.obsTermino
-              : null,
+          hora_devolucion_llaves: readOptionalText(r, [
+            'hora_devolucion_llaves',
+            'horaDevolucionLlaves',
+            'hora_devolucion',
+          ]),
+          obs_fin: readOptionalText(r, [
+            'obs_fin',
+            'obs_termino',
+            'observaciones_termino',
+            'obsTermino',
+          ]),
           created_at: typeof r.created_at === 'string' ? r.created_at : undefined,
         }));
       }
+
       if (resResp && resResp.ok) {
         const dResp = await resResp.json().catch(() => ({}));
         const rawResp = Array.isArray(dResp)
@@ -299,6 +235,8 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
               nombre: String(item.nombre ?? ''),
               tipo: String(item.tipo ?? 'profesor'),
               rut: typeof item.rut === 'string' ? item.rut : null,
+              telefono: typeof item.telefono === 'string' ? item.telefono : '',
+              correo: typeof item.correo === 'string' ? item.correo : '',
               activo:
                 item.activo === undefined
                   ? 1
@@ -306,7 +244,9 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
                   ? 1
                   : 0,
             }))
-            .filter((r) => r.activo !== 0 && r.nombre);
+            .filter(
+              (r) => r.activo !== 0 && r.nombre && ['profesor', 'encargado_area'].includes(r.tipo)
+            );
         }
       }
 
@@ -342,16 +282,33 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         setEspacios(result.espaciosList);
         const activos = result.espaciosList.filter((e) => e.activo !== 0);
         const candidatos = activos.length > 0 ? activos : result.espaciosList;
-        if (candidatos.length > 0) {
+        const operativos = candidatos.filter(
+          (e) => (e.estado_operativo ?? 'operativo') === 'operativo'
+        );
+        const poolPreferido = operativos.length > 0 ? operativos : candidatos;
+
+        if (poolPreferido.length > 0) {
           setEspacioId((prev) => {
-            if (prev && candidatos.some((e) => String(e.id) === prev)) return prev;
-            const voleibol = candidatos.find(
+            if (
+              prev &&
+              operativos.some((e) => String(e.id) === prev)
+            ) {
+              return prev;
+            }
+            if (
+              prev &&
+              operativos.length === 0 &&
+              candidatos.some((e) => String(e.id) === prev)
+            ) {
+              return prev;
+            }
+            const voleibol = poolPreferido.find(
               (e) =>
                 e.nombre.toLowerCase().includes('vól') ||
                 e.nombre.toLowerCase().includes('vol') ||
                 e.tipo === 'cancha_voleibol'
             );
-            return String((voleibol ?? candidatos[0]).id);
+            return String((voleibol ?? poolPreferido[0]).id);
           });
         }
       }
@@ -391,14 +348,23 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   }, [espacios]);
 
   const selectedEspacio = espacioId ? espacioMap.get(Number(espacioId)) : undefined;
+  const fechaMinima = sumarDiasYMD(fechaHoyChile, 1);
+  const fechaMaxima = sumarMesesClamped(fechaHoyChile, 1);
+
+  const horariosFecha = useMemo(
+    () => rangosProgramados(selectedEspacio, fecha),
+    [selectedEspacio, fecha]
+  );
 
   const horaInicioOptions = useMemo(() => {
-    if (fecha < fechaHoyChile) return [];
-    if (fecha === fechaHoyChile) {
-      return START_TIME_SLOTS.filter((slot) => horaAMinutos(slot) > chileNow.minutosDelDia);
-    }
-    return START_TIME_SLOTS;
-  }, [fecha, fechaHoyChile, chileNow.minutosDelDia]);
+    return START_TIME_SLOTS.filter((slot) =>
+      horariosFecha.some(
+        (r) =>
+          horaAMinutos(slot) >= horaAMinutos(r.inicio) &&
+          horaAMinutos(slot) < horaAMinutos(r.fin)
+      )
+    );
+  }, [horariosFecha]);
 
   const effectiveHoraInicio = useMemo(() => {
     if (horaInicioOptions.length === 0) return '';
@@ -408,27 +374,46 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
   const horaFinOptions = useMemo(() => {
     if (!effectiveHoraInicio) return [];
     const startMin = horaAMinutos(effectiveHoraInicio);
-    return ALL_TIME_SLOTS.filter((slot) => horaAMinutos(slot) > startMin);
-  }, [effectiveHoraInicio]);
+    const rangos = [...horariosFecha]
+      .filter((r) => horaAMinutos(r.fin) > horaAMinutos(r.inicio))
+      .sort((a, b) => horaAMinutos(a.inicio) - horaAMinutos(b.inicio));
+    const primero = rangos.find(
+      (r) => startMin >= horaAMinutos(r.inicio) && startMin < horaAMinutos(r.fin)
+    );
+    if (!primero) return [];
+    let finContinuo = horaAMinutos(primero.fin);
+    for (const rango of rangos) {
+      const inicio = horaAMinutos(rango.inicio);
+      const fin = horaAMinutos(rango.fin);
+      if (inicio <= finContinuo && fin > finContinuo) finContinuo = fin;
+    }
+    return ALL_TIME_SLOTS.filter(
+      (slot) => horaAMinutos(slot) > startMin && horaAMinutos(slot) <= finContinuo
+    );
+  }, [effectiveHoraInicio, horariosFecha]);
 
   const effectiveHoraFin = useMemo(() => {
     if (horaFinOptions.length === 0) return '';
-    return horaFinOptions.includes(horaFin)
-      ? horaFin
-      : getDefaultHoraFin(effectiveHoraInicio);
-  }, [horaFin, horaFinOptions, effectiveHoraInicio]);
+    return horaFinOptions.includes(horaFin) ? horaFin : horaFinOptions[0];
+  }, [horaFin, horaFinOptions]);
 
   const handleFechaChange = (nuevaFecha: string) => {
     setFecha(nuevaFecha);
     const nowChile = obtenerFechaHoraChile();
     setChileNow(nowChile);
-    if (nuevaFecha < nowChile.fecha) {
+    if (
+      nuevaFecha < sumarDiasYMD(nowChile.fecha, 1) ||
+      nuevaFecha > sumarMesesClamped(nowChile.fecha, 1)
+    ) {
       return;
     }
-    const opciones =
-      nuevaFecha === nowChile.fecha
-        ? START_TIME_SLOTS.filter((slot) => horaAMinutos(slot) > nowChile.minutosDelDia)
-        : START_TIME_SLOTS;
+    const opciones = START_TIME_SLOTS.filter((slot) =>
+      rangosProgramados(selectedEspacio, nuevaFecha).some(
+        (r) =>
+          horaAMinutos(slot) >= horaAMinutos(r.inicio) &&
+          horaAMinutos(slot) < horaAMinutos(r.fin)
+      )
+    );
     if (opciones.length === 0) {
       setHoraInicio('');
       setHoraFin('');
@@ -438,7 +423,9 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
       const nextStart = opciones[0];
       setHoraInicio(nextStart);
       setHoraFin(getDefaultHoraFin(nextStart));
-    } else if (!ALL_TIME_SLOTS.some((s) => s === horaFin && horaAMinutos(s) > horaAMinutos(horaInicio))) {
+    } else if (
+      !ALL_TIME_SLOTS.some((s) => s === horaFin && horaAMinutos(s) > horaAMinutos(horaInicio))
+    ) {
       setHoraFin(getDefaultHoraFin(horaInicio));
     }
   };
@@ -448,67 +435,85 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     setHoraFin(getDefaultHoraFin(nuevoInicio));
   };
 
-  const toggleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortKey(key);
-      setSortDir('asc');
+  const handleChangeSolicitanteTipo = (nextTipo: SolicitanteTipo) => {
+    if (nextTipo === solicitanteTipo) return;
+    setSolicitanteTipo(nextTipo);
+    setSolicitante('');
+    setRut('');
+    setTelefono('');
+    setCorreo('');
+    setSelectedResponsableId('');
+    setResponsableSearch('');
+  };
+
+  const handleSelectResponsable = (respId: string) => {
+    setSelectedResponsableId(respId);
+    const found = responsables.find((r) => String(r.id) === respId);
+    setResponsableSearch(found?.nombre ?? '');
+    if (!respId || !found) return;
+    setSolicitante(found.nombre);
+    setRut(found.rut ?? '');
+    setTelefono(found.telefono ?? '');
+    setCorreo(found.correo ?? '');
+  };
+
+  const handleCrearTipoUso = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const nombre = nuevoTipoUso.trim();
+    if (!nombre || savingTipoUso) return;
+    if (nombre.length > 60) {
+      setFeedback({ type: 'error', message: 'El tipo de uso admite hasta 60 caracteres.' });
+      return;
+    }
+    setSavingTipoUso(true);
+    try {
+      const response = await fetch('/api/tipos-uso-reserva', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setFeedback({ type: 'error', message: data.error || 'No se pudo guardar el tipo de uso.' });
+        return;
+      }
+      const saved = String(data.tipo?.nombre ?? nombre);
+      setTipoUsoCatalogo((current) => dedupeTiposUso([...current, { value: saved, label: saved }]));
+      setTipoUso(saved);
+      setNuevoTipoUso('');
+      setTipoUsoModal(false);
+    } catch {
+      setFeedback({ type: 'error', message: 'No se pudo guardar el tipo de uso.' });
+    } finally {
+      setSavingTipoUso(false);
     }
   };
 
-  const canceladasCount = useMemo(
-    () => reservas.filter((r) => r.estado === 'cancelada').length,
-    [reservas]
-  );
-
-  const visibleReservas = useMemo(() => {
-    return mostrarCanceladas
-      ? reservas
-      : reservas.filter((r) => r.estado !== 'cancelada');
-  }, [reservas, mostrarCanceladas]);
-
-  const sortedReservas = useMemo(() => {
-    return [...visibleReservas].sort((a, b) => {
-      const espA = a.espacio_nombre || espacioMap.get(a.espacio_id)?.nombre || '';
-      const espB = b.espacio_nombre || espacioMap.get(b.espacio_id)?.nombre || '';
-
-      let cmp = 0;
-      switch (sortKey) {
-        case 'espacio':
-          cmp = espA.localeCompare(espB);
-          break;
-        case 'fecha':
-          cmp = a.fecha.localeCompare(b.fecha) || a.hora_inicio.localeCompare(b.hora_inicio);
-          break;
-        case 'horario':
-          cmp = a.hora_inicio.localeCompare(b.hora_inicio);
-          break;
-        case 'solicitante':
-          cmp = a.solicitante.localeCompare(b.solicitante);
-          break;
-        case 'tipo_uso':
-          cmp = a.tipo_uso.localeCompare(b.tipo_uso);
-          break;
-        case 'estado':
-          cmp = a.estado.localeCompare(b.estado);
-          break;
-      }
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-  }, [visibleReservas, sortKey, sortDir, espacioMap]);
-
   const handleReservar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!espacioId || !solicitante.trim()) return;
+    setFeedback(null);
+
+    if (!espacioId) {
+      setFeedback({ type: 'error', message: 'Selecciona un espacio operativo para reservar.' });
+      return;
+    }
+
+    if ((selectedEspacio?.estado_operativo ?? 'operativo') !== 'operativo') {
+      setFeedback({
+        type: 'error',
+        message: 'El espacio seleccionado no está operativo para nuevas reservas.',
+      });
+      return;
+    }
 
     const nowChile = obtenerFechaHoraChile();
     setChileNow(nowChile);
 
-    if (!fecha || fecha < nowChile.fecha) {
+    const fechaMaximaPermitida = sumarMesesClamped(nowChile.fecha, 1);
+    if (!fecha || fecha < sumarDiasYMD(nowChile.fecha, 1) || fecha > fechaMaximaPermitida) {
       setFeedback({
         type: 'error',
-        message: 'No es posible reservar en fechas anteriores a hoy (hora de Santiago de Chile).',
+        message: 'Selecciona una fecha desde mañana y hasta un mes después.',
       });
       return;
     }
@@ -521,21 +526,88 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
       return;
     }
 
-    if (fecha === nowChile.fecha && horaAMinutos(effectiveHoraInicio) <= nowChile.minutosDelDia) {
+    if (effectiveHoraInicio >= effectiveHoraFin) {
       setFeedback({
         type: 'error',
-        message: 'No es posible reservar en un horario que ya pasó (hora de Santiago de Chile).',
+        message: 'La hora de inicio debe ser anterior a la hora de fin.',
       });
       return;
     }
 
-    if (effectiveHoraInicio >= effectiveHoraFin) {
-      setFeedback({ type: 'error', message: 'La hora de inicio debe ser anterior a la hora de fin.' });
+    if (solicitanteTipo === 'interno' && !selectedResponsableId) {
+      setFeedback({ type: 'error', message: 'Selecciona un funcionario o responsable interno.' });
       return;
     }
+
+    let rutExterno = rut.trim();
+    let telefonoExterno = telefono.trim();
+    const correoExterno = correo.trim();
+
+    if (solicitanteTipo === 'externo') {
+      if (solicitante.trim().split(/\s+/).filter(Boolean).length < 2) {
+        setFeedback({
+          type: 'error',
+          message: 'Ingresa el nombre completo (nombre y apellido) del solicitante externo.',
+        });
+        return;
+      }
+      if (!rutExterno || !telefonoExterno || !correoExterno) {
+        setFeedback({
+          type: 'error',
+          message: 'Completa RUT, teléfono y correo del solicitante externo.',
+        });
+        return;
+      }
+
+      const resRut = validarRutChileno(rutExterno);
+      if (!resRut.valido) {
+        setFeedback({
+          type: 'error',
+          message: resRut.error || 'RUT chileno inválido.',
+        });
+        return;
+      }
+      rutExterno = resRut.formateado;
+      setRut(rutExterno);
+
+      const resTelefono = validarTelefonoChilenoPersonal(telefonoExterno);
+      if (!resTelefono.valido) {
+        setFeedback({
+          type: 'error',
+          message: resTelefono.error || 'Teléfono chileno personal inválido.',
+        });
+        return;
+      }
+      telefonoExterno = resTelefono.normalizado;
+      setTelefono(telefonoExterno);
+
+      const resCorreo = validarCorreoElectronico(correoExterno);
+      if (!resCorreo.valido) {
+        setFeedback({
+          type: 'error',
+          message: resCorreo.error || 'Correo electrónico inválido.',
+        });
+        return;
+      }
+    }
+
+    if (solicitudInsumosActiva && insumosReserva.length === 0 && !notasInsumos.trim()) {
+      setFeedback({
+        type: 'error',
+        message: 'Agrega un insumo del catálogo o describe en notas el insumo que necesitas.',
+      });
+      setMostrarModalInsumos(true);
+      return;
+    }
+
     setSubmitting(true);
-    setFeedback(null);
     try {
+      const selected = responsables.find((item) => String(item.id) === selectedResponsableId);
+      const espObj = espacios.find((item) => String(item.id) === String(espacioId));
+      const tituloSugerido = `Insumos ${espObj?.nombre || 'espacio'} · ${fecha} ${effectiveHoraInicio}-${effectiveHoraFin}`;
+      const requestId = solicitudId || crypto.randomUUID();
+      setSolicitudId(requestId);
+
       const res = await fetch('/api/reservas-espacios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -544,15 +616,34 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           fecha,
           hora_inicio: effectiveHoraInicio,
           hora_fin: effectiveHoraFin,
-          solicitante: solicitante.trim(),
-          rut: rut.trim() || null,
+          solicitud_id: requestId,
+          solicitante_tipo: solicitanteTipo,
+          responsable_id: solicitanteTipo === 'interno' ? Number(selectedResponsableId) : null,
+          solicitante: solicitanteTipo === 'interno' ? selected?.nombre ?? '' : solicitante.trim(),
+          rut: solicitanteTipo === 'interno' ? selected?.rut ?? '' : rutExterno,
+          telefono: solicitanteTipo === 'interno' ? selected?.telefono ?? '' : telefonoExterno,
+          correo: solicitanteTipo === 'interno' ? selected?.correo ?? '' : correoExterno,
           tipo_uso: tipoUso,
           estado: 'confirmada',
           notas: notas.trim() || null,
+          ...(solicitudInsumosActiva
+            ? {
+                solicitud_insumos: {
+                  prioridad: prioridadInsumos,
+                  titulo: tituloInsumos.trim() || tituloSugerido,
+                  items: insumosReserva,
+                  notas: notasInsumos.trim(),
+                },
+              }
+            : {}),
         }),
       });
+
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 409 && String(data.error ?? '').includes('identificador ya se usó')) {
+          setSolicitudId('');
+        }
         setFeedback({
           type: 'error',
           message:
@@ -562,42 +653,24 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
         });
         return;
       }
-      // Si el usuario agregó insumos, crear ticket pendiente en la Ticketera
-      let ticketMsg = '';
-      if (insumosReserva.length > 0) {
-        const espObj = espacios.find((e) => String(e.id) === String(espacioId));
-        try {
-          const tRes = await fetch('/api/tickets', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              area_destino: 'inventario',
-              titulo: `Insumos para ${espObj?.nombre || 'Sala'} (${fecha})`,
-              reserva_espacio_id: data?.reserva?.id ?? data?.id ?? null,
-              espacio_id: Number(espacioId) || null,
-              espacio_nombre: espObj?.nombre || '',
-              solicitante_nombre: solicitante.trim(),
-              solicitante_rut: rut.trim(),
-              fecha_actividad: fecha,
-              hora_inicio: effectiveHoraInicio,
-              hora_fin: effectiveHoraFin,
-              observacion_solicitante: notas.trim(),
-              items: insumosReserva,
-            }),
-          });
-          if (tRes.ok) {
-            const tData = await tRes.json().catch(() => ({}));
-            ticketMsg = ` · Ticket ${tData?.ticket?.folio || ''} enviado a Inventario (Pendiente)`;
-          }
-        } catch {
-          ticketMsg = ' (aviso: no se pudo enviar el ticket de insumos)';
-        }
-      }
+
+      const ticketMsg = data?.ticket?.folio
+        ? ` · Ticket ${data.ticket.folio} enviado a Inventario (pendiente de confirmación)`
+        : '';
 
       setNotas('');
+      setSolicitante('');
       setRut('');
+      setTelefono('');
+      setCorreo('');
       setSelectedResponsableId('');
+      setResponsableSearch('');
       setInsumosReserva([]);
+      setNotasInsumos('');
+      setTituloInsumos('');
+      setMostrarModalInsumos(false);
+      setSolicitudInsumosActiva(false);
+      setSolicitudId('');
       setFeedback({
         type: 'success',
         message: `Reserva registrada correctamente${ticketMsg}`,
@@ -610,18 +683,6 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     }
   };
 
-  const handleSelectResponsable = (respId: string) => {
-    setSelectedResponsableId(respId);
-    if (!respId) return;
-    const found = responsables.find((r) => String(r.id) === respId);
-    if (found) {
-      setSolicitante(found.nombre);
-      if (found.rut) {
-        setRut(found.rut);
-      }
-    }
-  };
-
   const abrirModalLlaves = (r: ReservaEspacio) => {
     setLlavesModalReserva(r);
     setLlavesEntregadas(Boolean(r.llaves_entregadas));
@@ -629,7 +690,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     setObsInicio(r.obs_inicio ?? '');
     setLlavesDevueltas(Boolean(r.llaves_devueltas));
     setHoraDevolucion(r.hora_devolucion_llaves ?? '');
-    setObsTermino(r.obs_termino ?? '');
+    setObsFin(r.obs_fin ?? '');
   };
 
   const handleGuardarLlaves = async (e: React.FormEvent) => {
@@ -648,7 +709,7 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           obs_inicio: obsInicio.trim() || null,
           llaves_devueltas: llavesDevueltas,
           hora_devolucion_llaves: horaDevolucion.trim() || null,
-          obs_termino: obsTermino.trim() || null,
+          obs_fin: obsFin.trim() || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -697,21 +758,127 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
     }
   };
 
-  const sortArrow = (key: SortKey) =>
-    sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
-
-  const estadoBadgeClass = (estado: string) => {
-    if (estado === 'cancelada') {
-      return 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60';
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
     }
-    if (estado === 'pendiente') {
-      return 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60';
-    }
-    return 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60';
   };
+
+  const stats = useMemo(() => {
+    let activas = 0;
+    let pendientes = 0;
+    let canceladas = 0;
+    for (const r of reservas) {
+      if (r.estado === 'cancelada') canceladas += 1;
+      else if (r.estado === 'pendiente') pendientes += 1;
+      else activas += 1;
+    }
+    return { activas, pendientes, canceladas };
+  }, [reservas]);
+
+  const visibleReservas = useMemo(() => {
+    return mostrarCanceladas ? reservas : reservas.filter((r) => r.estado !== 'cancelada');
+  }, [reservas, mostrarCanceladas]);
+
+  const sortedReservas = useMemo(() => {
+    return [...visibleReservas].sort((a, b) => {
+      const espA = a.espacio_nombre || espacioMap.get(a.espacio_id)?.nombre || '';
+      const espB = b.espacio_nombre || espacioMap.get(b.espacio_id)?.nombre || '';
+
+      let cmp = 0;
+      switch (sortKey) {
+        case 'espacio':
+          cmp = espA.localeCompare(espB);
+          break;
+        case 'fecha':
+          cmp = a.fecha.localeCompare(b.fecha) || a.hora_inicio.localeCompare(b.hora_inicio);
+          break;
+        case 'horario':
+          cmp = a.hora_inicio.localeCompare(b.hora_inicio);
+          break;
+        case 'solicitante':
+          cmp = a.solicitante.localeCompare(b.solicitante);
+          break;
+        case 'tipo_uso':
+          cmp = a.tipo_uso.localeCompare(b.tipo_uso);
+          break;
+        case 'estado':
+          cmp = a.estado.localeCompare(b.estado);
+          break;
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [visibleReservas, sortKey, sortDir, espacioMap]);
 
   return (
     <div className="space-y-6">
+      {/* Tarjeta de cabecera estándar */}
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/20 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
+              <svg
+                className="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.75}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 2v4" />
+                <path d="M16 2v4" />
+                <rect width="18" height="18" x="3" y="4" rx="2" />
+                <path d="M3 10h18" />
+                <path d="m9 16 2 2 4-4" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+                Reservar Espacios
+              </h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-0.5">
+                Programa bloques de uso para espacios operativos, vincula responsables o solicitantes externos y registra entrega de llaves.
+              </p>
+            </div>
+          </div>
+
+          <div
+            aria-label="Resumen de reservas"
+            className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0"
+          >
+            <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Activas
+              </div>
+              <div className="mt-0.5 text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                {stats.activas}
+              </div>
+            </div>
+            <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                Pendientes
+              </div>
+              <div className="mt-0.5 text-base font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                {stats.pendientes}
+              </div>
+            </div>
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Canceladas
+              </div>
+              <div className="mt-0.5 text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                {stats.canceladas}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {feedback && (
         <div
           role="alert"
@@ -725,658 +892,177 @@ export default function ReservasPanel({ user }: ReservasPanelProps) {
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
+            className="text-xs underline opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
           >
             Cerrar
           </button>
         </div>
       )}
 
-      {/* Booking Form */}
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xs p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Nueva Reserva de Espacio (Vóleibol / Salas)
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Reserva de canchas y salas con registro automático en auditoría.
-            </p>
-          </div>
-          {selectedEspacio && (
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-medium tabular-nums bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
-              Capacidad máx.: {selectedEspacio.capacidad_default} personas
-            </span>
-          )}
-        </div>
-
-        <form onSubmit={handleReservar} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="lg:col-span-2">
-            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Espacio
-            </label>
-            <select
-              required
-              value={espacioId}
-              onChange={(e) => setEspacioId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            >
-              {activeEspacios.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.nombre} (Máx. {e.capacidad_default})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="reserva-fecha-input"
-              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-            >
-              Fecha
-            </label>
-            <input
-              id="reserva-fecha-input"
-              name="fecha"
-              type="date"
-              required
-              min={fechaHoyChile}
-              value={fecha}
-              onChange={(e) => handleFechaChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="reserva-hora-inicio-select"
-              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-            >
-              Inicio (bloques 30m)
-            </label>
-            <select
-              id="reserva-hora-inicio-select"
-              name="hora_inicio"
-              required
-              disabled={horaInicioOptions.length === 0}
-              value={effectiveHoraInicio}
-              onChange={(e) => handleHoraInicioChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 disabled:opacity-50"
-            >
-              {horaInicioOptions.length === 0 ? (
-                <option value="">Sin bloques disponibles hoy</option>
-              ) : (
-                horaInicioOptions.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="reserva-hora-fin-select"
-              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-            >
-              Fin (bloques 30m)
-            </label>
-            <select
-              id="reserva-hora-fin-select"
-              name="hora_fin"
-              required
-              disabled={horaFinOptions.length === 0}
-              value={effectiveHoraFin}
-              onChange={(e) => setHoraFin(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm tabular-nums bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 disabled:opacity-50"
-            >
-              {horaFinOptions.length === 0 ? (
-                <option value="">—</option>
-              ) : (
-                horaFinOptions.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Tipo de uso
-            </label>
-            <select
-              value={tipoUso}
-              onChange={(e) => setTipoUso(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            >
-              {TIPO_USO_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="reserva-responsable-select"
-              className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-            >
-              Responsable registrado (selector rápido)
-            </label>
-            <select
-              id="reserva-responsable-select"
-              value={selectedResponsableId}
-              onChange={(e) => handleSelectResponsable(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            >
-              <option value="">Seleccionar de la lista (o escribir manual)...</option>
-              {responsables.map((resp) => (
-                <option key={resp.id} value={resp.id}>
-                  {resp.nombre} ({formatTipoResponsableLabel(resp.tipo)})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Solicitante / Responsable
-            </label>
-            <input
-              type="text"
-              required
-              value={solicitante}
-              onChange={(e) => {
-                setSolicitante(e.target.value);
-                if (selectedResponsableId) setSelectedResponsableId('');
-              }}
-              placeholder="Nombre de profesor, club o particular"
-              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              RUT (opcional)
-            </label>
-            <input
-              type="text"
-              value={rut}
-              onChange={(e) => setRut(e.target.value)}
-              placeholder="12.345.678-9"
-              className="w-full px-3 py-2 rounded-lg text-sm font-mono bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-              Notas / Actividad
-            </label>
-            <input
-              type="text"
-              value={notas}
-              onChange={(e) => setNotas(e.target.value)}
-              placeholder="Ej. Partido amistoso vóleibol, entrenamiento equipo"
-              className="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
-          </div>
-
-          {/* Solicitud de insumos / equipamiento adicional (Ticketera) */}
-          <div className="sm:col-span-2 lg:col-span-6 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3 space-y-2">
-            <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Solicitar insumos o equipamiento adicional para esta reserva (envía ticket a Inventario)
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={insumoSelectId}
-                onChange={(e) => {
-                  setInsumoSelectId(e.target.value);
-                  if (e.target.value) setInsumoCustom('');
-                }}
-                className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100"
-              >
-                <option value="">-- Elegir del inventario --</option>
-                {inventarioOptions.map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.nombre} (Disp: {it.stock_disponible})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={insumoCustom}
-                onChange={(e) => {
-                  setInsumoCustom(e.target.value);
-                  if (e.target.value) setInsumoSelectId('');
-                }}
-                placeholder="O escribir ej: Parlante, Alargador"
-                className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100"
-              />
-              <input
-                type="number"
-                min={1}
-                value={insumoQty}
-                onChange={(e) => setInsumoQty(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (insumoSelectId) {
-                    const found = inventarioOptions.find((i) => i.id === Number(insumoSelectId));
-                    if (!found) return;
-                    setInsumosReserva((prev) => [
-                      ...prev,
-                      { item_id: found.id, item_nombre: found.nombre, cantidad_solicitada: Math.max(1, insumoQty) },
-                    ]);
-                    setInsumoSelectId('');
-                    setInsumoQty(1);
-                  } else if (insumoCustom.trim()) {
-                    setInsumosReserva((prev) => [
-                      ...prev,
-                      { item_id: null, item_nombre: insumoCustom.trim(), cantidad_solicitada: Math.max(1, insumoQty) },
-                    ]);
-                    setInsumoCustom('');
-                    setInsumoQty(1);
-                  }
-                }}
-                className="px-3 py-1.5 rounded-lg bg-zinc-800 dark:bg-zinc-700 text-white text-xs font-medium hover:bg-zinc-700 dark:hover:bg-zinc-600 cursor-pointer"
-              >
-                + Agregar insumo
-              </button>
-            </div>
-            {insumosReserva.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {insumosReserva.map((it, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs text-emerald-800 dark:text-emerald-200"
-                  >
-                    <strong className="tabular-nums">{it.cantidad_solicitada}×</strong> {it.item_nombre}
-                    <button
-                      type="button"
-                      onClick={() => setInsumosReserva((prev) => prev.filter((_, i) => i !== idx))}
-                      className="hover:text-rose-500 cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={submitting || !effectiveHoraInicio || !effectiveHoraFin}
-              className="w-full px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? 'Reservando...' : 'Reservar'}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Sortable Bookings Table */}
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
-              Reservas Programadas
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
-              {sortedReservas.length} {sortedReservas.length === 1 ? 'reserva' : 'reservas'} · Haz clic en los encabezados para ordenar
-            </p>
-          </div>
-
-          <label className="inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={mostrarCanceladas}
-              onChange={(e) => setMostrarCanceladas(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 cursor-pointer"
-            />
-            <span>Mostrar canceladas</span>
-            {canceladasCount > 0 && (
-              <span className="px-1.5 py-1 rounded bg-zinc-200/80 dark:bg-zinc-800 text-xs font-semibold tabular-nums text-zinc-600 dark:text-zinc-400">
-                {canceladasCount}
-              </span>
-            )}
-          </label>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px]">
-            <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
-              <tr>
-                {(
-                  [
-                    ['espacio', 'Espacio'],
-                    ['fecha', 'Fecha'],
-                    ['horario', 'Horario'],
-                    ['solicitante', 'Solicitante'],
-                    ['tipo_uso', 'Tipo de Uso'],
-                    ['estado', 'Estado'],
-                  ] as [SortKey, string][]
-                ).map(([key, label]) => (
-                  <th key={key} className="px-5 py-3 text-left text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(key)}
-                      className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
-                    >
-                      <span>{label}</span>
-                      <span className="font-mono text-emerald-600 dark:text-emerald-400">{sortArrow(key)}</span>
-                    </button>
-                  </th>
-                ))}
-                {canManage && (
-                  <th className="px-5 py-3 text-right text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                    Acciones
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-              {loading ? (
-                <tr>
-                  <td colSpan={canManage ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                    Cargando reservas...
-                  </td>
-                </tr>
-              ) : sortedReservas.length === 0 ? (
-                <tr>
-                  <td colSpan={canManage ? 7 : 6} className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                    No hay reservas registradas.
-                  </td>
-                </tr>
-              ) : (
-                sortedReservas.map((r) => {
-                  const esp = espacioMap.get(r.espacio_id);
-                  return (
-                    <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                      <td className="px-5 py-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        <div>{r.espacio_nombre || esp?.nombre || `Espacio #${r.espacio_id}`}</div>
-                        {r.notas && (
-                          <div className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {r.notas}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {r.fecha}
-                      </td>
-                      <td className="px-5 py-3 text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {r.hora_inicio} – {r.hora_fin}
-                      </td>
-                      <td className="px-5 py-3 text-sm text-zinc-800 dark:text-zinc-200">
-                        <div>{r.solicitante}</div>
-                        {r.rut && (
-                          <div className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
-                            {r.rut}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-xs font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap capitalize">
-                        {r.tipo_uso.replace(/_/g, ' ')}
-                      </td>
-                      <td className="px-5 py-3 text-sm whitespace-nowrap">
-                        <div className="flex flex-col items-start gap-1">
-                          <span
-                            className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium uppercase tracking-wider border ${estadoBadgeClass(
-                              r.estado
-                            )}`}
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                            {r.estado || 'confirmada'}
-                          </span>
-                          {(r.llaves_entregadas || r.llaves_devueltas) && (
-                            <div className="flex flex-wrap items-center gap-1">
-                              {r.llaves_entregadas && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
-                                  Llaves entregadas
-                                  {r.hora_entrega_llaves ? ` · ${r.hora_entrega_llaves}` : ''}
-                                </span>
-                              )}
-                              {r.llaves_devueltas && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
-                                  Devueltas
-                                  {r.hora_devolucion_llaves ? ` · ${r.hora_devolucion_llaves}` : ''}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      {canManage && (
-                        <td className="px-5 py-3 text-sm text-right whitespace-nowrap space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => abrirModalLlaves(r)}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer"
-                          >
-                            <svg
-                              className="w-4 h-4 shrink-0"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth={1.75}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
-                            </svg>
-                            <span>Llaves / Obs.</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleEliminar(r.id)}
-                            className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-200 dark:hover:border-red-900/60 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition cursor-pointer"
-                          >
-                            Eliminar
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Modal Control de Llaves y Observaciones */}
-      {llavesModalReserva && (
+      {canManage ? (
+        <ReservaFormCard
+          canEdit={canManage}
+          activeEspacios={activeEspacios}
+          selectedEspacio={selectedEspacio}
+          espacioId={espacioId}
+          onChangeEspacioId={setEspacioId}
+          fecha={fecha}
+          fechaMinima={fechaMinima}
+          fechaMaxima={fechaMaxima}
+          onChangeFecha={handleFechaChange}
+          horaInicioOptions={horaInicioOptions}
+          effectiveHoraInicio={effectiveHoraInicio}
+          onChangeHoraInicio={handleHoraInicioChange}
+          horaFinOptions={horaFinOptions}
+          effectiveHoraFin={effectiveHoraFin}
+          onChangeHoraFin={setHoraFin}
+          tipoUso={tipoUso}
+          tipoUsoCatalogo={tipoUsoCatalogo}
+          onSelectTipoUso={setTipoUso}
+          onOpenTipoUsoModal={() => setTipoUsoModal(true)}
+          solicitanteTipo={solicitanteTipo}
+          onChangeSolicitanteTipo={handleChangeSolicitanteTipo}
+          responsables={responsables}
+          selectedResponsableId={selectedResponsableId}
+          responsableSearch={responsableSearch}
+          onChangeResponsableSearch={(value) => {
+            setResponsableSearch(value);
+            setSelectedResponsableId('');
+          }}
+          onSelectResponsable={handleSelectResponsable}
+          solicitante={solicitante}
+          onChangeSolicitante={setSolicitante}
+          rut={rut}
+          onChangeRut={setRut}
+          telefono={telefono}
+          onChangeTelefono={setTelefono}
+          correo={correo}
+          onChangeCorreo={setCorreo}
+          notas={notas}
+          onChangeNotas={setNotas}
+          solicitudInsumosActiva={solicitudInsumosActiva}
+          insumosReserva={insumosReserva}
+          notasInsumos={notasInsumos}
+          prioridadInsumos={prioridadInsumos}
+          onOpenInsumosModal={() => {
+            setSolicitudInsumosActiva(true);
+            setMostrarModalInsumos(true);
+            const espNombre = selectedEspacio?.nombre || 'espacio';
+            setTituloInsumos((prev) =>
+              prev.trim()
+                ? prev
+                : `Insumos ${espNombre} · ${fecha} ${effectiveHoraInicio}-${effectiveHoraFin}`
+            );
+          }}
+          submitting={submitting}
+          onSubmit={handleReservar}
+        />
+      ) : (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-llaves-title"
+          role="status"
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400"
         >
-          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3
-                  id="modal-llaves-title"
-                  className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight"
-                >
-                  Control de Llaves y Observaciones
-                </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
-                  {llavesModalReserva.espacio_nombre ||
-                    espacioMap.get(llavesModalReserva.espacio_id)?.nombre ||
-                    `Espacio #${llavesModalReserva.espacio_id}`}{' '}
-                  · {llavesModalReserva.fecha} ({llavesModalReserva.hora_inicio}–
-                  {llavesModalReserva.hora_fin}) · {llavesModalReserva.solicitante}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLlavesModalReserva(null)}
-                aria-label="Cerrar modal"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-              >
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.75}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form onSubmit={handleGuardarLlaves} className="mt-5 space-y-4">
-              {/* Inicio de actividad */}
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                  Inicio de actividad
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={llavesEntregadas}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setLlavesEntregadas(checked);
-                        if (checked && !horaEntrega) {
-                          setHoraEntrega(obtenerFechaHoraChile().hora);
-                        }
-                      }}
-                      className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
-                    />
-                    <span>Llaves entregadas</span>
-                  </label>
-
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="modal-hora-entrega"
-                      className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-                    >
-                      Hora de entrega
-                    </label>
-                    <input
-                      id="modal-hora-entrega"
-                      type="time"
-                      value={horaEntrega}
-                      onChange={(e) => setHoraEntrega(e.target.value)}
-                      className="px-3 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="modal-obs-inicio"
-                    className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-                  >
-                    Observaciones de inicio
-                  </label>
-                  <textarea
-                    id="modal-obs-inicio"
-                    rows={2}
-                    maxLength={500}
-                    value={obsInicio}
-                    onChange={(e) => setObsInicio(e.target.value)}
-                    placeholder="Estado de la sala, equipamiento entregado o notas al iniciar..."
-                    className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                  />
-                </div>
-              </div>
-
-              {/* Término de actividad */}
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-4 space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                  Término de actividad
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={llavesDevueltas}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setLlavesDevueltas(checked);
-                        if (checked && !horaDevolucion) {
-                          setHoraDevolucion(obtenerFechaHoraChile().hora);
-                        }
-                      }}
-                      className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
-                    />
-                    <span>Llaves devueltas</span>
-                  </label>
-
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="modal-hora-devolucion"
-                      className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-                    >
-                      Hora de devolución
-                    </label>
-                    <input
-                      id="modal-hora-devolucion"
-                      type="time"
-                      value={horaDevolucion}
-                      onChange={(e) => setHoraDevolucion(e.target.value)}
-                      className="px-3 py-1.5 rounded-lg text-sm font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="modal-obs-termino"
-                    className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1"
-                  >
-                    Observaciones de término
-                  </label>
-                  <textarea
-                    id="modal-obs-termino"
-                    rows={2}
-                    maxLength={500}
-                    value={obsTermino}
-                    onChange={(e) => setObsTermino(e.target.value)}
-                    placeholder="Novedades al finalizar, estado de luces/equipos o cierre..."
-                    className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setLlavesModalReserva(null)}
-                  className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingLlaves}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium disabled:opacity-50 transition cursor-pointer"
-                >
-                  {savingLlaves ? 'Guardando...' : 'Guardar Registro'}
-                </button>
-              </div>
-            </form>
-          </div>
+          Modo consulta: tu rol permite revisar las reservas programadas, sin crear ni modificar registros.
         </div>
       )}
+
+      <ReservasTable
+        loading={loading}
+        sortedReservas={sortedReservas}
+        espacioMap={espacioMap}
+        canManage={canManage}
+        mostrarCanceladas={mostrarCanceladas}
+        canceladasCount={stats.canceladas}
+        onToggleMostrarCanceladas={setMostrarCanceladas}
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onToggleSort={toggleSort}
+        onOpenLlaves={abrirModalLlaves}
+        onEliminar={handleEliminar}
+      />
+
+      {/* Modales renderizados fuera del <form> principal */}
+      <ReservaInsumosModal
+        open={mostrarModalInsumos}
+        espacioNombre={selectedEspacio?.nombre || ''}
+        fecha={fecha}
+        horaInicio={effectiveHoraInicio}
+        horaFin={effectiveHoraFin}
+        tituloInsumos={tituloInsumos}
+        onChangeTitulo={setTituloInsumos}
+        prioridadInsumos={prioridadInsumos}
+        onChangePrioridad={setPrioridadInsumos}
+        inventarioOptions={inventarioOptions}
+        insumosReserva={insumosReserva}
+        onAddInsumo={(item) =>
+          setInsumosReserva((prev) => {
+            if (item.item_id === null) {
+              return [...prev, item];
+            }
+            const invOption = inventarioOptions.find((opt) => opt.id === item.item_id);
+            const maxStock = invOption ? Math.max(0, invOption.stock_disponible) : null;
+            const existingIndex = prev.findIndex((el) => el.item_id === item.item_id);
+            if (existingIndex !== -1) {
+              const existing = prev[existingIndex];
+              const nextQty =
+                maxStock !== null
+                  ? Math.min(existing.cantidad_solicitada + item.cantidad_solicitada, maxStock)
+                  : existing.cantidad_solicitada + item.cantidad_solicitada;
+              return prev.map((el, idx) =>
+                idx === existingIndex ? { ...el, cantidad_solicitada: nextQty } : el
+              );
+            }
+            const nextQty =
+              maxStock !== null
+                ? Math.min(item.cantidad_solicitada, maxStock)
+                : item.cantidad_solicitada;
+            if (nextQty <= 0) return prev;
+            return [...prev, { ...item, cantidad_solicitada: nextQty }];
+          })
+        }
+        onRemoveInsumo={(index) =>
+          setInsumosReserva((prev) => prev.filter((_, i) => i !== index))
+        }
+        notasInsumos={notasInsumos}
+        onChangeNotas={setNotasInsumos}
+        onClose={() => setMostrarModalInsumos(false)}
+        onCancelSolicitud={() => {
+          setSolicitudInsumosActiva(false);
+          setMostrarModalInsumos(false);
+          setInsumosReserva([]);
+          setNotasInsumos('');
+          setTituloInsumos('');
+        }}
+      />
+
+      <TipoUsoModal
+        open={tipoUsoModal}
+        nuevoTipoUso={nuevoTipoUso}
+        onChangeNuevoTipoUso={setNuevoTipoUso}
+        saving={savingTipoUso}
+        onClose={() => setTipoUsoModal(false)}
+        onSubmit={handleCrearTipoUso}
+      />
+
+      <ReservaLlavesModal
+        reserva={llavesModalReserva}
+        espacioMap={espacioMap}
+        llavesEntregadas={llavesEntregadas}
+        onChangeLlavesEntregadas={setLlavesEntregadas}
+        horaEntrega={horaEntrega}
+        onChangeHoraEntrega={setHoraEntrega}
+        obsInicio={obsInicio}
+        onChangeObsInicio={setObsInicio}
+        llavesDevueltas={llavesDevueltas}
+        onChangeLlavesDevueltas={setLlavesDevueltas}
+        horaDevolucion={horaDevolucion}
+        onChangeHoraDevolucion={setHoraDevolucion}
+        obsFin={obsFin}
+        onChangeObsFin={setObsFin}
+        saving={savingLlaves}
+        onClose={() => setLlavesModalReserva(null)}
+        onSubmit={handleGuardarLlaves}
+      />
     </div>
   );
 }

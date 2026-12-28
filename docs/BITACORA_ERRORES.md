@@ -43,3 +43,8 @@ Registro cronológico de incidentes reales en producción/despliegue, cómo se p
 - **Solución aplicada:**
   - Sincronizar `.cloudflare/output/v1/workers/default/{bundle,assets}` → `dist-cf/`, eliminar `.cloudflare/output` y desplegar con `npx wrangler deploy`.
   - Alineados bindings en `wrangler.toml` (`SEND_EMAIL`, `DB`, `IMAGES`, `ASSETS`) y `cloudflare.config.ts` (`compatibilityDate: "2025-12-01"`).
+
+## 2026-12-24: omisión de autenticación por header `x-user`
+- **Causa:** `requireSession` aceptaba el header `x-user` enviado por el cliente cuando no había cookie, incluso con rol administrador.
+- **Corrección:** se eliminó ese respaldo; solo vale la cookie `auth-token`. Se exigió sesión en `alumnos`, `validate-rut`, `reservas`, `auth/register` y `debug/env`.
+- **Además:** `GET /api/alumnos/[rut]` exige sesión y `POST /api/asistencia` exige rol digitador o administrador.

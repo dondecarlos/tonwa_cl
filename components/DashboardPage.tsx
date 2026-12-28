@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import Sidebar, { type NavSection } from './Sidebar';
+import Sidebar, { type CarlosView, type NavSection } from './Sidebar';
+import { InventarioEndpointsPanel, TipografiaEstilosPanel } from './carlos/CarlosPanels';
 import UsuariosPanel from './UsuariosPanel';
 import ParametrosPanel from './ParametrosPanel';
 import QuickEntryModal from './QuickEntryModal';
@@ -27,7 +28,7 @@ import SalasAsistenciaDashboard from './SalasAsistenciaDashboard';
 import MantenedorIngresosPanel from './MantenedorIngresosPanel';
 import MantenedorRegistrosPanel from './MantenedorRegistrosPanel';
 import type { AuthUser } from '@/lib/auth';
-import { obtenerFechaHoraChile } from '@/lib/chile-time';
+import { horaAMinutos, obtenerFechaHoraChile } from '@/lib/chile-time';
 import {
   ALL_MODULES,
   getDefaultPermisosPorRol,
@@ -69,6 +70,10 @@ interface TurnoInfo {
   presente: number;
   maximo: number;
   estado: 'abierto' | 'lleno' | 'cerrado';
+  horaLimiteIngreso?: string | null;
+  ingresoCerrado?: boolean;
+  siguienteTurno?: { horaInicio: string; horaFin: string; habilitadoDesde: string } | null;
+  siguienteTurnoDisponible?: boolean;
 }
 
 interface DiaEspecialInfo {
@@ -82,10 +87,12 @@ interface DiaEspecialInfo {
 interface EspacioSelectorInfo {
   id: number;
   nombre: string;
+  activo?: number;
   tipo?: string | null;
   capacidad_default?: number | null;
   nivel_piso?: string | number | null;
   estado_operativo?: string | null;
+  motivo_estado?: string | null;
   es_multiproposito?: number | null;
   actividades_permitidas?: string | string[] | null;
   aplica_colacion?: number | null;
@@ -294,6 +301,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [carlosView, setCarlosView] = useState<CarlosView | null>(null);
   const [globalRefreshKey, setGlobalRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -333,35 +341,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [attSortKey, setAttSortKey] = useState<AttendanceSortKey>('entrada');
   const [attSortDir, setAttSortDir] = useState<'asc' | 'desc'>('desc');
 
-  // Live 60-min shift countdown
-  const [shiftCountdown, setShiftCountdown] = useState(() => {
-    const now = new Date();
-    const secs = (59 - now.getMinutes()) * 60 + (60 - now.getSeconds());
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    const nextH = String((now.getHours() + 1) % 24).padStart(2, '0');
-    return {
-      mins: m,
-      label: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
-      nextShift: `${nextH}:00`,
-    };
+  const [shiftCountdown, setShiftCountdown] = useState({
+    mins: 0,
+    label: '00:00',
+    nextShift: '--:--',
   });
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      const now = new Date();
-      const secs = (59 - now.getMinutes()) * 60 + (60 - now.getSeconds());
-      const m = Math.floor(secs / 60);
-      const s = secs % 60;
-      const nextH = String((now.getHours() + 1) % 24).padStart(2, '0');
-      setShiftCountdown({
-        mins: m,
-        label: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
-        nextShift: `${nextH}:00`,
-      });
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const [asistencias, setAsistencias] = useState<AsistenciaRow[]>([]);
   const [turno, setTurno] = useState<TurnoInfo>({
@@ -373,6 +357,30 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     maximo: 25,
     estado: 'abierto',
   });
+  const duracionTurnoMin = Math.max(
+    0,
+    horaAMinutos(turno.horaFin) - horaAMinutos(turno.horaInicio)
+  );
+
+  useEffect(() => {
+    const actualizarCuentaRegresiva = () => {
+      const ahoraChile = obtenerFechaHoraChile();
+      const segundosRestantes = Math.max(
+        0,
+        (horaAMinutos(turno.horaFin) - ahoraChile.minutosDelDia) * 60 - Number(ahoraChile.segundos)
+      );
+      const minutos = Math.floor(segundosRestantes / 60);
+      setShiftCountdown({
+        mins: minutos,
+        label: `${String(minutos).padStart(2, '0')}:${String(segundosRestantes % 60).padStart(2, '0')}`,
+        nextShift: turno.horaFin,
+      });
+    };
+
+    actualizarCuentaRegresiva();
+    const interval = setInterval(actualizarCuentaRegresiva, 1000);
+    return () => clearInterval(interval);
+  }, [turno.horaFin]);
   const [loadingData, setLoadingData] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const [diaEspecialHoy, setDiaEspecialHoy] = useState<DiaEspecialInfo | null>(null);
@@ -386,6 +394,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   // Modal de Ingreso Rápido (RF-2 + RF-6)
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
+  const [quickEntryTargetTurno, setQuickEntryTargetTurno] = useState<TurnoInfo | null>(null);
+  const [quickEntryTurnoInicio, setQuickEntryTurnoInicio] = useState('');
+  const [loadingSiguienteTurno, setLoadingSiguienteTurno] = useState(false);
 
   // Modal de edición (RF-4 + RF-5)
   const [editing, setEditing] = useState<AsistenciaRow | null>(null);
@@ -440,6 +451,42 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     },
     [selectedEspacioId]
   );
+
+  const cargarTurnoParaIngreso = useCallback(
+    async (horaTurno: string, espacioIdOverride?: number | string | null) => {
+      const params = new URLSearchParams({ turno: horaTurno });
+      const espacioId = espacioIdOverride ?? selectedEspacioId;
+      if (espacioId !== '') params.set('espacioId', String(espacioId));
+      const res = await fetch(`/api/asistentes?${params.toString()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data.turno) {
+        throw new Error(data.error || 'No se pudo cargar el siguiente turno.');
+      }
+      return data.turno as TurnoInfo;
+    },
+    [selectedEspacioId]
+  );
+
+  const abrirIngresoSiguienteTurno = useCallback(async () => {
+    const siguiente = turno.siguienteTurno;
+    if (!siguiente || !turno.siguienteTurnoDisponible) return;
+
+    setLoadingSiguienteTurno(true);
+    setFeedback(null);
+    try {
+      const turnoSiguiente = await cargarTurnoParaIngreso(siguiente.horaInicio);
+      setQuickEntryTargetTurno(turnoSiguiente);
+      setQuickEntryTurnoInicio(siguiente.horaInicio);
+      setQuickEntryOpen(true);
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'No se pudo cargar el siguiente turno.',
+      });
+    } finally {
+      setLoadingSiguienteTurno(false);
+    }
+  }, [cargarTurnoParaIngreso, turno.siguienteTurno, turno.siguienteTurnoDisponible]);
 
   useEffect(() => {
     if (!shouldPollAttendance) return;
@@ -518,7 +565,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [effectiveActiveSection]);
 
   const selectedEspacio = useMemo(
     () => espacios.find((esp) => esp.id === selectedEspacioId) ?? null,
@@ -530,9 +577,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       espacios.map((esp) => ({
         id: esp.id,
         nombre: esp.nombre,
+        activo: esp.activo,
         tipo: esp.tipo ?? null,
         nivel_piso: esp.nivel_piso != null ? String(esp.nivel_piso) : null,
         estado_operativo: esp.estado_operativo ?? null,
+        motivo_estado: esp.motivo_estado ?? null,
       })),
     [espacios]
   );
@@ -568,6 +617,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
       if (e.key === 'F2' || (e.altKey && e.key.toLowerCase() === 'n')) {
         e.preventDefault();
+        setQuickEntryTargetTurno(null);
+        setQuickEntryTurnoInicio('');
         setQuickEntryOpen(true);
       }
     };
@@ -713,6 +764,17 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       : turno.maximo;
   const cuposDisponibles = Math.max(0, cuposMax - cuposUsados);
   const lleno = cuposUsados >= cuposMax;
+  const ingresoTurnoCerrado = Boolean(turno.ingresoCerrado || turno.estado === 'cerrado');
+  const espacioNoOperativo = Boolean(
+    selectedEspacio &&
+      (selectedEspacio.activo === 0 || normalizeEstadoOperativo(selectedEspacio.estado_operativo) !== 'operativo')
+  );
+  const ingresoBloqueado = ingresoTurnoCerrado || espacioNoOperativo;
+  const motivoCierreSala = selectedEspacio?.activo === 0
+    ? 'Inactiva'
+    : selectedEspacio
+      ? ESTADO_OPERATIVO_BADGE[normalizeEstadoOperativo(selectedEspacio.estado_operativo)].label
+      : 'Fuera de servicio';
   const occupancyPct = Math.min(100, cuposMax > 0 ? Math.round((cuposUsados / cuposMax) * 100) : 0);
   const showManagementControls = effectiveActiveSection === 'asistencia' && canManageAttendance;
   const { fecha: hoyChile, hora: horaChile } = obtenerFechaHoraChile();
@@ -721,14 +783,20 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     (turno.fecha < hoyChile ||
       (turno.fecha === hoyChile && Boolean(turno.horaFin) && turno.horaFin <= horaChile));
 
-  const sectionTitle = SECTION_TITLES[effectiveActiveSection] ?? 'Cupos en Curso';
+  const CARLOS_TITLES: Record<CarlosView, string> = { endpoints: 'Inventario de endpoints', tipografia: 'Tipografía y Estilos' };
+  const sectionTitle = carlosView ? CARLOS_TITLES[carlosView] : (SECTION_TITLES[effectiveActiveSection] ?? 'Cupos en Curso');
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
       <Sidebar
         user={user}
         activeSection={effectiveActiveSection}
-        onSelectSection={setActiveSection}
+        onSelectSection={(section) => {
+          setCarlosView(null);
+          setActiveSection(section);
+        }}
+        carlosView={carlosView}
+        onSelectCarlos={(view) => setCarlosView(view)}
         onLogout={onLogout}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -741,7 +809,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       <div className={`${sidebarHidden ? 'lg:pl-16 ' : 'lg:pl-60 '}transition-[padding] duration-200 ease-out flex flex-col min-h-screen min-w-0`}>
         {/* Top Bar */}
         <header className="bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 backdrop-blur-xs sticky top-0 z-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex items-center justify-between gap-3">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -810,7 +878,11 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               {canManageAttendance && (
                 <button
                   type="button"
-                  onClick={() => setQuickEntryOpen(true)}
+                  onClick={() => {
+                    setQuickEntryTargetTurno(null);
+                    setQuickEntryTurnoInicio('');
+                    setQuickEntryOpen(true);
+                  }}
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
                   title="Abrir Ingreso Rápido (F2 o Alt+N)"
                 >
@@ -852,7 +924,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
             </div>
           )}
 
-          {effectiveActiveSection === 'dashboard_general' && canViewSection('dashboard_general') ? (
+          {carlosView ? (carlosView === 'endpoints' ? <InventarioEndpointsPanel /> : <TipografiaEstilosPanel />) : effectiveActiveSection === 'dashboard_general' && canViewSection('dashboard_general') ? (
             <DashboardGeneralPanel
               user={user}
               onNavigate={(sec) => setActiveSection(sec)}
@@ -946,7 +1018,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           ) : effectiveActiveSection === 'espacios_nuevo' && canViewSection('espacios_nuevo') ? (
             <EspaciosPanel canEdit={canEditSection('espacios_nuevo')} mode="create" />
           ) : effectiveActiveSection === 'reservas' && canViewSection('reservas') ? (
-            <ReservasPanel user={user} />
+            <ReservasPanel user={user} canEdit={canEditSection('reservas')} />
           ) : effectiveActiveSection === 'reportes' &&
             canViewSection('reportes') ? (
             <ReportesPanel />
@@ -1076,8 +1148,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 {selectedEspacio && (
                   <div className="flex flex-wrap items-center gap-2">
                     {(() => {
-                      const estadoMeta =
-                        ESTADO_OPERATIVO_BADGE[normalizeEstadoOperativo(selectedEspacio.estado_operativo)];
+                      const estadoMeta = selectedEspacio.activo === 0
+                        ? { ...ESTADO_OPERATIVO_BADGE.fuera_servicio, label: 'Inactiva' }
+                        : ESTADO_OPERATIVO_BADGE[normalizeEstadoOperativo(selectedEspacio.estado_operativo)];
                       return (
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${estadoMeta.badgeClass}`}
@@ -1112,10 +1185,16 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               </div>
 
               {/* KPIs */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                 {/* Presentes */}
-                <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                  <div className="flex items-center justify-between mb-3">
+                <div className={`rounded-xl p-4 border shadow-xs ${
+                  lleno || espacioNoOperativo
+                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
+                    : ingresoTurnoCerrado
+                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                }`}>
+                  <div className="flex items-center justify-between mb-2">
                     <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Presentes
                     </div>
@@ -1127,17 +1206,21 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                     </svg>
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <div className="text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                    <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
                       {cuposUsados}
                     </div>
                     <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                       / {cuposMax} cupos ({occupancyPct}%)
                     </div>
                   </div>
-                  <div className="mt-4 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="mt-3 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
                     <div
                       className={`h-1.5 rounded-full transition-all ${
-                        lleno ? 'bg-red-500' : 'bg-emerald-600 dark:bg-emerald-500'
+                        lleno || espacioNoOperativo
+                          ? 'bg-red-500'
+                          : ingresoTurnoCerrado
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-600 dark:bg-emerald-500'
                       }`}
                       style={{ width: `${occupancyPct}%` }}
                     />
@@ -1145,43 +1228,75 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
 
                 {/* Cupos */}
-                <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                  <div className="flex items-center justify-between mb-3">
+                <div className={`rounded-xl p-4 border shadow-xs ${
+                  lleno || espacioNoOperativo
+                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
+                    : ingresoBloqueado
+                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                }`}>
+                  <div className="flex items-center justify-between mb-2">
                     <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      {lleno ? 'Sala completa' : 'Cupos Libres'}
+                      {lleno ? 'Sala completa' : ingresoBloqueado ? 'Cupos restantes' : 'Cupos libres'}
                     </div>
                     <span
                       className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md border ${
-                        lleno
+                        lleno || espacioNoOperativo
                           ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
+                        : ingresoBloqueado
+                          ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
                           : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
                       }`}
                     >
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
-                          lleno ? 'bg-red-500' : 'bg-emerald-500'
+                          lleno || espacioNoOperativo
+                            ? 'bg-red-500'
+                            : ingresoBloqueado
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500'
                         }`}
                       />
-                      {lleno ? 'Lleno' : 'Disponible'}
+                      {espacioNoOperativo
+                        ? motivoCierreSala
+                        : lleno
+                          ? 'Lleno'
+                          : ingresoTurnoCerrado
+                            ? 'Cerrado'
+                            : 'Disponible'}
                     </span>
                   </div>
                   <div
-                    className={`text-3xl font-semibold tracking-tight tabular-nums ${
-                      lleno
+                    className={`text-2xl font-semibold tracking-tight tabular-nums ${
+                      lleno || espacioNoOperativo
                         ? 'text-red-600 dark:text-red-400'
-                        : 'text-zinc-900 dark:text-zinc-50'
+                        : ingresoBloqueado
+                          ? 'text-amber-800 dark:text-amber-300'
+                          : 'text-zinc-900 dark:text-zinc-50'
                     }`}
                   >
                     {cuposDisponibles}
                   </div>
                   <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                    {lleno ? 'Espera a que se liberen cupos' : 'Disponibles en este turno'}
+                    {espacioNoOperativo
+                      ? 'No admite ingresos en esta sala'
+                      : lleno
+                        ? 'Espera a que se liberen cupos'
+                        : ingresoTurnoCerrado
+                          ? `Ingreso cerrado${turno.horaLimiteIngreso ? ` desde las ${turno.horaLimiteIngreso}` : ' por horario'}`
+                          : 'Disponibles en este turno'}
                   </div>
                 </div>
 
                 {/* Turno */}
-                <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-                  <div className="flex items-center justify-between mb-3">
+                <div className={`rounded-xl p-4 border shadow-xs ${
+                  espacioNoOperativo
+                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
+                    : ingresoTurnoCerrado
+                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                }`}>
+                  <div className="flex items-center justify-between mb-2">
                     <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Turno Actual
                     </div>
@@ -1192,14 +1307,76 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-3xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                      <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
                         {turno.horaInicio}
                       </div>
                       <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-                        hasta {turno.horaFin} · 60 min
+                        hasta {turno.horaFin} · {duracionTurnoMin} min
+                      </div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-2 tabular-nums">
+                        {espacioNoOperativo
+                          ? `Sala ${motivoCierreSala.toLowerCase()}: no admite ingresos`
+                          : lleno
+                          ? 'Ingreso cerrado porque se llenaron los cupos'
+                          : turno.ingresoCerrado
+                            ? `Ingreso cerrado desde las ${turno.horaLimiteIngreso}`
+                            : `Ingreso hasta ${turno.horaLimiteIngreso || '15 min después del inicio'} o hasta llenar cupos`}
                       </div>
                     </div>
                   </div>
+                </div>
+
+                {/* Registro anticipado del siguiente turno */}
+                <div
+                  className={`rounded-xl p-4 border shadow-xs ${
+                    turno.siguienteTurnoDisponible
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2 gap-2">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Próximo turno
+                    </div>
+                    {turno.siguienteTurno && (
+                      <span
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                          turno.siguienteTurnoDisponible && !espacioNoOperativo
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                            : espacioNoOperativo
+                              ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/60'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                        }`}
+                      >
+                        {espacioNoOperativo
+                          ? 'Elige otra sala'
+                          : turno.siguienteTurnoDisponible
+                            ? 'Disponible ahora'
+                            : `Desde ${turno.siguienteTurno.habilitadoDesde}`}
+                      </span>
+                    )}
+                  </div>
+                  {turno.siguienteTurno ? (
+                    <>
+                      <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                        {turno.siguienteTurno.horaInicio}–{turno.siguienteTurno.horaFin}
+                      </div>
+                      {canManageAttendance && (
+                        <button
+                          type="button"
+                          onClick={() => void abrirIngresoSiguienteTurno()}
+                          disabled={!turno.siguienteTurnoDisponible || loadingSiguienteTurno}
+                          className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                        >
+                          {loadingSiguienteTurno ? 'Cargando…' : 'Registrar'}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-zinc-600 dark:text-zinc-300">
+                      No hay otro turno disponible en el horario de hoy.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1224,7 +1401,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
               )}
 
-              {/* Alerta de cambio de turno (60 min) */}
+              {/* Cuenta regresiva hasta el fin real del turno */}
               <div
                 role="status"
                 className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
@@ -1242,7 +1419,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   <span className="font-medium">
                     {shiftCountdown.mins < 10
                       ? `Aviso: quedan menos de 10 min para el próximo turno (${shiftCountdown.nextShift}).`
-                      : `Turno de 60 min activo · Próximo cambio automático a las ${shiftCountdown.nextShift}.`}
+                      : `Turno de ${duracionTurnoMin} min activo · Próximo cambio automático a las ${shiftCountdown.nextShift}.`}
                   </span>
                 </div>
                 <span className="font-mono font-semibold tabular-nums">
@@ -1462,17 +1639,38 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
       {canManageAttendance && (
         <QuickEntryModal
           isOpen={quickEntryOpen}
-          onClose={() => setQuickEntryOpen(false)}
-          turno={{ ...turno, maximo: cuposMax }}
-          turnoSeleccionado=""
-          onRegistered={(espacioId) => cargarAsistentes('', espacioId)}
+          onClose={() => {
+            setQuickEntryOpen(false);
+            setQuickEntryTargetTurno(null);
+            setQuickEntryTurnoInicio('');
+          }}
+          turno={{ ...(quickEntryTargetTurno ?? turno), maximo: quickEntryTargetTurno?.maximo ?? cuposMax }}
+          turnoSeleccionado={quickEntryTurnoInicio}
+          onRegistered={async (espacioId) => {
+            await cargarAsistentes('', espacioId);
+            if (quickEntryTurnoInicio) {
+              try {
+                setQuickEntryTargetTurno(
+                  await cargarTurnoParaIngreso(quickEntryTurnoInicio, espacioId)
+                );
+              } catch {
+                // El registro ya fue guardado; se conserva el contador actual si falla el refresco.
+              }
+            }
+          }}
           espacioNombre={selectedEspacio?.nombre}
           actividadNombre={selectedActividad || undefined}
           espacios={espaciosParaQuickEntry}
           selectedEspacioId={selectedEspacioId === '' ? '' : String(selectedEspacioId)}
           onSelectEspacio={(id) => {
             const parsed = Number(id);
-            setSelectedEspacioId(id === '' || Number.isNaN(parsed) ? '' : parsed);
+            const nextEspacioId = id === '' || Number.isNaN(parsed) ? '' : parsed;
+            setSelectedEspacioId(nextEspacioId);
+            if (quickEntryTurnoInicio) {
+              void cargarTurnoParaIngreso(quickEntryTurnoInicio, nextEspacioId)
+                .then(setQuickEntryTargetTurno)
+                .catch(() => {});
+            }
           }}
         />
       )}

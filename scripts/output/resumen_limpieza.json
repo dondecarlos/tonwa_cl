@@ -1,0 +1,291 @@
+{
+  "archivo_fuente": "/Users/carlos.diaz/Desktop/DatosTonwa/PLANILLAS 2026/Consolidado_2026.xlsx",
+  "hoja_fuente": "Datos",
+  "total_filas_leidas": 60594,
+  "filas_rut_valido": 47083,
+  "filas_rut_invalido": 13511,
+  "personas_unicas_rut": 5411,
+  "personas_sin_edad_valida_fallback_18": 16,
+  "personas_edad_10_a_15": 411,
+  "nombres_homonimos_count": 274,
+  "personas_con_nombre_homonimo_count": 587,
+  "ejemplos_homonimos": [
+    {
+      "nombre_normalizado": "Carlos Diaz",
+      "cantidad_ruts_distintos": 3,
+      "personas": [
+        {
+          "rut": "15125990-1",
+          "nombre": "Carlos Diaz",
+          "edad": 43
+        },
+        {
+          "rut": "21911823-6",
+          "nombre": "Carlos Diaz",
+          "edad": 21
+        },
+        {
+          "rut": "8453419-6",
+          "nombre": "Carlos Diaz",
+          "edad": 51
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Luis Muñoz",
+      "cantidad_ruts_distintos": 5,
+      "personas": [
+        {
+          "rut": "12693027-5",
+          "nombre": "Luis Muñoz",
+          "edad": 52
+        },
+        {
+          "rut": "15125594-9",
+          "nombre": "Luis Muñoz",
+          "edad": 42
+        },
+        {
+          "rut": "19158235-7",
+          "nombre": "Luis Muñoz",
+          "edad": 25
+        },
+        {
+          "rut": "7189859-8",
+          "nombre": "Luis Muñoz",
+          "edad": 67
+        },
+        {
+          "rut": "9655039-1",
+          "nombre": "Luis Muñoz",
+          "edad": 61
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Carlos Perez",
+      "cantidad_ruts_distintos": 4,
+      "personas": [
+        {
+          "rut": "16885206-1",
+          "nombre": "Carlos Perez",
+          "edad": 38
+        },
+        {
+          "rut": "17265703-6",
+          "nombre": "Carlos Perez",
+          "edad": 37
+        },
+        {
+          "rut": "18645588-6",
+          "nombre": "Carlos Perez",
+          "edad": 32
+        },
+        {
+          "rut": "19083631-2",
+          "nombre": "Carlos Perez",
+          "edad": 30
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "David Ramirez",
+      "cantidad_ruts_distintos": 4,
+      "personas": [
+        {
+          "rut": "22197184-1",
+          "nombre": "David Ramirez",
+          "edad": 19
+        },
+        {
+          "rut": "27184760-2",
+          "nombre": "David Ramirez",
+          "edad": 23
+        },
+        {
+          "rut": "28970925-8",
+          "nombre": "David Ramirez",
+          "edad": 16
+        },
+        {
+          "rut": "29085223-4",
+          "nombre": "David Ramirez",
+          "edad": 35
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Jose Orellana",
+      "cantidad_ruts_distintos": 4,
+      "personas": [
+        {
+          "rut": "14443170-7",
+          "nombre": "Jose Orellana",
+          "edad": 50
+        },
+        {
+          "rut": "16884181-7",
+          "nombre": "Jose Orellana",
+          "edad": 37
+        },
+        {
+          "rut": "18650446-1",
+          "nombre": "Jose Orellana",
+          "edad": 31
+        },
+        {
+          "rut": "9301110-4",
+          "nombre": "Jose Orellana",
+          "edad": 61
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Martin Zuñiga",
+      "cantidad_ruts_distintos": 4,
+      "personas": [
+        {
+          "rut": "17651944-4",
+          "nombre": "Martin Zuñiga",
+          "edad": 35
+        },
+        {
+          "rut": "22003562-K",
+          "nombre": "Martin Zuñiga",
+          "edad": 20
+        },
+        {
+          "rut": "22380680-5",
+          "nombre": "Martin Zuñiga",
+          "edad": 19
+        },
+        {
+          "rut": "22937667-5",
+          "nombre": "Martin Zuñiga",
+          "edad": 17
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Benjamin",
+      "cantidad_ruts_distintos": 3,
+      "personas": [
+        {
+          "rut": "23029749-5",
+          "nombre": "Benjamin",
+          "edad": 16
+        },
+        {
+          "rut": "23391346-4",
+          "nombre": "Benjamin",
+          "edad": 15
+        },
+        {
+          "rut": "23743570-2",
+          "nombre": "Benjamin",
+          "edad": 15
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Benjamin Gonzalez",
+      "cantidad_ruts_distintos": 3,
+      "personas": [
+        {
+          "rut": "23124973-7",
+          "nombre": "Benjamin Gonzalez",
+          "edad": 16
+        },
+        {
+          "rut": "23158441-2",
+          "nombre": "Benjamin Gonzalez",
+          "edad": 16
+        },
+        {
+          "rut": "23493351-5",
+          "nombre": "Benjamin Gonzalez",
+          "edad": 16
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Benjamin Muñoz",
+      "cantidad_ruts_distintos": 3,
+      "personas": [
+        {
+          "rut": "22520294-K",
+          "nombre": "Benjamin Muñoz",
+          "edad": 18
+        },
+        {
+          "rut": "22589199-0",
+          "nombre": "Benjamin Muñoz",
+          "edad": 18
+        },
+        {
+          "rut": "23361626-5",
+          "nombre": "Benjamin Muñoz",
+          "edad": 15
+        }
+      ]
+    },
+    {
+      "nombre_normalizado": "Edmundo Silva",
+      "cantidad_ruts_distintos": 3,
+      "personas": [
+        {
+          "rut": "4960769-5",
+          "nombre": "Edmundo Silva",
+          "edad": 80
+        },
+        {
+          "rut": "4962764-5",
+          "nombre": "Edmundo Silva",
+          "edad": 80
+        },
+        {
+          "rut": "49673769-5",
+          "nombre": "Edmundo Silva",
+          "edad": 80
+        }
+      ]
+    }
+  ],
+  "motivos_descarte_canonicos": {
+    "dv_invalido": 7743,
+    "formato_invalido": 5570,
+    "rut_vacio": 198
+  },
+  "top_5_motivos_descarte": [
+    {
+      "motivo": "dv_invalido",
+      "cantidad": 7743,
+      "porcentaje_sobre_invalidos": 57.31
+    },
+    {
+      "motivo": "formato_invalido:marcador_faltante",
+      "cantidad": 4200,
+      "porcentaje_sobre_invalidos": 31.09
+    },
+    {
+      "motivo": "formato_invalido:formato_corrupto_con_guion",
+      "cantidad": 863,
+      "porcentaje_sobre_invalidos": 6.39
+    },
+    {
+      "motivo": "formato_invalido:rut_excede_largo",
+      "cantidad": 274,
+      "porcentaje_sobre_invalidos": 2.03
+    },
+    {
+      "motivo": "rut_vacio",
+      "cantidad": 198,
+      "porcentaje_sobre_invalidos": 1.47
+    }
+  ],
+  "archivos_generados": {
+    "alumnos_limpios_csv": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/scripts/output/alumnos_limpios.csv",
+    "ruts_invalidos_csv": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/scripts/output/ruts_invalidos.csv",
+    "seed_alumnos_2026_sql": "/Users/carlos.diaz/Sentra/ABC/Tonwa/tonwa-cl/tonwa_cl/scripts/output/seed_alumnos_2026.sql"
+  }
+}

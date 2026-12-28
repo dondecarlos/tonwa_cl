@@ -254,6 +254,111 @@ function layoutDayBloques(dayBloques: BloqueCalendario[]): PositionedBloque[] {
   return result;
 }
 
+const DIA_CODIGO_A_NUM: Record<string, number> = {
+  L: 1,
+  M: 2,
+  X: 3,
+  J: 4,
+  V: 5,
+  S: 6,
+  D: 7,
+};
+
+const MENSAJE_BLOQUE_ESPACIO =
+  'Este bloque viene de la programación del espacio; edítalo en Espacios.';
+
+function expandirBloquesDesdeEspacios(rawEspacios: unknown[]): BloqueCalendario[] {
+  const result: BloqueCalendario[] = [];
+
+  for (const rawEspacio of rawEspacios) {
+    if (!rawEspacio || typeof rawEspacio !== 'object') continue;
+    const e = rawEspacio as Record<string, unknown>;
+    if (e.activo === 0 || e.activo === false) continue;
+
+    const espacioId = Number(e.id);
+    if (!Number.isFinite(espacioId) || espacioId <= 0) continue;
+
+    let actividades: unknown[] = [];
+    if (typeof e.programacion_actividades === 'string') {
+      const trimmed = e.programacion_actividades.trim();
+      if (!trimmed || trimmed === '[]') continue;
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          actividades = parsed;
+        }
+      } catch {
+        continue;
+      }
+    } else if (Array.isArray(e.programacion_actividades)) {
+      actividades = e.programacion_actividades;
+    } else {
+      continue;
+    }
+
+    const espacioNombre = String(e.nombre ?? '');
+    const capacidad = Number(e.capacidad_default ?? e.capacidadMaxima ?? 25);
+    let counter = 0;
+
+    for (const rawAct of actividades) {
+      if (!rawAct || typeof rawAct !== 'object') continue;
+      const act = rawAct as Record<string, unknown>;
+      if (act.tipo_frecuencia === 'feriados') continue;
+
+      const dias = Array.isArray(act.dias) ? act.dias : [];
+      const horariosPorDia =
+        act.horarios_por_dia && typeof act.horarios_por_dia === 'object'
+          ? (act.horarios_por_dia as Record<string, unknown>)
+          : null;
+      const horariosGenerales = Array.isArray(act.horarios) ? act.horarios : [];
+
+      const esClaseFija = act.es_clase_fija === true;
+      const responsableNombre =
+        typeof act.responsable_nombre === 'string' ? act.responsable_nombre.trim() : '';
+      const profesor = esClaseFija ? responsableNombre || 'Clase fija' : 'Disponible';
+      const actividadNombre =
+        (typeof act.actividad === 'string' && act.actividad.trim()) ||
+        (typeof act.nombre === 'string' && act.nombre.trim()) ||
+        'Atención general';
+
+      for (const rawDia of dias) {
+        const diaCodigo = typeof rawDia === 'string' ? rawDia.trim().toUpperCase() : '';
+        const diaSemana = DIA_CODIGO_A_NUM[diaCodigo];
+        if (!diaSemana) continue;
+
+        const rangosDiaRaw = horariosPorDia?.[diaCodigo];
+        const rangos =
+          Array.isArray(rangosDiaRaw) && rangosDiaRaw.length > 0
+            ? rangosDiaRaw
+            : horariosGenerales;
+
+        for (const rawRango of rangos) {
+          if (!rawRango || typeof rawRango !== 'object') continue;
+          const rango = rawRango as Record<string, unknown>;
+          const inicio = typeof rango.inicio === 'string' ? rango.inicio.trim() : '';
+          const fin = typeof rango.fin === 'string' ? rango.fin.trim() : '';
+          if (!inicio || !fin || inicio >= fin) continue;
+
+          counter += 1;
+          result.push({
+            id: -(espacioId * 10000 + counter),
+            espacioId,
+            espacioNombre,
+            diaSemana,
+            horaInicio: inicio,
+            horaFin: fin,
+            profesor,
+            actividad: actividadNombre,
+            capacidad,
+          });
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
 export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
   const [espacios, setEspacios] = useState<Espacio[]>([]);
   const [bloques, setBloques] = useState<BloqueCalendario[]>([]);
@@ -315,6 +420,9 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         fetch('/api/espacios', { cache: 'no-store' }),
         fetch('/api/calendario', { cache: 'no-store' }),
       ]);
+      let bloquesEspacios: BloqueCalendario[] = [];
+      let bloquesCalendario: BloqueCalendario[] = [];
+
       if (resEsp.ok) {
         const dEsp = await resEsp.json();
         const rawList = Array.isArray(dEsp) ? dEsp : dEsp.espacios ?? dEsp.items ?? [];
@@ -330,13 +438,14 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
         if (list.length > 0 && !blkEspacioId) {
           setBlkEspacioId(String(list[0].id));
         }
+        bloquesEspacios = expandirBloquesDesdeEspacios(rawList);
       }
       if (resCal.ok) {
         const dCal = await resCal.json();
         const rawList = Array.isArray(dCal)
           ? dCal
           : dCal.horarios ?? dCal.bloques ?? dCal.calendario ?? dCal.items ?? [];
-        const list: BloqueCalendario[] = rawList.map((h: Record<string, unknown>) => ({
+        bloquesCalendario = rawList.map((h: Record<string, unknown>) => ({
           id: Number(h.id),
           espacioId: Number(h.espacio_id ?? h.espacioId ?? 0),
           espacioNombre:
@@ -352,7 +461,17 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
           actividad: typeof h.actividad === 'string' ? h.actividad : null,
           capacidad: Number(h.capacidad_clase ?? h.capacidad ?? 25),
         }));
-        setBloques(list);
+      }
+      if (resEsp.ok || resCal.ok) {
+        const seenKeys = new Set<string>();
+        const combinados: BloqueCalendario[] = [];
+        for (const bloque of [...bloquesCalendario, ...bloquesEspacios]) {
+          const key = `${bloque.espacioId}|${bloque.diaSemana}|${bloque.horaInicio}|${bloque.horaFin}`;
+          if (seenKeys.has(key)) continue;
+          seenKeys.add(key);
+          combinados.push(bloque);
+        }
+        setBloques(combinados);
       }
     } catch {
       setFeedback({ type: 'error', message: 'Error al cargar calendario y espacios' });
@@ -418,10 +537,12 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     const ids = new Set<number>();
     for (let i = 0; i < bloques.length; i++) {
       const a = bloques[i];
+      if (a.id < 0) continue;
       const startA = parseTimeToMinutes(a.horaInicio);
       const endA = parseTimeToMinutes(a.horaFin);
       for (let j = i + 1; j < bloques.length; j++) {
         const b = bloques[j];
+        if (b.id < 0) continue;
         if (
           Number(a.espacioId) === Number(b.espacioId) &&
           Number(a.diaSemana) === Number(b.diaSemana)
@@ -591,6 +712,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
 
   const openEditBloqueModal = (bloque: BloqueCalendario) => {
     if (!canManage) return;
+    if (bloque.id < 0) {
+      setFeedback({ type: 'error', message: MENSAJE_BLOQUE_ESPACIO });
+      return;
+    }
     setEditingBloqueId(bloque.id);
     setBlkEspacioId(String(bloque.espacioId));
     setBlkDia(String(bloque.diaSemana));
@@ -722,6 +847,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
 
   const handleGuardarBloque = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingBloqueId !== null && editingBloqueId < 0) {
+      setFeedback({ type: 'error', message: MENSAJE_BLOQUE_ESPACIO });
+      return;
+    }
     if (!blkEspacioId || !blkProfesor.trim()) return;
     if (blkInicio >= blkFin) {
       setFeedback({ type: 'error', message: 'La hora de inicio debe ser menor a la hora de fin' });
@@ -780,6 +909,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
     setDraggedBloque(null);
     setDropTarget(null);
     if (!canManage || !item) return;
+    if (item.id < 0) {
+      setFeedback({ type: 'error', message: MENSAJE_BLOQUE_ESPACIO });
+      return;
+    }
 
     if (item.diaSemana === targetDiaSemana && item.horaInicio === targetHoraInicio) {
       return;
@@ -837,6 +970,11 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
 
   const handleCardDragStart = (e: React.DragEvent<HTMLDivElement>, bloque: BloqueCalendario) => {
     if (!canManage) return;
+    if (bloque.id < 0) {
+      e.preventDefault();
+      setFeedback({ type: 'error', message: MENSAJE_BLOQUE_ESPACIO });
+      return;
+    }
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', String(bloque.id));
     setDraggedBloque(bloque);
@@ -874,6 +1012,10 @@ export default function CalendarioPanel({ canManage }: CalendarioPanelProps) {
 
   const handleEliminarBloque = async (id: number) => {
     if (!canManage) return;
+    if (id < 0) {
+      setFeedback({ type: 'error', message: MENSAJE_BLOQUE_ESPACIO });
+      return;
+    }
     setDeletingBloque(true);
     setFeedback(null);
     try {
