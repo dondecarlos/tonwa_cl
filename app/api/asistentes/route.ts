@@ -78,12 +78,18 @@ export async function GET(req: NextRequest) {
     }
 
     const { turno } = evaluacion;
+    const espacioFiltroObj =
+      espacioIdFiltro !== null ? await obtenerEspacioPorId(espacioIdFiltro) : null;
+    const capacidadEfectiva =
+      espacioFiltroObj && espacioFiltroObj.capacidad_default > 0
+        ? espacioFiltroObj.capacidad_default
+        : turno.capacidadMax;
     const asistencias = await obtenerAsistenciasPorTurno(turno.id, espacioIdFiltro);
     const presentes = asistencias.filter((a) => a.estado === 'presente').length;
     const estadoTurno =
       turno.estado === 'cerrado'
         ? 'cerrado'
-        : presentes >= turno.capacidadMax
+        : presentes >= capacidadEfectiva
           ? 'lleno'
           : 'abierto';
 
@@ -101,7 +107,7 @@ export async function GET(req: NextRequest) {
           horaInicio: turno.horaInicio,
           horaFin: turno.horaFin,
           presente: presentes,
-          maximo: turno.capacidadMax,
+          maximo: capacidadEfectiva,
           estado: estadoTurno,
           horaLimiteIngreso: evaluacion.horaLimiteIngreso,
           ingresoCerrado: evaluacion.ingresoCerrado,
@@ -230,6 +236,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Cargar asistencias del turno (todas las salas) para validar capacidad y doble presencia
+    const capacidadEfectiva =
+      espacioSolicitado && espacioSolicitado.capacidad_default > 0
+        ? espacioSolicitado.capacidad_default
+        : turno.capacidadMax;
     const asistenciasTurno = await obtenerAsistenciasPorTurno(turno.id);
     const presentesActuales =
       espacioIdNormalizado !== null
@@ -238,7 +248,7 @@ export async function POST(req: NextRequest) {
           ).length
         : asistenciasTurno.filter((a) => a.estado === 'presente').length;
 
-    if (presentesActuales >= turno.capacidadMax) {
+    if (presentesActuales >= capacidadEfectiva) {
       return NextResponse.json(
         { error: 'Cupos llenos para este turno' },
         { status: 409 }
@@ -350,8 +360,8 @@ export async function POST(req: NextRequest) {
           horaInicio: turno.horaInicio,
           horaFin: turno.horaFin,
           presente: nuevoPresente,
-          maximo: turno.capacidadMax,
-          estado: nuevoPresente >= turno.capacidadMax ? 'lleno' : 'abierto',
+          maximo: capacidadEfectiva,
+          estado: nuevoPresente >= capacidadEfectiva ? 'lleno' : 'abierto',
         },
         message: 'Alumno registrado correctamente',
       },

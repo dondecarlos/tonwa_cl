@@ -273,9 +273,17 @@ function formatHora(iso: string | null): string {
   });
 }
 
-function toDatetimeLocal(iso: string | null): string {
+function toDatetimeLocal(iso: string | null, fallbackFecha?: string): string {
   if (!iso) return '';
-  const d = new Date(iso);
+  const trimmed = iso.trim();
+  if (!trimmed) return '';
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    const fechaBase = fallbackFecha && /^\d{4}-\d{2}-\d{2}$/.test(fallbackFecha)
+      ? fallbackFecha
+      : obtenerFechaHoraChile().fecha;
+    return `${fechaBase}T${trimmed.slice(0, 5)}`;
+  }
+  const d = new Date(trimmed);
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -348,6 +356,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   });
 
   const [asistencias, setAsistencias] = useState<AsistenciaRow[]>([]);
+  const [sinTurnosDisponibles, setSinTurnosDisponibles] = useState(false);
+  const [exitingId, setExitingId] = useState<number | null>(null);
   const [turno, setTurno] = useState<TurnoInfo>({
     id: 1,
     fecha: new Date().toISOString().slice(0, 10),
@@ -439,7 +449,20 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         if (!res.ok || seq !== asistentesFetchSeqRef.current) return;
         const data = await res.json();
         if (seq !== asistentesFetchSeqRef.current) return;
-        if (data.turno) setTurno(data.turno);
+        const sinTurnos = Boolean(data.sinTurnosDisponibles || !data.turno);
+        setSinTurnosDisponibles(sinTurnos);
+        if (data.turno) {
+          setTurno(data.turno);
+        } else if (sinTurnos) {
+          setTurno((prev) => ({
+            ...prev,
+            presente: 0,
+            estado: 'cerrado',
+            ingresoCerrado: true,
+            siguienteTurno: null,
+            siguienteTurnoDisponible: false,
+          }));
+        }
         if (Array.isArray(data.asistencias)) setAsistencias(data.asistencias);
       } catch {
         // keep previous state on transient network error
@@ -582,6 +605,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         nivel_piso: esp.nivel_piso != null ? String(esp.nivel_piso) : null,
         estado_operativo: esp.estado_operativo ?? null,
         motivo_estado: esp.motivo_estado ?? null,
+        aplica_colacion: esp.aplica_colacion ?? null,
+        colacion_inicio: esp.colacion_inicio ?? null,
+        colacion_fin: esp.colacion_fin ?? null,
       })),
     [espacios]
   );
@@ -631,8 +657,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     setEditing(row);
     setEditNombre(row.alumno.nombre);
     setEditEdad(String(row.alumno.edad));
-    setEditEntrada(toDatetimeLocal(row.entrada));
-    setEditSalida(toDatetimeLocal(row.salida));
+    setEditEntrada(toDatetimeLocal(row.entrada, turno.fecha));
+    setEditSalida(toDatetimeLocal(row.salida, turno.fecha));
     setEditEstado(row.estado);
     setEditNotas(row.notas ?? '');
     setEditError(null);
@@ -695,6 +721,37 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   const [deleteTarget, setDeleteTarget] = useState<AsistenciaRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const handleMarcarSalidaRapida = async (row: AsistenciaRow) => {
+    if (!canManageAttendance || exitingId !== null) return;
+    const horaSalida = obtenerFechaHoraChile().hora;
+    setExitingId(row.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/asistentes/${row.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          estado: 'retirado',
+          salida: horaSalida,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: 'error', message: data.error || 'No se pudo registrar la salida' });
+        return;
+      }
+      setFeedback({
+        type: 'success',
+        message: `Salida registrada para ${row.alumno.nombre} a las ${horaSalida}.`,
+      });
+      await cargarAsistentes();
+    } catch {
+      setFeedback({ type: 'error', message: 'Error de conexión al registrar la salida' });
+    } finally {
+      setExitingId(null);
+    }
+  };
 
   const handleEliminar = (row: AsistenciaRow) => {
     if (!canManageAttendance) return;
@@ -1365,8 +1422,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                         <button
                           type="button"
                           onClick={() => void abrirIngresoSiguienteTurno()}
-                          disabled={!turno.siguienteTurnoDisponible || loadingSiguienteTurno}
-                          className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                          disabled={!turno.siguienteTurnoDisponible || espacioNoOperativo || loadingSiguienteTurno}
+                          className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {loadingSiguienteTurno ? 'Cargando…' : 'Registrar'}
                         </button>
@@ -1379,6 +1436,27 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   )}
                 </div>
               </div>
+
+              {/* Aviso de jornada sin turnos */}
+              {sinTurnosDisponibles && (
+                <div
+                  role="status"
+                  className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-xl px-4 py-3.5 flex items-start gap-3"
+                >
+                  <svg className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                  <div>
+                    <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                      Jornada sin turnos activos
+                    </h3>
+                    <p className="text-amber-800/90 dark:text-amber-300/90 text-xs mt-0.5">
+                      No hay turnos disponibles en este horario para hoy. Los nuevos ingresos se habilitarán en el próximo bloque operativo.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Aviso de sala completa */}
               {showManagementControls && lleno && (
@@ -1521,7 +1599,9 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                             row.estado === 'presente' && !isPresenteFinalizado;
                           const salidaDisplay = isPresenteFinalizado
                             ? formatHora(row.salida || turno.horaFin || null)
-                            : '—';
+                            : row.salida
+                              ? formatHora(row.salida)
+                              : '—';
                           const estadoLabel = isPresenteFinalizado
                             ? 'Finalizado'
                             : isPresenteActivo
@@ -1589,6 +1669,21 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                             </td>
                             {showManagementControls && (
                               <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-1.5">
+                                {isPresenteActivo && (
+                                  <button
+                                    type="button"
+                                    disabled={exitingId !== null}
+                                    onClick={() => void handleMarcarSalidaRapida(row)}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 font-medium text-xs transition cursor-pointer disabled:opacity-50"
+                                  >
+                                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                      <polyline points="16 17 21 12 16 7" />
+                                      <line x1="21" y1="12" x2="9" y2="12" />
+                                    </svg>
+                                    <span>{exitingId === row.id ? 'Saliendo...' : 'Salida'}</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => abrirModalEditar(row)}
