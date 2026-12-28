@@ -188,6 +188,9 @@ export const PATCH = withApi(
         ticket.respondido_por = usuarioNombre;
         mensajeHistorial = observacion;
       } else if (accion === 'aceptar_observacion') {
+        if (ticket.estado !== 'observada_parcial') {
+          throw new ValidationError('Solo se puede aceptar observación en tickets con estado observada_parcial');
+        }
         ticket.estado = 'aprobada';
         mensajeHistorial = observacion || 'Observación aceptada por el solicitante';
       } else if (accion === 'reenviar') {
@@ -365,6 +368,9 @@ export const PATCH = withApi(
       respondidoPor = usuarioNombre;
       mensajeHistorial = observacion;
     } else if (accion === 'aceptar_observacion') {
+      if (row.estado !== 'observada_parcial') {
+        throw new ValidationError('Solo se puede aceptar observación en tickets con estado observada_parcial');
+      }
       nuevoEstado = 'aprobada';
       mensajeHistorial = observacion || 'Observación aceptada por el solicitante';
       if (!calendarioEventoId && shouldSyncCalendar) {

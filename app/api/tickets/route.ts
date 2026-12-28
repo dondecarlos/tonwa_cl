@@ -296,11 +296,15 @@ export const GET = withApi(async (req: NextRequest) => {
     const store = getTicketsMemoryStore();
     let tickets = [...store.tickets];
     if (!isStaff) {
-      tickets = tickets.filter(
-        (t) =>
-          AREAS_VISIBLE_USUARIO.includes(t.area_destino) ||
-          isTicketOwner(t.solicitante_nombre, sessionUser)
-      );
+      tickets = tickets
+        .filter(
+          (t) =>
+            AREAS_VISIBLE_USUARIO.includes(t.area_destino) ||
+            isTicketOwner(t.solicitante_nombre, sessionUser)
+        )
+        .map((t) =>
+          isTicketOwner(t.solicitante_nombre, sessionUser) ? t : { ...t, solicitante_rut: '' }
+        );
     }
     if (area) tickets = tickets.filter((t) => t.area_destino === area);
     if (estado) tickets = tickets.filter((t) => t.estado === estado);
@@ -397,6 +401,8 @@ export const GET = withApi(async (req: NextRequest) => {
 
   const tickets: TicketRow[] = ticketRows.map((row) => ({
     ...row,
+    solicitante_rut:
+      isStaff || isTicketOwner(row.solicitante_nombre, sessionUser) ? row.solicitante_rut : '',
     roles_destino: row.roles_destino ?? 'todos',
     difundir_calendarios: Number(row.difundir_calendarios ?? 0),
     ticket_referencia_id: row.ticket_referencia_id ?? null,
