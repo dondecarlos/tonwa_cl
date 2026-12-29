@@ -60,6 +60,9 @@ THREAT-MODEL.md
 *.db
 *.db-shm
 *.db-wal
+*.md
+!README.md
+docs/
 Carlos/
 WORK/
 log-console/
