@@ -27,7 +27,7 @@ export const POST = withApi(async (req: NextRequest) => {
           message: validacion.mensaje,
           mensaje: validacion.mensaje,
         },
-        { status: 400 }
+        { status: 200 }
       );
     }
 

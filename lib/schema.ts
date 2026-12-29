@@ -9,6 +9,9 @@ export const alumnos = sqliteTable('alumnos', {
   edad: integer('edad').notNull(),
   sexo: text('sexo'), // 'H' | 'M' | null
   estado: text('estado').default('activo'), // 'activo' | 'inactivo'
+  nivelAlerta: text('nivel_alerta').notNull().default('verde'), // 'verde' | 'amarillo' | 'rojo'
+  suspendidoHasta: text('suspendido_hasta'), // YYYY-MM-DD opcional
+  observaciones: text('observaciones'),
   createdAt: text('createdAt').default('CURRENT_TIMESTAMP'),
   updatedAt: text('updatedAt'),
 });

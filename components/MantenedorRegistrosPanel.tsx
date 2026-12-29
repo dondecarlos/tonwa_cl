@@ -9,6 +9,7 @@ export interface MantenedorRegistrosPanelProps {
 }
 
 type EstadoRegistro = 'activo' | 'inactivo';
+type NivelAlertaAcceso = 'verde' | 'amarillo' | 'rojo';
 type EstadoFiltro = 'todos' | EstadoRegistro;
 type SexoRegistro = 'H' | 'M' | null;
 type EstadoAsistencia = 'presente' | 'retirado' | 'ausente' | 'cancelado' | 'error';
@@ -31,6 +32,9 @@ interface RegistroRow {
   ultimoIngreso: string | null;
   ultimaSala: string | null;
   estado: EstadoRegistro;
+  nivelAlerta: NivelAlertaAcceso;
+  suspendidoHasta: string | null;
+  observaciones: string | null;
 }
 
 interface KardexHistorialItem {
@@ -55,6 +59,41 @@ interface KardexKpis {
 interface FeedbackState {
   type: 'success' | 'error';
   message: string;
+}
+
+const SEMAFORO_META: Record<
+  NivelAlertaAcceso,
+  { label: string; shortLabel: string; description: string; badgeClass: string; dotClass: string }
+> = {
+  verde: {
+    label: 'Acceso normal',
+    shortLabel: 'Normal',
+    description: 'Acceso normal a las salas.',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+    dotClass: 'bg-emerald-500',
+  },
+  amarillo: {
+    label: 'Alerta',
+    shortLabel: 'Alerta',
+    description: 'Precaución: revisar observaciones.',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60',
+    dotClass: 'bg-amber-500',
+  },
+  rojo: {
+    label: 'Suspendido',
+    shortLabel: 'Suspendido',
+    description: 'No puede acceder a la sala temporalmente.',
+    badgeClass:
+      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60',
+    dotClass: 'bg-red-500',
+  },
+};
+
+function normalizarNivelAlertaClient(raw: unknown): NivelAlertaAcceso {
+  if (raw === 'amarillo' || raw === 'rojo') return raw;
+  return 'verde';
 }
 
 const ESTADO_META: Record<
@@ -186,19 +225,33 @@ function formatUltimoIngresoDisplay(raw: string | null): string {
   const trimmed = raw.trim();
   if (!trimmed) return '—';
 
+  const pad2 = (n: number | string) => String(n).padStart(2, '0');
+
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return formatFechaDisplay(trimmed);
+    const [y, m, d] = trimmed.split('-');
+    return `${d}/${m}/${y.slice(-2)} - 00:00:00`;
   }
 
-  const localMatch = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::\d{2})?$/.exec(trimmed);
+  const localMatch = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(trimmed);
   if (localMatch) {
-    return `${formatFechaDisplay(localMatch[1])} · ${localMatch[2]}`;
+    const [, y, m, d, hh, mm, ss] = localMatch;
+    return `${d}/${m}/${y.slice(-2)} - ${hh}:${mm}:${ss ?? '00'}`;
   }
 
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime())) {
-    const chile = obtenerFechaHoraChile(parsed);
-    return `${formatFechaDisplay(chile.fecha)} · ${chile.hora}`;
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Santiago',
+      year: '2-digit',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(parsed);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+    return `${pad2(get('day'))}/${pad2(get('month'))}/${pad2(get('year'))} - ${pad2(get('hour'))}:${pad2(get('minute'))}:${pad2(get('second'))}`;
   }
 
   return trimmed;
@@ -369,6 +422,17 @@ function normalizeRegistroRow(raw: Record<string, unknown>): RegistroRow {
 
   const ultimaSala = typeof salaCandidate === 'string' ? salaCandidate.trim() : '';
 
+  const rawObservaciones =
+    typeof raw.observaciones === 'string' && raw.observaciones.trim()
+      ? raw.observaciones.trim()
+      : null;
+  const rawSuspendidoHasta =
+    typeof raw.suspendido_hasta === 'string' && raw.suspendido_hasta.trim()
+      ? raw.suspendido_hasta.trim()
+      : typeof raw.suspendidoHasta === 'string' && raw.suspendidoHasta.trim()
+        ? raw.suspendidoHasta.trim()
+        : null;
+
   return {
     id: rawId !== null && rawId !== undefined && !Number.isNaN(Number(rawId)) ? Number(rawId) : null,
     rut: String(raw.rut ?? '').trim(),
@@ -379,6 +443,9 @@ function normalizeRegistroRow(raw: Record<string, unknown>): RegistroRow {
     ultimoIngreso: extractUltimoIngreso(raw),
     ultimaSala: ultimaSala || null,
     estado: normalizarEstado(raw.estado),
+    nivelAlerta: normalizarNivelAlertaClient(raw.nivel_alerta ?? raw.nivelAlerta),
+    suspendidoHasta: rawSuspendidoHasta,
+    observaciones: rawObservaciones,
   };
 }
 
@@ -534,6 +601,22 @@ export default function MantenedorRegistrosPanel({
   const [kardexHistorial, setKardexHistorial] = useState<KardexHistorialItem[]>([]);
   const [kardexTotal, setKardexTotal] = useState<number>(0);
   const [kardexTotalPages, setKardexTotalPages] = useState<number>(1);
+  const [kardexSoloHoy, setKardexSoloHoy] = useState<boolean>(true);
+
+  const [fichaNombre, setFichaNombre] = useState<string>('');
+  const [fichaEdad, setFichaEdad] = useState<string>('');
+  const [fichaSexo, setFichaSexo] = useState<SexoRegistro>(null);
+  const [fichaEstado, setFichaEstado] = useState<EstadoRegistro>('activo');
+  const [fichaNivelAlerta, setFichaNivelAlerta] = useState<NivelAlertaAcceso>('verde');
+  const [fichaSuspendidoHasta, setFichaSuspendidoHasta] = useState<string>('');
+  const [fichaObservaciones, setFichaObservaciones] = useState<string>('');
+  const [fichaSaving, setFichaSaving] = useState<boolean>(false);
+  const [fichaError, setFichaError] = useState<string | null>(null);
+  const [fichaSuccess, setFichaSuccess] = useState<string | null>(null);
+
+  const [deletingRow, setDeletingRow] = useState<RegistroRow | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const trimmed = busqueda.trim();
@@ -934,6 +1017,112 @@ export default function MantenedorRegistrosPanel({
       ultimaVisita: row.ultimoIngreso,
     });
     setKardexError(null);
+    setKardexSoloHoy(true);
+    setFichaNombre(row.nombre);
+    setFichaEdad(row.edad > 0 ? String(row.edad) : '');
+    setFichaSexo(row.sexo);
+    setFichaEstado(row.estado);
+    setFichaNivelAlerta(row.nivelAlerta);
+    setFichaSuspendidoHasta(row.suspendidoHasta ?? '');
+    setFichaObservaciones(row.observaciones ?? '');
+    setFichaError(null);
+    setFichaSuccess(null);
+  }
+
+  async function handleGuardarFicha(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!kardexRow || !canEdit) return;
+
+    const nombreTrimmed = fichaNombre.trim();
+    const edadParsed = Number(fichaEdad);
+
+    if (!nombreTrimmed) {
+      setFichaError('El nombre es obligatorio.');
+      return;
+    }
+    if (!Number.isInteger(edadParsed) || edadParsed < 16 || edadParsed > 120) {
+      setFichaError('La edad debe ser un número entero entre 16 y 120.');
+      return;
+    }
+
+    setFichaSaving(true);
+    setFichaError(null);
+    setFichaSuccess(null);
+
+    try {
+      const res = await fetch(`/api/alumnos/${encodeURIComponent(kardexRow.rut)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: nombreTrimmed,
+          edad: edadParsed,
+          sexo: fichaSexo,
+          estado: fichaEstado,
+          nivel_alerta: fichaNivelAlerta,
+          suspendido_hasta: fichaSuspendidoHasta.trim() || null,
+          observaciones: fichaObservaciones.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFichaError(data?.error || 'No se pudo guardar la ficha.');
+        return;
+      }
+
+      const updated: RegistroRow = {
+        ...(kardexPersona ?? kardexRow),
+        nombre: nombreTrimmed,
+        edad: edadParsed,
+        sexo: fichaSexo,
+        estado: fichaEstado,
+        nivelAlerta: fichaNivelAlerta,
+        suspendidoHasta: fichaSuspendidoHasta.trim() || null,
+        observaciones: fichaObservaciones.trim() || null,
+      };
+      setKardexPersona(updated);
+      setKardexRow(updated);
+      setRegistros((prev) =>
+        prev.map((item) => (item.rut === updated.rut ? { ...item, ...updated } : item))
+      );
+      setFichaSuccess('Ficha actualizada correctamente.');
+      setFeedback({ type: 'success', message: `Ficha de ${nombreTrimmed} actualizada.` });
+      setReloadTick((prev) => prev + 1);
+    } catch {
+      setFichaError('Error de conexión al guardar la ficha.');
+    } finally {
+      setFichaSaving(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deletingRow || !canEdit) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/alumnos/${encodeURIComponent(deletingRow.rut)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteError(data?.error || 'No se pudo eliminar el registro.');
+        return;
+      }
+      const deletedRut = deletingRow.rut;
+      const deletedNombre = deletingRow.nombre;
+      setDeletingRow(null);
+      if (kardexRow?.rut === deletedRut) {
+        setKardexRow(null);
+      }
+      setFeedback({
+        type: 'success',
+        message: `Registro eliminado: ${deletedNombre} (${deletedRut}).`,
+      });
+      setReloadTick((prev) => prev + 1);
+    } catch {
+      setDeleteError('Error de conexión al eliminar el registro.');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function handleGuardarEdicion(e: FormEvent<HTMLFormElement>) {
@@ -1189,9 +1378,12 @@ export default function MantenedorRegistrosPanel({
       {/* Tabla responsiva ordenable */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left border-collapse">
+          <table className="w-full min-w-[680px] text-left border-collapse">
             <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
               <tr>
+                <th className="px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                  ID
+                </th>
                 <th
                   aria-sort={
                     sortKey === 'rut'
@@ -1200,12 +1392,12 @@ export default function MantenedorRegistrosPanel({
                         : 'descending'
                       : 'none'
                   }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                  className="px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('rut')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 uppercase hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
                     <span>RUT</span>
                     <SortIcon active={sortKey === 'rut'} dir={sortDir} />
@@ -1219,38 +1411,16 @@ export default function MantenedorRegistrosPanel({
                         : 'descending'
                       : 'none'
                   }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                  className="px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('nombre')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 uppercase hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Nombre</span>
+                    <span>NOMBRE</span>
                     <SortIcon active={sortKey === 'nombre'} dir={sortDir} />
                   </button>
-                </th>
-                <th
-                  aria-sort={
-                    sortKey === 'edad'
-                      ? sortDir === 'asc'
-                        ? 'ascending'
-                        : 'descending'
-                      : 'none'
-                  }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSort('edad')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
-                  >
-                    <span>Edad</span>
-                    <SortIcon active={sortKey === 'edad'} dir={sortDir} />
-                  </button>
-                </th>
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                  Sexo
                 </th>
                 <th
                   aria-sort={
@@ -1260,14 +1430,14 @@ export default function MantenedorRegistrosPanel({
                         : 'descending'
                       : 'none'
                   }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                  className="px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('visitas')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 uppercase hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Visitas</span>
+                    <span>VISITAS</span>
                     <SortIcon active={sortKey === 'visitas'} dir={sortDir} />
                   </button>
                 </th>
@@ -1279,19 +1449,16 @@ export default function MantenedorRegistrosPanel({
                         : 'descending'
                       : 'none'
                   }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                  className="px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('ultimoIngreso')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 uppercase hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Último Ingreso</span>
+                    <span>ÚLTIMO INGRESO</span>
                     <SortIcon active={sortKey === 'ultimoIngreso'} dir={sortDir} />
                   </button>
-                </th>
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                  Última Sala
                 </th>
                 <th
                   aria-sort={
@@ -1301,19 +1468,19 @@ export default function MantenedorRegistrosPanel({
                         : 'descending'
                       : 'none'
                   }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+                  className="px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort('estado')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 uppercase hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Estado</span>
+                    <span>ESTADO</span>
                     <SortIcon active={sortKey === 'estado'} dir={sortDir} />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                  Acciones
+                <th className="px-3 sm:px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                  ACCIONES
                 </th>
               </tr>
             </thead>
@@ -1325,7 +1492,7 @@ export default function MantenedorRegistrosPanel({
               {loading && registros.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={7}
                     className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400"
                   >
                     Cargando registros...
@@ -1334,7 +1501,7 @@ export default function MantenedorRegistrosPanel({
               ) : registros.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={7}
                     className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400"
                   >
                     No se encontraron registros para los filtros seleccionados.
@@ -1342,57 +1509,64 @@ export default function MantenedorRegistrosPanel({
                 </tr>
               ) : (
                 registros.map((row) => {
+                  const semaforoMeta = SEMAFORO_META[row.nivelAlerta];
                   const estadoMeta = ESTADO_META[row.estado];
-                  const sexoMeta = row.sexo ? SEXO_META[row.sexo] : null;
 
                   return (
                     <tr
                       key={row.rut || String(row.id)}
                       className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                     >
-                      <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                      <td className="px-3 sm:px-4 py-3 text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                        {row.id ?? '—'}
+                      </td>
+                      <td className="px-3 sm:px-4 py-3 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {renderHighlightedText(row.rut, debouncedQuery, true)}
                       </td>
-                      <td className="px-4 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      <td className="px-3 sm:px-4 py-3 text-sm font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                         {renderHighlightedText(row.nombre, debouncedQuery, false)}
                       </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                        {row.edad > 0 ? `${row.edad} años` : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        {sexoMeta ? (
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${sexoMeta.badgeClass}`}
-                          >
-                            {sexoMeta.label}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-zinc-400 dark:text-zinc-500">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 tabular-nums whitespace-nowrap">
+                      <td className="px-3 sm:px-4 py-3 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 tabular-nums whitespace-nowrap">
                         {row.visitas}
                       </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                      <td className="px-3 sm:px-4 py-3 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {formatUltimoIngresoDisplay(row.ultimoIngreso)}
                       </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {row.ultimaSala || '—'}
+                      <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
+                        <div className="inline-flex flex-wrap items-center gap-1.5">
+                          <span
+                            title={
+                              row.nivelAlerta === 'rojo' && row.suspendidoHasta
+                                ? `Suspendido hasta ${formatFechaDisplay(row.suspendidoHasta)}`
+                                : semaforoMeta.description
+                            }
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${semaforoMeta.badgeClass}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${semaforoMeta.dotClass}`} />
+                            {semaforoMeta.shortLabel}
+                            {row.nivelAlerta === 'rojo' && row.suspendidoHasta && (
+                              <span className="font-mono tabular-nums text-[10px] opacity-90">
+                                · {formatFechaDisplay(row.suspendidoHasta)}
+                              </span>
+                            )}
+                          </span>
+                          {row.estado === 'inactivo' && (
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${estadoMeta.badgeClass}`}
+                            >
+                              {estadoMeta.label}
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoMeta.badgeClass}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`} />
-                          {estadoMeta.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => abrirModalKardex(row)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
+                            aria-label={`Ver ficha de ${row.nombre}`}
+                            title="Ver ficha y observaciones"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                           >
                             <svg
                               className="w-4 h-4 shrink-0"
@@ -1407,14 +1581,15 @@ export default function MantenedorRegistrosPanel({
                               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                               <circle cx="12" cy="12" r="3" />
                             </svg>
-                            <span>Ver</span>
                           </button>
 
                           {canEdit && (
                             <button
                               type="button"
                               onClick={() => abrirModalEditar(row)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
+                              aria-label={`Editar registro de ${row.nombre}`}
+                              title="Editar persona"
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                             >
                               <svg
                                 className="w-4 h-4 shrink-0"
@@ -1429,7 +1604,36 @@ export default function MantenedorRegistrosPanel({
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                               </svg>
-                              <span>Editar</span>
+                            </button>
+                          )}
+
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeletingRow(row);
+                              }}
+                              aria-label={`Eliminar registro de ${row.nombre}`}
+                              title="Eliminar registro"
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 dark:border-red-900/60 bg-white dark:bg-zinc-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition cursor-pointer"
+                            >
+                              <svg
+                                className="w-4 h-4 shrink-0"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={1.75}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                <path d="M10 11v6" />
+                                <path d="M14 11v6" />
+                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                              </svg>
                             </button>
                           )}
                         </div>
@@ -1712,22 +1916,22 @@ export default function MantenedorRegistrosPanel({
         </div>
       )}
 
-      {/* Modal Ficha Kardex de trazabilidad */}
+      {/* Modal Ficha Editable de Persona + Historial paginado */}
       {kardexRow && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mantenedor-registros-kardex-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
+            if (e.target === e.currentTarget && !fichaSaving) {
               setKardexRow(null);
             }
           }}
         >
-          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-            {/* Cabecera de Ficha Kardex */}
-            <div className="px-5 py-4 sm:px-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex items-start justify-between gap-4 shrink-0">
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+            {/* Cabecera de Ficha */}
+            <div className="px-4 py-3.5 sm:px-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   <svg
@@ -1744,52 +1948,34 @@ export default function MantenedorRegistrosPanel({
                     <line x1="7" y1="9" x2="17" y2="9" />
                     <line x1="7" y1="13" x2="13" y2="13" />
                   </svg>
-                  <span>Ficha Kardex · Trazabilidad</span>
+                  <span>Ficha de Persona</span>
                 </div>
 
                 <h3
                   id="mantenedor-registros-kardex-title"
-                  className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate mt-1"
+                  className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight truncate mt-0.5"
                 >
                   {(kardexPersona ?? kardexRow).nombre}
                 </h3>
 
-                <div className="flex flex-wrap items-center gap-2 mt-2">
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400">
+                    ID {(kardexPersona ?? kardexRow).id ?? '—'}
+                  </span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
                     {(kardexPersona ?? kardexRow).rut}
                   </span>
-
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium tabular-nums bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
-                    {(kardexPersona ?? kardexRow).edad > 0
-                      ? `${(kardexPersona ?? kardexRow).edad} años`
-                      : 'Edad: —'}
-                  </span>
-
-                  {(kardexPersona ?? kardexRow).sexo ? (
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
-                        SEXO_META[(kardexPersona ?? kardexRow).sexo as 'H' | 'M'].badgeClass
-                      }`}
-                    >
-                      {SEXO_META[(kardexPersona ?? kardexRow).sexo as 'H' | 'M'].label}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700">
-                      Sin definir
-                    </span>
-                  )}
-
                   <span
                     className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${
-                      ESTADO_META[(kardexPersona ?? kardexRow).estado].badgeClass
+                      SEMAFORO_META[fichaNivelAlerta].badgeClass
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        ESTADO_META[(kardexPersona ?? kardexRow).estado].dotClass
+                        SEMAFORO_META[fichaNivelAlerta].dotClass
                       }`}
                     />
-                    {ESTADO_META[(kardexPersona ?? kardexRow).estado].label}
+                    {SEMAFORO_META[fichaNivelAlerta].label}
                   </span>
                 </div>
               </div>
@@ -1797,7 +1983,7 @@ export default function MantenedorRegistrosPanel({
               <button
                 type="button"
                 onClick={() => setKardexRow(null)}
-                aria-label="Cerrar ficha Kardex"
+                aria-label="Cerrar ficha de persona"
                 className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
               >
                 <svg
@@ -1816,11 +2002,11 @@ export default function MantenedorRegistrosPanel({
               </button>
             </div>
 
-            {/* Contenido del Kardex */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-              {/* 4 KPIs compactos de trazabilidad */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5">
+            {/* Contenido scrolleable */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+              {/* 4 KPIs superiores */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     <span>Total Visitas</span>
                     <svg
@@ -1836,12 +2022,12 @@ export default function MantenedorRegistrosPanel({
                       <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
                     </svg>
                   </div>
-                  <p className="mt-1.5 text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums">
+                  <p className="mt-1 text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums">
                     {kardexKpis?.totalVisitas ?? kardexRow.visitas}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     <span>Salas Visitadas</span>
                     <svg
@@ -1860,12 +2046,12 @@ export default function MantenedorRegistrosPanel({
                       <rect x="3" y="14" width="7" height="7" />
                     </svg>
                   </div>
-                  <p className="mt-1.5 text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums">
+                  <p className="mt-1 text-lg font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums">
                     {kardexKpis?.salasVisitadas ?? 0}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5 min-w-0">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     <span>Sala Frecuente</span>
                     <svg
@@ -1884,13 +2070,13 @@ export default function MantenedorRegistrosPanel({
                   </div>
                   <p
                     title={kardexKpis?.salaFrecuente || undefined}
-                    className="mt-1.5 text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 truncate"
+                    className="mt-1 text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 truncate"
                   >
                     {kardexKpis?.salaFrecuente || '—'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5 min-w-0">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     <span>Última Visita</span>
                     <svg
@@ -1907,13 +2093,208 @@ export default function MantenedorRegistrosPanel({
                       <polyline points="12 6 12 12 16 14" />
                     </svg>
                   </div>
-                  <p className="mt-1.5 text-sm font-mono font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums truncate">
-                    {formatUltimoIngresoDisplay(
-                      kardexKpis?.ultimaVisita ?? kardexRow.ultimoIngreso
-                    )}
+                  <p className="mt-1 text-sm font-mono font-semibold text-zinc-900 dark:text-zinc-50 tabular-nums truncate">
+                    {kardexKpis?.ultimaVisita
+                      ? formatFechaDisplay(kardexKpis.ultimaVisita)
+                      : kardexRow.ultimoIngreso
+                        ? formatUltimoIngresoDisplay(kardexRow.ultimoIngreso)
+                        : '—'}
                   </p>
                 </div>
               </div>
+
+              {/* Formulario editable de datos, semáforo de acceso y observaciones */}
+              <form
+                onSubmit={handleGuardarFicha}
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 p-4 space-y-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                    Datos de la persona y estado de acceso
+                  </h4>
+                  {!canEdit && (
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Solo lectura
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="ficha-nombre"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1"
+                    >
+                      Nombre completo
+                    </label>
+                    <input
+                      id="ficha-nombre"
+                      type="text"
+                      value={fichaNombre}
+                      onChange={(e) => setFichaNombre(e.target.value)}
+                      disabled={!canEdit || fichaSaving}
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="ficha-edad"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1"
+                    >
+                      Edad
+                    </label>
+                    <input
+                      id="ficha-edad"
+                      type="number"
+                      min={16}
+                      max={120}
+                      value={fichaEdad}
+                      onChange={(e) => setFichaEdad(e.target.value)}
+                      disabled={!canEdit || fichaSaving}
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-mono tabular-nums text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="ficha-sexo"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1"
+                    >
+                      Sexo
+                    </label>
+                    <select
+                      id="ficha-sexo"
+                      value={fichaSexo ?? ''}
+                      onChange={(e) =>
+                        setFichaSexo(
+                          e.target.value === 'H' || e.target.value === 'M'
+                            ? e.target.value
+                            : null
+                        )
+                      }
+                      disabled={!canEdit || fichaSaving}
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60"
+                    >
+                      <option value="">Sin definir</option>
+                      <option value="H">Hombre</option>
+                      <option value="M">Mujer</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                  <div className="lg:col-span-2">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1.5">
+                      Semáforo de acceso
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['verde', 'amarillo', 'rojo'] as const).map((nivel) => {
+                        const meta = SEMAFORO_META[nivel];
+                        const active = fichaNivelAlerta === nivel;
+                        return (
+                          <button
+                            key={nivel}
+                            type="button"
+                            disabled={!canEdit || fichaSaving}
+                            onClick={() => setFichaNivelAlerta(nivel)}
+                            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-xs font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                              active
+                                ? meta.badgeClass
+                                : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} />
+                            <span className="truncate">{meta.shortLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="ficha-estado"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1.5"
+                    >
+                      Estado registro
+                    </label>
+                    <select
+                      id="ficha-estado"
+                      value={fichaEstado}
+                      onChange={(e) => setFichaEstado(e.target.value as EstadoRegistro)}
+                      disabled={!canEdit || fichaSaving}
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60"
+                    >
+                      <option value="activo">Activo</option>
+                      <option value="inactivo">Inactivo</option>
+                    </select>
+                  </div>
+                </div>
+
+                {fichaNivelAlerta === 'rojo' && (
+                  <div>
+                    <label
+                      htmlFor="ficha-suspendido-hasta"
+                      className="block text-[11px] font-medium uppercase tracking-wider text-red-700 dark:text-red-400 mb-1"
+                    >
+                      Suspendido hasta (opcional)
+                    </label>
+                    <input
+                      id="ficha-suspendido-hasta"
+                      type="date"
+                      value={fichaSuspendidoHasta}
+                      onChange={(e) => setFichaSuspendidoHasta(e.target.value)}
+                      disabled={!canEdit || fichaSaving}
+                      className="w-full sm:w-56 px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-white dark:bg-zinc-900 text-sm font-mono tabular-nums text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-red-500/40 disabled:opacity-60"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="ficha-observaciones"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1"
+                  >
+                    Observaciones (opcional)
+                  </label>
+                  <textarea
+                    id="ficha-observaciones"
+                    rows={2}
+                    maxLength={1000}
+                    placeholder="Ej.: cuidado con este comportamiento, motivo de suspensión o nota interna..."
+                    value={fichaObservaciones}
+                    onChange={(e) => setFichaObservaciones(e.target.value)}
+                    disabled={!canEdit || fichaSaving}
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60"
+                  />
+                </div>
+
+                {(fichaError || fichaSuccess) && (
+                  <div
+                    role={fichaError ? 'alert' : 'status'}
+                    className={`px-3 py-2 rounded-lg border text-xs font-medium ${
+                      fichaError
+                        ? 'border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400'
+                        : 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
+                    }`}
+                  >
+                    {fichaError || fichaSuccess}
+                  </div>
+                )}
+
+                {canEdit && (
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={fichaSaving}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {fichaSaving ? 'Guardando...' : 'Guardar cambios'}
+                    </button>
+                  </div>
+                )}
+              </form>
 
               {kardexError && (
                 <div
@@ -1931,117 +2312,193 @@ export default function MantenedorRegistrosPanel({
                 </div>
               )}
 
-              {/* Tabla de Historial paginada */}
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[680px] text-left border-collapse">
-                    <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
-                      <tr>
-                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                          Fecha / Turno
-                        </th>
-                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                          Espacio / Clase
-                        </th>
-                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                          Entrada
-                        </th>
-                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                          Salida
-                        </th>
-                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                          Estado
-                        </th>
-                        <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                          Notas
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody
-                      className={`divide-y divide-zinc-100 dark:divide-zinc-800/80 transition-opacity ${
-                        kardexLoading && kardexHistorial.length > 0
-                          ? 'opacity-60'
-                          : 'opacity-100'
-                      }`}
-                    >
-                      {kardexLoading && kardexHistorial.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={6}
-                            className="px-5 py-10 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400"
-                          >
-                            Cargando historial de visitas...
-                          </td>
-                        </tr>
-                      ) : kardexHistorial.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={6}
-                            className="px-5 py-10 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400"
-                          >
-                            No hay visitas registradas en el historial.
-                          </td>
-                        </tr>
-                      ) : (
-                        kardexHistorial.map((item) => {
-                          const itemEstadoMeta = getAsistenciaEstadoMeta(item.estado);
+              {/* Historial de visitas: por defecto filtrado al día de hoy (Chile) */}
+              {(() => {
+                const hoyChile = obtenerFechaHoraChile().fecha;
+                const historialVisible = kardexSoloHoy
+                  ? kardexHistorial.filter((item) => item.fecha === hoyChile)
+                  : kardexHistorial;
 
+                return (
+                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
+                    <div className="px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                          HISTORIAL DE VISITAS
+                        </h4>
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                          {kardexSoloHoy ? `Hoy (${formatFechaDisplay(hoyChile)})` : 'Todo'}
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setKardexSoloHoy(true)}
+                          className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                            kardexSoloHoy
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          Hoy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setKardexSoloHoy(false)}
+                          className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                            !kardexSoloHoy
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          Todo
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Vista móvil apilada */}
+                    <div className="sm:hidden divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                      {kardexLoading && historialVisible.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                          Cargando historial de visitas...
+                        </div>
+                      ) : historialVisible.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                          {kardexSoloHoy
+                            ? 'Sin visitas registradas para hoy.'
+                            : 'No hay visitas registradas en el historial.'}
+                        </div>
+                      ) : (
+                        historialVisible.map((item) => {
+                          const itemEstadoMeta = getAsistenciaEstadoMeta(item.estado);
                           return (
-                            <tr
-                              key={item.id}
-                              className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-                            >
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <div className="text-xs sm:text-sm font-mono font-medium text-zinc-900 dark:text-zinc-100 tabular-nums">
-                                  {item.fecha ? formatFechaDisplay(item.fecha) : '—'}
-                                </div>
-                                {item.turno && (
-                                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
-                                    {item.turno}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                                  {item.espacioNombre || '—'}
-                                </div>
-                                {item.clase && (
-                                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                                    {item.clase}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                                {formatHoraDisplay(item.entrada)}
-                              </td>
-                              <td className="px-4 py-3 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                                {formatHoraDisplay(item.salida)}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
+                            <div key={`m-${item.id}`} className="p-3.5 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums whitespace-nowrap">
+                                  {item.turno || '—'}
+                                </span>
                                 <span
-                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${itemEstadoMeta.badgeClass}`}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border whitespace-nowrap ${itemEstadoMeta.badgeClass}`}
                                 >
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full ${itemEstadoMeta.dotClass}`}
                                   />
                                   {itemEstadoMeta.label}
                                 </span>
-                              </td>
-                              <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 max-w-xs">
-                                {item.notas || '—'}
-                              </td>
-                            </tr>
+                              </div>
+                              <div className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                                {item.espacioNombre || '—'}
+                                {item.clase ? ` · ${item.clase}` : ''}
+                              </div>
+                              <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                                <span>Salida: {formatHoraDisplay(item.salida)}</span>
+                              </div>
+                              {item.notas && (
+                                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                  Notas: {item.notas}
+                                </p>
+                              )}
+                            </div>
                           );
                         })
                       )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                    </div>
+
+                    {/* Vista tablet y escritorio */}
+                    <div className="hidden sm:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
+                          <tr>
+                            <th className="px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                              TURNO
+                            </th>
+                            <th className="px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                              ESPACIO / CLASE
+                            </th>
+                            <th className="px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                              SALIDA
+                            </th>
+                            <th className="px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                              ESTADO
+                            </th>
+                            <th className="px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                              NOTAS
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody
+                          className={`divide-y divide-zinc-100 dark:divide-zinc-800/80 transition-opacity ${
+                            kardexLoading && historialVisible.length > 0
+                              ? 'opacity-60'
+                              : 'opacity-100'
+                          }`}
+                        >
+                          {kardexLoading && historialVisible.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="px-5 py-8 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400"
+                              >
+                                Cargando historial de visitas...
+                              </td>
+                            </tr>
+                          ) : historialVisible.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="px-5 py-8 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400"
+                              >
+                                {kardexSoloHoy
+                                  ? 'Sin visitas registradas para hoy.'
+                                  : 'No hay visitas registradas en el historial.'}
+                              </td>
+                            </tr>
+                          ) : (
+                            historialVisible.map((item) => {
+                              const itemEstadoMeta = getAsistenciaEstadoMeta(item.estado);
+
+                              return (
+                                <tr
+                                  key={item.id}
+                                  className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+                                >
+                                  <td className="px-3.5 py-2.5 text-xs font-mono font-medium text-zinc-900 dark:text-zinc-100 tabular-nums whitespace-nowrap">
+                                    {item.turno || '—'}
+                                  </td>
+                                  <td className="px-3.5 py-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 whitespace-nowrap">
+                                    {item.espacioNombre || '—'}
+                                    {item.clase ? ` · ${item.clase}` : ''}
+                                  </td>
+                                  <td className="px-3.5 py-2.5 text-xs font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                                    {formatHoraDisplay(item.salida)}
+                                  </td>
+                                  <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider border ${itemEstadoMeta.badgeClass}`}
+                                    >
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full ${itemEstadoMeta.dotClass}`}
+                                      />
+                                      {itemEstadoMeta.label}
+                                    </span>
+                                  </td>
+                                  <td className="px-3.5 py-2.5 text-xs text-zinc-600 dark:text-zinc-400 max-w-xs truncate whitespace-nowrap">
+                                    {item.notas || '—'}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
-            {/* Paginación del Kardex */}
-            <div className="px-5 py-3.5 sm:px-6 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+            {/* Paginación del Historial */}
+            <div className="px-4 py-3 sm:px-6 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
               <span className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
                 Mostrando{' '}
                 <span className="font-semibold text-zinc-900 dark:text-zinc-100">
@@ -2055,7 +2512,7 @@ export default function MantenedorRegistrosPanel({
               </span>
 
               <nav
-                aria-label="Paginación de historial Kardex"
+                aria-label="Paginación de historial de visitas"
                 className="flex items-center gap-1.5"
               >
                 <button
@@ -2082,6 +2539,68 @@ export default function MantenedorRegistrosPanel({
                   Siguiente
                 </button>
               </nav>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación para eliminar registro */}
+      {deletingRow && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mantenedor-registros-delete-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deleting) {
+              setDeletingRow(null);
+            }
+          }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 w-full max-w-md p-5 space-y-4">
+            <div className="space-y-1.5">
+              <h3
+                id="mantenedor-registros-delete-title"
+                className="text-base font-semibold text-zinc-900 dark:text-zinc-50"
+              >
+                Confirmar eliminación
+              </h3>
+              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300">
+                ¿Estás seguro de eliminar a{' '}
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {deletingRow.nombre}
+                </span>{' '}
+                (<span className="font-mono tabular-nums">{deletingRow.rut}</span>)? Esta
+                acción también eliminará su historial de asistencias y no se puede deshacer.
+              </p>
+            </div>
+
+            {deleteError && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 text-xs font-medium"
+              >
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeletingRow(null)}
+                className="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+                className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-medium transition cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? 'Eliminando...' : 'Eliminar'}
+              </button>
             </div>
           </div>
         </div>

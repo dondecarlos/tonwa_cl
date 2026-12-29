@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { validarRut } from '@/lib/rut';
 
 export interface QuickEntryAlumnoInfo {
   id: number;
@@ -331,6 +332,15 @@ export default function QuickEntryModal({
       requestSeqRef.current += 1;
       setRutStatus('short');
       setRutMessage('Escribe solo números y dígito verificador (sin guión, ej. 123456789)');
+      setAlumnoExistente(null);
+      return;
+    }
+
+    const localValidation = validarRut(formatted);
+    if (!localValidation.valido) {
+      requestSeqRef.current += 1;
+      setRutStatus('invalid');
+      setRutMessage(localValidation.mensaje || 'RUT inválido');
       setAlumnoExistente(null);
       return;
     }

@@ -53,55 +53,130 @@ export interface Asistencia {
 
 export type AsistenciaConAlumno = Asistencia & { alumno: Alumno };
 
+let asistenciasEspacioColumnsReady = false;
+let asistenciasEspacioColumnsPromise: Promise<void> | null = null;
+
 /**
  * Garantiza de forma idempotente que la tabla `asistencias` en D1 tenga las
- * columnas e índice de espacio por turno.
+ * columnas e índice de espacio por turno. Se cachea por isolate para evitar
+ * múltiples DDL redundantes en cada request.
  */
 export async function ensureAsistenciasEspacioColumns(
   db: DB | { prepare: (query: string) => { run: () => Promise<unknown> } }
 ): Promise<void> {
+  if (asistenciasEspacioColumnsReady) return;
+  if (asistenciasEspacioColumnsPromise) return asistenciasEspacioColumnsPromise;
+
   const statements = [
     'ALTER TABLE asistencias ADD COLUMN espacio_id INTEGER',
     "ALTER TABLE asistencias ADD COLUMN espacio_nombre TEXT NOT NULL DEFAULT ''",
     'CREATE INDEX IF NOT EXISTS idx_asistencias_turno_espacio ON asistencias(turnoId, espacio_id)',
   ];
 
-  for (const statement of statements) {
-    try {
-      if ('prepare' in db && typeof db.prepare === 'function') {
-        await db.prepare(statement).run();
-      } else {
-        await (db as DB).run(sql.raw(statement));
+  asistenciasEspacioColumnsPromise = (async () => {
+    for (const statement of statements) {
+      try {
+        if ('prepare' in db && typeof db.prepare === 'function') {
+          await db.prepare(statement).run();
+        } else {
+          await (db as DB).run(sql.raw(statement));
+        }
+      } catch {
+        // Columna o índice ya existe en tabla D1 previa
       }
-    } catch {
-      // Columna o índice ya existe en tabla D1 previa
     }
-  }
+    asistenciasEspacioColumnsReady = true;
+  })().finally(() => {
+    asistenciasEspacioColumnsPromise = null;
+  });
+
+  return asistenciasEspacioColumnsPromise;
 }
+
+let alumnosSexoColumnReady = false;
+let alumnosSexoColumnPromise: Promise<void> | null = null;
 
 /**
  * Garantiza de forma idempotente que la tabla `alumnos` en D1/SQLite tenga la
- * columna `sexo` e índice asociado.
+ * columna `sexo` e índice asociado. Se cachea por isolate para evitar DDL
+ * redundantes en cada request.
  */
 export async function ensureAlumnosSexoColumn(
   db: DB | { prepare: (query: string) => { run: () => Promise<unknown> } }
 ): Promise<void> {
+  if (alumnosSexoColumnReady) return;
+  if (alumnosSexoColumnPromise) return alumnosSexoColumnPromise;
+
   const statements = [
     'ALTER TABLE alumnos ADD COLUMN sexo TEXT',
     'CREATE INDEX IF NOT EXISTS idx_alumnos_sexo ON alumnos(sexo)',
   ];
 
-  for (const statement of statements) {
-    try {
-      if ('prepare' in db && typeof db.prepare === 'function') {
-        await db.prepare(statement).run();
-      } else {
-        await (db as DB).run(sql.raw(statement));
+  alumnosSexoColumnPromise = (async () => {
+    for (const statement of statements) {
+      try {
+        if ('prepare' in db && typeof db.prepare === 'function') {
+          await db.prepare(statement).run();
+        } else {
+          await (db as DB).run(sql.raw(statement));
+        }
+      } catch {
+        // Columna o índice ya existe en tabla D1 previa
       }
-    } catch {
-      // Columna o índice ya existe en tabla D1 previa
     }
-  }
+    alumnosSexoColumnReady = true;
+  })().finally(() => {
+    alumnosSexoColumnPromise = null;
+  });
+
+  return alumnosSexoColumnPromise;
+}
+
+let alumnosSemaforoColumnsReady = false;
+let alumnosSemaforoColumnsPromise: Promise<void> | null = null;
+
+/**
+ * Garantiza de forma idempotente que la tabla `alumnos` tenga las columnas de
+ * semáforo de acceso (`nivel_alerta`, `suspendido_hasta`, `observaciones`).
+ */
+export async function ensureAlumnosSemaforoColumns(
+  db: DB | { prepare: (query: string) => { run: () => Promise<unknown> } }
+): Promise<void> {
+  if (alumnosSemaforoColumnsReady) return;
+  if (alumnosSemaforoColumnsPromise) return alumnosSemaforoColumnsPromise;
+
+  const statements = [
+    "ALTER TABLE alumnos ADD COLUMN nivel_alerta TEXT NOT NULL DEFAULT 'verde'",
+    'ALTER TABLE alumnos ADD COLUMN suspendido_hasta TEXT',
+    'ALTER TABLE alumnos ADD COLUMN observaciones TEXT',
+    'CREATE INDEX IF NOT EXISTS idx_alumnos_nivel_alerta ON alumnos(nivel_alerta)',
+  ];
+
+  alumnosSemaforoColumnsPromise = (async () => {
+    for (const statement of statements) {
+      try {
+        if ('prepare' in db && typeof db.prepare === 'function') {
+          await db.prepare(statement).run();
+        } else {
+          await (db as DB).run(sql.raw(statement));
+        }
+      } catch {
+        // Columna o índice ya existe en tabla D1 previa
+      }
+    }
+    alumnosSemaforoColumnsReady = true;
+  })().finally(() => {
+    alumnosSemaforoColumnsPromise = null;
+  });
+
+  return alumnosSemaforoColumnsPromise;
+}
+
+export type NivelAlertaAcceso = 'verde' | 'amarillo' | 'rojo';
+
+export function normalizarNivelAlerta(raw: unknown): NivelAlertaAcceso {
+  if (raw === 'amarillo' || raw === 'rojo') return raw;
+  return 'verde';
 }
 
 async function getD1(env?: Parameters<typeof getDb>[0]): Promise<DB | null> {
@@ -761,7 +836,23 @@ export async function actualizarAsistencia(
     if (datos.notas !== undefined) updateFields.notas = datos.notas;
     if (datos.estado !== undefined) updateFields.estado = datos.estado;
 
-    await db.update(asistencias).set(updateFields).where(eq(asistencias.id, asistenciaId));
+    try {
+      await db.update(asistencias).set(updateFields).where(eq(asistencias.id, asistenciaId));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (
+        updateFields.estado === 'retirado' &&
+        /CHECK constraint failed/i.test(msg)
+      ) {
+        // Fallback temporal si D1 aún no tiene aplicada la migración 0030
+        await db
+          .update(asistencias)
+          .set({ ...updateFields, estado: 'cancelado' })
+          .where(eq(asistencias.id, asistenciaId));
+      } else {
+        throw err;
+      }
+    }
 
     const updated = await db
       .select()

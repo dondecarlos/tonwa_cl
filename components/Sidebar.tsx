@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import ThemeToggle from './ThemeToggle';
 import type { AuthUser, UserRole } from '@/lib/auth';
 import { APP_VERSION } from '@/lib/version';
@@ -432,13 +432,14 @@ export default function Sidebar({
   });
 
   const [hoveredRailGroup, setHoveredRailGroup] = useState<NavGroupId | null>(null);
-  const [envLabel, setEnvLabel] = useState<'Local' | 'Web'>('Web');
-
-  useEffect(() => {
-    const host = window.location.hostname;
-    const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0';
-    setEnvLabel(isLocal ? 'Local' : 'Web');
-  }, []);
+  const envLabel = useSyncExternalStore<'Local' | 'Web'>(
+    () => () => {},
+    () => {
+      const host = window.location.hostname;
+      return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' ? 'Local' : 'Web';
+    },
+    () => 'Web'
+  );
 
   const toggleGroup = (groupId: NavGroupId) => {
     setOpenGroups((prev) => {

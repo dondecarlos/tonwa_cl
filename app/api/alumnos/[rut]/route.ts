@@ -5,11 +5,16 @@ import { getDbAsync, schema } from '@/lib/db';
 import { limpiarRut } from '@/lib/rut';
 import {
   buscarAlumnoPorRut,
+  ensureAlumnosSemaforoColumns,
   ensureAlumnosSexoColumn,
+  normalizarNivelAlerta,
   normalizarSexo,
+  type NivelAlertaAcceso,
 } from '@/lib/db-local';
 
 const ESTADOS_VALIDOS = new Set(['activo', 'inactivo']);
+const NIVELES_ALERTA_VALIDOS = new Set<NivelAlertaAcceso>(['verde', 'amarillo', 'rojo']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(
   req: NextRequest,
@@ -83,6 +88,9 @@ export async function PUT(
       edad?: number;
       sexo?: 'H' | 'M' | null;
       estado?: 'activo' | 'inactivo';
+      nivelAlerta?: NivelAlertaAcceso;
+      suspendidoHasta?: string | null;
+      observaciones?: string | null;
     } = {};
 
     if (body?.nombre !== undefined) {
@@ -134,15 +142,67 @@ export async function PUT(
       updates.estado = body.estado as 'activo' | 'inactivo';
     }
 
+    const rawNivelAlerta = body?.nivel_alerta ?? body?.nivelAlerta;
+    if (rawNivelAlerta !== undefined) {
+      if (
+        typeof rawNivelAlerta !== 'string' ||
+        !NIVELES_ALERTA_VALIDOS.has(rawNivelAlerta as NivelAlertaAcceso)
+      ) {
+        return NextResponse.json(
+          { error: 'nivel_alerta inválido. Valores permitidos: verde, amarillo, rojo' },
+          { status: 400 }
+        );
+      }
+      updates.nivelAlerta = rawNivelAlerta as NivelAlertaAcceso;
+    }
+
+    const rawSuspendidoHasta =
+      body?.suspendido_hasta !== undefined ? body.suspendido_hasta : body?.suspendidoHasta;
+    if (rawSuspendidoHasta !== undefined) {
+      if (rawSuspendidoHasta === null || rawSuspendidoHasta === '') {
+        updates.suspendidoHasta = null;
+      } else if (typeof rawSuspendidoHasta === 'string' && ISO_DATE_RE.test(rawSuspendidoHasta.trim())) {
+        updates.suspendidoHasta = rawSuspendidoHasta.trim();
+      } else {
+        return NextResponse.json(
+          { error: 'suspendido_hasta inválido. Usar formato YYYY-MM-DD o null' },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (body?.observaciones !== undefined) {
+      if (body.observaciones === null || body.observaciones === '') {
+        updates.observaciones = null;
+      } else if (typeof body.observaciones === 'string') {
+        const trimmed = body.observaciones.trim();
+        if (trimmed.length > 1000) {
+          return NextResponse.json(
+            { error: 'observaciones no puede exceder 1000 caracteres' },
+            { status: 400 }
+          );
+        }
+        updates.observaciones = trimmed || null;
+      } else {
+        return NextResponse.json(
+          { error: 'observaciones inválidas. Debe ser texto o null' },
+          { status: 400 }
+        );
+      }
+    }
+
     if (Object.keys(updates).length === 0) {
       return NextResponse.json(
-        { error: 'Debe proporcionar al menos un campo para actualizar (nombre, edad, sexo, estado)' },
+        {
+          error:
+            'Debe proporcionar al menos un campo para actualizar (nombre, edad, sexo, estado, nivel_alerta, suspendido_hasta, observaciones)',
+        },
         { status: 400 }
       );
     }
 
     const db = await getDbAsync();
-    await ensureAlumnosSexoColumn(db);
+    await Promise.all([ensureAlumnosSexoColumn(db), ensureAlumnosSemaforoColumns(db)]);
     const existing = await db
       .select({ id: schema.alumnos.id })
       .from(schema.alumnos)
@@ -169,6 +229,9 @@ export async function PUT(
         edad: schema.alumnos.edad,
         sexo: schema.alumnos.sexo,
         estado: schema.alumnos.estado,
+        nivelAlerta: schema.alumnos.nivelAlerta,
+        suspendidoHasta: schema.alumnos.suspendidoHasta,
+        observaciones: schema.alumnos.observaciones,
         createdAt: schema.alumnos.createdAt,
         updatedAt: schema.alumnos.updatedAt,
       })
@@ -184,6 +247,9 @@ export async function PUT(
       edad: row.edad,
       sexo: normalizarSexo(row.sexo),
       estado: row.estado ?? 'activo',
+      nivel_alerta: normalizarNivelAlerta(row.nivelAlerta),
+      suspendido_hasta: row.suspendidoHasta ?? null,
+      observaciones: row.observaciones ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -191,6 +257,62 @@ export async function PUT(
     return NextResponse.json({ success: true, alumno }, { status: 200 });
   } catch (error) {
     console.error('Error en PUT /api/alumnos/[rut]:', error);
+    return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
+  }
+}
+
+export const PATCH = PUT;
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ rut: string }> }
+) {
+  try {
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    }
+    if (sessionUser.rol !== 'administrador' && sessionUser.rol !== 'digitador') {
+      return NextResponse.json(
+        { error: 'Acceso denegado: se requiere rol digitador o administrador' },
+        { status: 403 }
+      );
+    }
+
+    const { rut } = await params;
+    let decodedRut: string;
+    try {
+      decodedRut = decodeURIComponent(rut);
+    } catch {
+      return NextResponse.json({ error: 'RUT inválido' }, { status: 400 });
+    }
+
+    const rutLimpio = limpiarRut(decodedRut);
+    if (!rutLimpio) {
+      return NextResponse.json({ error: 'RUT inválido' }, { status: 400 });
+    }
+
+    const db = await getDbAsync();
+    const existing = await db
+      .select({ id: schema.alumnos.id, rut: schema.alumnos.rut })
+      .from(schema.alumnos)
+      .where(eq(schema.alumnos.rut, rutLimpio))
+      .limit(1);
+
+    if (!existing[0]) {
+      return NextResponse.json({ error: 'Alumno no encontrado' }, { status: 404 });
+    }
+
+    const alumnoId = existing[0].id;
+    await db.delete(schema.asistencias).where(eq(schema.asistencias.alumnoId, alumnoId));
+    await db.delete(schema.alumnos).where(eq(schema.alumnos.id, alumnoId));
+
+    return NextResponse.json(
+      { success: true, deletedId: alumnoId, rut: existing[0].rut },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error('Error en DELETE /api/alumnos/[rut]:', error);
     return NextResponse.json({ error: 'Error en servidor' }, { status: 500 });
   }
 }

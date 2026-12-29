@@ -3,8 +3,10 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getDbAsync, schema, type DB } from '@/lib/db';
 import {
+  ensureAlumnosSemaforoColumns,
   ensureAlumnosSexoColumn,
   ensureAsistenciasEspacioColumns,
+  normalizarNivelAlerta,
   normalizarSexo,
 } from '@/lib/db-local';
 
@@ -53,6 +55,9 @@ interface AlumnoBaseRow {
   edad: number;
   sexo: string | null;
   estado: string | null;
+  nivel_alerta?: string | null;
+  suspendido_hasta?: string | null;
+  observaciones?: string | null;
 }
 
 interface FtsAlumnoRow extends AlumnoBaseRow {
@@ -73,6 +78,9 @@ interface RegistroCandidate {
   edad: number;
   sexo: 'H' | 'M' | null;
   estado: string;
+  nivel_alerta?: string | null;
+  suspendido_hasta?: string | null;
+  observaciones?: string | null;
   totalVisitas: number;
   ultimoIngresoFecha: string | null;
   ultimoIngresoHora: string | null;
@@ -456,6 +464,9 @@ function formatRegistroResponse(
     edad: row.edad,
     sexo: normalizarSexo(row.sexo),
     estado: row.estado ?? 'activo',
+    nivel_alerta: normalizarNivelAlerta(row.nivel_alerta),
+    suspendido_hasta: row.suspendido_hasta ?? null,
+    observaciones: row.observaciones ?? null,
     totalVisitas: metrics?.totalVisitas ?? 0,
     ultimoIngresoFecha: metrics?.ultimoIngresoFecha ?? null,
     ultimoIngresoHora: metrics?.ultimoIngresoHora ?? null,
@@ -558,7 +569,8 @@ async function handleEmptyQuery(
       totalAlumnosPromise,
       totalVisitasPromise,
       db.all<AlumnoBaseRow>(sql`
-        SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado
+        SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado,
+               a.nivel_alerta, a.suspendido_hasta, a.observaciones
         FROM alumnos a
         ${whereAlumnosSql}
         ORDER BY ${orderBySql}
@@ -593,6 +605,9 @@ async function handleEmptyQuery(
         a.edad,
         a.sexo,
         a.estado,
+        a.nivel_alerta,
+        a.suspendido_hasta,
+        a.observaciones,
         COALESCE(agg.totalVisitas, 0) AS totalVisitas,
         last_a.entrada AS ultimoIngresoHora,
         last_a.espacio_nombre AS ultimoEspacioNombre,
@@ -649,6 +664,9 @@ async function runFuzzyOrLocalFallback(
       edad: schema.alumnos.edad,
       sexo: schema.alumnos.sexo,
       estado: schema.alumnos.estado,
+      nivel_alerta: schema.alumnos.nivelAlerta,
+      suspendido_hasta: schema.alumnos.suspendidoHasta,
+      observaciones: schema.alumnos.observaciones,
     })
     .from(schema.alumnos)
     .where(
@@ -753,6 +771,9 @@ async function runFuzzyOrLocalFallback(
         edad: c.row.edad,
         sexo: normalizarSexo(c.row.sexo),
         estado: c.row.estado ?? 'activo',
+        nivel_alerta: c.row.nivel_alerta ?? null,
+        suspendido_hasta: c.row.suspendido_hasta ?? null,
+        observaciones: c.row.observaciones ?? null,
         totalVisitas,
         ultimoIngresoFecha: metrics?.ultimoIngresoFecha ?? null,
         ultimoIngresoHora: metrics?.ultimoIngresoHora ?? null,
@@ -782,6 +803,9 @@ async function runFuzzyOrLocalFallback(
     edad: c.row.edad,
     sexo: normalizarSexo(c.row.sexo),
     estado: c.row.estado ?? 'activo',
+    nivel_alerta: c.row.nivel_alerta ?? null,
+    suspendido_hasta: c.row.suspendido_hasta ?? null,
+    observaciones: c.row.observaciones ?? null,
     totalVisitas: 0,
     ultimoIngresoFecha: null,
     ultimoIngresoHora: null,
@@ -869,6 +893,7 @@ export async function GET(req: NextRequest) {
     await Promise.all([
       ensureAsistenciasEspacioColumns(db),
       ensureAlumnosSexoColumn(db),
+      ensureAlumnosSemaforoColumns(db),
     ]);
 
     if (!hasQuery) {
@@ -904,6 +929,7 @@ export async function GET(req: NextRequest) {
           estadoFiltro !== 'todos'
             ? await db.all<FtsAlumnoRow>(sql`
                 SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado,
+                       a.nivel_alerta, a.suspendido_hasta, a.observaciones,
                        bm25(alumnos_fts, 10.0, 10.0, 2.0) AS fts_score
                 FROM alumnos_fts
                 JOIN alumnos a ON a.id = alumnos_fts.rowid
@@ -913,6 +939,7 @@ export async function GET(req: NextRequest) {
               `)
             : await db.all<FtsAlumnoRow>(sql`
                 SELECT a.id, a.rut, a.nombre, a.edad, a.sexo, a.estado,
+                       a.nivel_alerta, a.suspendido_hasta, a.observaciones,
                        bm25(alumnos_fts, 10.0, 10.0, 2.0) AS fts_score
                 FROM alumnos_fts
                 JOIN alumnos a ON a.id = alumnos_fts.rowid
@@ -972,6 +999,9 @@ export async function GET(req: NextRequest) {
               a.edad,
               a.sexo,
               a.estado,
+              a.nivel_alerta,
+              a.suspendido_hasta,
+              a.observaciones,
               COALESCE(agg.totalVisitas, 0) AS totalVisitas,
               last_a.entrada AS ultimoIngresoHora,
               last_a.espacio_nombre AS ultimoEspacioNombre,
@@ -1032,6 +1062,9 @@ export async function GET(req: NextRequest) {
             edad: row.edad,
             sexo: normalizarSexo(row.sexo),
             estado: row.estado ?? 'activo',
+            nivel_alerta: row.nivel_alerta ?? null,
+            suspendido_hasta: row.suspendido_hasta ?? null,
+            observaciones: row.observaciones ?? null,
             totalVisitas: metrics?.totalVisitas ?? 0,
             ultimoIngresoFecha: metrics?.ultimoIngresoFecha ?? null,
             ultimoIngresoHora: metrics?.ultimoIngresoHora ?? null,

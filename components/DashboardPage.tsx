@@ -643,6 +643,13 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
       if (e.key === 'F2' || (e.altKey && e.key.toLowerCase() === 'n')) {
         e.preventDefault();
+        const turnoCerradoActual = Boolean(turno.ingresoCerrado || turno.estado === 'cerrado');
+        const puedeAbrir = !turnoCerradoActual || Boolean(turno.siguienteTurnoDisponible);
+        if (!puedeAbrir || loadingSiguienteTurno) return;
+        if (turnoCerradoActual && turno.siguienteTurnoDisponible) {
+          void abrirIngresoSiguienteTurno();
+          return;
+        }
         setQuickEntryTargetTurno(null);
         setQuickEntryTurnoInicio('');
         setQuickEntryOpen(true);
@@ -650,7 +657,15 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canManageAttendance, editing]);
+  }, [
+    abrirIngresoSiguienteTurno,
+    canManageAttendance,
+    editing,
+    loadingSiguienteTurno,
+    turno.estado,
+    turno.ingresoCerrado,
+    turno.siguienteTurnoDisponible,
+  ]);
 
   const abrirModalEditar = (row: AsistenciaRow) => {
     if (!canManageAttendance) return;
@@ -932,27 +947,44 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 <span>Actualizar</span>
               </button>
 
-              {canManageAttendance && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickEntryTargetTurno(null);
-                    setQuickEntryTurnoInicio('');
-                    setQuickEntryOpen(true);
-                  }}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer"
-                  title="Abrir Ingreso Rápido (F2 o Alt+N)"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                  </svg>
-                  <span className="hidden xs:inline sm:inline">Ingreso Rápido</span>
-                  <span className="sm:hidden">Ingreso</span>
-                  <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white/15 rounded">
-                    F2
-                  </kbd>
-                </button>
-              )}
+              {canManageAttendance && (() => {
+                const puedeAbrirIngresoRapido =
+                  !ingresoTurnoCerrado || Boolean(turno.siguienteTurnoDisponible);
+                const tituloIngresoRapido = !puedeAbrirIngresoRapido
+                  ? turno.siguienteTurno?.habilitadoDesde
+                    ? `Se habilita a las ${turno.siguienteTurno.habilitadoDesde} (15 min antes del próximo turno)`
+                    : 'Sin turnos disponibles para ingreso'
+                  : ingresoTurnoCerrado && turno.siguienteTurnoDisponible
+                    ? `Abrir Ingreso Rápido para próximo turno ${turno.siguienteTurno?.horaInicio ?? ''} (F2 o Alt+N)`
+                    : 'Abrir Ingreso Rápido (F2 o Alt+N)';
+
+                return (
+                  <button
+                    type="button"
+                    disabled={!puedeAbrirIngresoRapido || loadingSiguienteTurno}
+                    onClick={() => {
+                      if (ingresoTurnoCerrado && turno.siguienteTurnoDisponible) {
+                        void abrirIngresoSiguienteTurno();
+                        return;
+                      }
+                      setQuickEntryTargetTurno(null);
+                      setQuickEntryTurnoInicio('');
+                      setQuickEntryOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium text-xs sm:text-sm transition shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                    title={tituloIngresoRapido}
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                    <span className="hidden xs:inline sm:inline">Ingreso Rápido</span>
+                    <span className="sm:hidden">Ingreso</span>
+                    <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white/15 rounded">
+                      F2
+                    </kbd>
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </header>
@@ -1423,9 +1455,20 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                           type="button"
                           onClick={() => void abrirIngresoSiguienteTurno()}
                           disabled={!turno.siguienteTurnoDisponible || espacioNoOperativo || loadingSiguienteTurno}
-                          className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                          title={
+                            espacioNoOperativo
+                              ? 'Elige una sala operativa para registrar'
+                              : turno.siguienteTurnoDisponible
+                                ? `Registrar en el turno ${turno.siguienteTurno.horaInicio}–${turno.siguienteTurno.horaFin}`
+                                : `Se habilita a las ${turno.siguienteTurno.habilitadoDesde} (15 min antes del inicio del turno)`
+                          }
+                          className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                         >
-                          {loadingSiguienteTurno ? 'Cargando…' : 'Registrar'}
+                          {loadingSiguienteTurno
+                            ? 'Cargando…'
+                            : !turno.siguienteTurnoDisponible
+                              ? `Abre ${turno.siguienteTurno.habilitadoDesde}`
+                              : 'Registrar'}
                         </button>
                       )}
                     </>

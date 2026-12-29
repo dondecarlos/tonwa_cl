@@ -3,8 +3,10 @@ import { desc, eq } from 'drizzle-orm';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getDbAsync, schema } from '@/lib/db';
 import {
+  ensureAlumnosSemaforoColumns,
   ensureAlumnosSexoColumn,
   ensureAsistenciasEspacioColumns,
+  normalizarNivelAlerta,
   normalizarSexo,
 } from '@/lib/db-local';
 import { limpiarRut } from '@/lib/rut';
@@ -58,6 +60,7 @@ export async function GET(
     const db = await getDbAsync();
     await Promise.all([
       ensureAlumnosSexoColumn(db),
+      ensureAlumnosSemaforoColumns(db),
       ensureAsistenciasEspacioColumns(db),
     ]);
 
@@ -69,6 +72,9 @@ export async function GET(
         edad: schema.alumnos.edad,
         sexo: schema.alumnos.sexo,
         estado: schema.alumnos.estado,
+        nivelAlerta: schema.alumnos.nivelAlerta,
+        suspendidoHasta: schema.alumnos.suspendidoHasta,
+        observaciones: schema.alumnos.observaciones,
       })
       .from(schema.alumnos)
       .where(eq(schema.alumnos.rut, rutLimpio))
@@ -148,6 +154,9 @@ export async function GET(
           edad: alumnoRow.edad,
           sexo: normalizarSexo(alumnoRow.sexo),
           estado: alumnoRow.estado ?? 'activo',
+          nivel_alerta: normalizarNivelAlerta(alumnoRow.nivelAlerta),
+          suspendido_hasta: alumnoRow.suspendidoHasta ?? null,
+          observaciones: alumnoRow.observaciones ?? null,
         },
         resumen: {
           totalVisitas,
