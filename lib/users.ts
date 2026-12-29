@@ -40,28 +40,31 @@ const globalForUsers = globalThis as unknown as { __tonwaUsersMemoryStore?: User
 function getMemoryUsers(): UsersMemoryStore {
   if (!globalForUsers.__tonwaUsersMemoryStore) {
     const now = new Date().toISOString();
+    const isDev = process.env.NODE_ENV === 'development';
     globalForUsers.__tonwaUsersMemoryStore = {
-      usuarios: [
-        {
-          id: 1,
-          usuario: 'digitador',
-          nombre: 'Digitador Sala',
-          password_hash: '',
-          rol: 'digitador',
-          activo: 1,
-          created_at: now,
-        },
-        {
-          id: 2,
-          usuario: 'usuario',
-          nombre: 'Usuario Consulta',
-          password_hash: '',
-          rol: 'usuario',
-          activo: 1,
-          created_at: now,
-        },
-      ],
-      nextId: 3,
+      usuarios: isDev
+        ? [
+            {
+              id: 1,
+              usuario: 'digitador',
+              nombre: 'Digitador Sala',
+              password_hash: '',
+              rol: 'digitador',
+              activo: 0,
+              created_at: now,
+            },
+            {
+              id: 2,
+              usuario: 'usuario',
+              nombre: 'Usuario Consulta',
+              password_hash: '',
+              rol: 'usuario',
+              activo: 0,
+              created_at: now,
+            },
+          ]
+        : [],
+      nextId: isDev ? 3 : 1,
     };
   }
   return globalForUsers.__tonwaUsersMemoryStore;
