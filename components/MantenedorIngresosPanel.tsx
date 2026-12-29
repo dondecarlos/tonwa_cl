@@ -790,7 +790,7 @@ export default function MantenedorIngresosPanel({
                     onClick={() => handleSort('fecha')}
                     className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Fecha / Turno</span>
+                    <span>TURNO</span>
                     <SortIcon active={sortKey === 'fecha'} dir={sortDir} />
                   </button>
                 </th>
@@ -809,7 +809,7 @@ export default function MantenedorIngresosPanel({
                     onClick={() => handleSort('espacio')}
                     className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Espacio</span>
+                    <span>ESPACIO</span>
                     <SortIcon active={sortKey === 'espacio'} dir={sortDir} />
                   </button>
                 </th>
@@ -831,50 +831,12 @@ export default function MantenedorIngresosPanel({
                     onClick={() => handleSort('nombre')}
                     className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Nombre</span>
+                    <span>NOMBRE</span>
                     <SortIcon active={sortKey === 'nombre'} dir={sortDir} />
                   </button>
                 </th>
-                <th
-                  aria-sort={
-                    sortKey === 'edad'
-                      ? sortDir === 'asc'
-                        ? 'ascending'
-                        : 'descending'
-                      : 'none'
-                  }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSort('edad')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
-                  >
-                    <span>Edad</span>
-                    <SortIcon active={sortKey === 'edad'} dir={sortDir} />
-                  </button>
-                </th>
-                <th
-                  aria-sort={
-                    sortKey === 'entrada'
-                      ? sortDir === 'asc'
-                        ? 'ascending'
-                        : 'descending'
-                      : 'none'
-                  }
-                  className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSort('entrada')}
-                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
-                  >
-                    <span>Entrada</span>
-                    <SortIcon active={sortKey === 'entrada'} dir={sortDir} />
-                  </button>
-                </th>
                 <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                  Salida
+                  SALIDA
                 </th>
                 <th
                   aria-sort={
@@ -891,7 +853,7 @@ export default function MantenedorIngresosPanel({
                     onClick={() => handleSort('estado')}
                     className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
                   >
-                    <span>Estado</span>
+                    <span>ESTADO</span>
                     <SortIcon active={sortKey === 'estado'} dir={sortDir} />
                   </button>
                 </th>
@@ -906,7 +868,7 @@ export default function MantenedorIngresosPanel({
               {loading ? (
                 <tr>
                   <td
-                    colSpan={canEdit ? 9 : 8}
+                    colSpan={canEdit ? 7 : 6}
                     className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400"
                   >
                     Cargando ingresos...
@@ -915,7 +877,7 @@ export default function MantenedorIngresosPanel({
               ) : sortedIngresos.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canEdit ? 9 : 8}
+                    colSpan={canEdit ? 7 : 6}
                     className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400"
                   >
                     No se encontraron ingresos para los filtros seleccionados.
@@ -967,10 +929,7 @@ export default function MantenedorIngresosPanel({
                       className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                     >
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                          {formatFechaDisplay(row.fecha)}
-                        </div>
-                        <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+                        <div className="text-xs font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                           {turnoTexto}
                         </div>
                       </td>
@@ -980,19 +939,8 @@ export default function MantenedorIngresosPanel({
                       <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {row.rut}
                       </td>
-                      <td className="px-4 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        <div>{row.nombre}</div>
-                        {row.notas && (
-                          <div className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5 max-w-xs truncate">
-                            {row.notas}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                        {row.edad > 0 ? `${row.edad} años` : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {formatHoraDisplay(row.entrada)}
+                      <td className="px-4 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                        {row.nombre}
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                         {countdownActivo ? (
@@ -1033,6 +981,7 @@ export default function MantenedorIngresosPanel({
                                 onClick={() => void handleMarcarSalida(row)}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70 font-medium text-xs transition cursor-pointer disabled:opacity-50"
                                 title="Marcar salida ahora"
+                                aria-label={`Marcar salida de ${row.nombre}`}
                               >
                                 <svg
                                   className="w-4 h-4 shrink-0"
@@ -1048,12 +997,13 @@ export default function MantenedorIngresosPanel({
                                   <polyline points="16 17 21 12 16 7" />
                                   <line x1="21" y1="12" x2="9" y2="12" />
                                 </svg>
-                                <span>{isExiting ? 'Marcando...' : 'Salida'}</span>
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => abrirModalEditar(row)}
+                              aria-label={`Editar ingreso de ${row.nombre}`}
+                              title="Editar"
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
                             >
                               <svg
@@ -1069,7 +1019,6 @@ export default function MantenedorIngresosPanel({
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                               </svg>
-                              <span>Editar</span>
                             </button>
                           </div>
                         </td>
