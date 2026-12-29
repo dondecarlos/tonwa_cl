@@ -617,6 +617,7 @@ export default function MantenedorRegistrosPanel({
   const [fichaSaving, setFichaSaving] = useState<boolean>(false);
   const [fichaError, setFichaError] = useState<string | null>(null);
   const [fichaSuccess, setFichaSuccess] = useState<string | null>(null);
+  const [fichaExporting, setFichaExporting] = useState<'xls' | 'pdf' | null>(null);
 
   const [deletingRow, setDeletingRow] = useState<RegistroRow | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
@@ -1031,6 +1032,167 @@ export default function MantenedorRegistrosPanel({
     setFichaObservaciones(row.observaciones ?? '');
     setFichaError(null);
     setFichaSuccess(null);
+  }
+
+  async function obtenerHistorialCompletoParaExportar(rut: string): Promise<KardexHistorialItem[]> {
+    try {
+      const res = await fetch(
+        `/api/registros/${encodeURIComponent(rut)}/historial?page=1&pageSize=50`
+      );
+      if (!res.ok) return kardexHistorial;
+      const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const rawItems = Array.isArray(payload?.historial) ? payload.historial : [];
+      if (rawItems.length === 0) return kardexHistorial;
+      return rawItems.map((item, idx) =>
+        normalizeKardexItem((item ?? {}) as Record<string, unknown>, idx)
+      );
+    } catch {
+      return kardexHistorial;
+    }
+  }
+
+  async function handleExportarFichaExcel() {
+    if (!kardexRow || fichaExporting) return;
+    setFichaExporting('xls');
+    try {
+      const persona = kardexPersona ?? kardexRow;
+      const allItems = await obtenerHistorialCompletoParaExportar(persona.rut);
+      const hoyChile = obtenerFechaHoraChile().fecha;
+      const rows = kardexSoloHoy
+        ? allItems.filter((item) => item.fecha === hoyChile)
+        : allItems;
+
+      const esc = (v: string | number | null | undefined) =>
+        String(v ?? '—')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const sexoLabel =
+        fichaSexo === 'H' ? 'Hombre' : fichaSexo === 'M' ? 'Mujer' : 'Sin definir';
+      const semaforoLabel = SEMAFORO_META[fichaNivelAlerta].label;
+
+      const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8" /></head>
+<body>
+  <table border="1">
+    <tr><th colspan="6" style="background:#059669;color:#ffffff;font-size:14px;">FICHA DE PERSONA — TONWA GYM</th></tr>
+    <tr><td><b>ID</b></td><td>${esc(persona.id)}</td><td><b>RUT</b></td><td>${esc(persona.rut)}</td><td><b>ESTADO</b></td><td>${esc(fichaEstado)}</td></tr>
+    <tr><td><b>NOMBRE</b></td><td colspan="3">${esc(fichaNombre || persona.nombre)}</td><td><b>EDAD / SEXO</b></td><td>${esc(fichaEdad || persona.edad)} / ${esc(sexoLabel)}</td></tr>
+    <tr><td><b>ACCESO (SEMÁFORO)</b></td><td>${esc(semaforoLabel)}</td><td><b>SUSPENDIDO HASTA</b></td><td>${esc(fichaSuspendidoHasta || '—')}</td><td><b>TOTAL VISITAS</b></td><td>${esc(kardexKpis?.totalVisitas ?? persona.visitas)}</td></tr>
+    <tr><td><b>OBSERVACIONES</b></td><td colspan="5">${esc(fichaObservaciones || '—')}</td></tr>
+    <tr><td colspan="6"></td></tr>
+    <tr style="background:#f4f4f5;font-weight:bold;">
+      <th>FECHA</th>
+      <th>TURNO</th>
+      <th>ESPACIO / CLASE</th>
+      <th>SALIDA</th>
+      <th>ESTADO</th>
+      <th>NOTAS</th>
+    </tr>
+    ${
+      rows.length === 0
+        ? '<tr><td colspan="6">Sin visitas registradas para el filtro seleccionado.</td></tr>'
+        : rows
+            .map(
+              (item) =>
+                `<tr><td>${esc(item.fecha ? formatFechaDisplay(item.fecha) : '—')}</td><td>${esc(item.turno || '—')}</td><td>${esc(item.espacioNombre || '—')}${item.clase ? ` · ${esc(item.clase)}` : ''}</td><td>${esc(formatHoraDisplay(item.salida))}</td><td>${esc(getAsistenciaEstadoMeta(item.estado).label)}</td><td>${esc(item.notas || '—')}</td></tr>`
+            )
+            .join('')
+    }
+  </table>
+</body>
+</html>`;
+
+      const blob = new Blob([`\uFEFF${html}`], {
+        type: 'application/vnd.ms-excel;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeRut = persona.rut.replace(/[^0-9A-Za-z-]/g, '');
+      a.href = url;
+      a.download = `ficha-${safeRut || 'persona'}-${hoyChile}.xls`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } finally {
+      setFichaExporting(null);
+    }
+  }
+
+  async function handleExportarFichaPdf() {
+    if (!kardexRow || fichaExporting) return;
+    setFichaExporting('pdf');
+    try {
+      const persona = kardexPersona ?? kardexRow;
+      const allItems = await obtenerHistorialCompletoParaExportar(persona.rut);
+      const hoyChile = obtenerFechaHoraChile().fecha;
+      const rows = kardexSoloHoy
+        ? allItems.filter((item) => item.fecha === hoyChile)
+        : allItems;
+
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      doc.setFontSize(14);
+      doc.text('Ficha de Persona — Tonwa Gym', 14, 16);
+
+      doc.setFontSize(9.5);
+      const sexoLabel =
+        fichaSexo === 'H' ? 'Hombre' : fichaSexo === 'M' ? 'Mujer' : 'Sin definir';
+      doc.text(`ID: ${persona.id ?? '—'}   |   RUT: ${persona.rut}`, 14, 24);
+      doc.text(`Nombre: ${fichaNombre || persona.nombre}`, 14, 30);
+      doc.text(
+        `Edad: ${fichaEdad || persona.edad}   |   Sexo: ${sexoLabel}   |   Estado: ${fichaEstado}`,
+        14,
+        36
+      );
+      doc.text(
+        `Acceso: ${SEMAFORO_META[fichaNivelAlerta].label}${
+          fichaSuspendidoHasta ? ` (hasta ${formatFechaDisplay(fichaSuspendidoHasta)})` : ''
+        }`,
+        14,
+        42
+      );
+      doc.text(
+        `Total Visitas: ${kardexKpis?.totalVisitas ?? persona.visitas}   |   Salas Visitadas: ${
+          kardexKpis?.salasVisitadas ?? 0
+        }   |   Sala Frecuente: ${kardexKpis?.salaFrecuente || '—'}`,
+        14,
+        48
+      );
+      if (fichaObservaciones.trim()) {
+        doc.text(`Observaciones: ${fichaObservaciones.trim().slice(0, 120)}`, 14, 54);
+      }
+
+      autoTable(doc, {
+        startY: fichaObservaciones.trim() ? 60 : 54,
+        head: [['FECHA', 'TURNO', 'ESPACIO / CLASE', 'SALIDA', 'ESTADO', 'NOTAS']],
+        body:
+          rows.length === 0
+            ? [['—', 'Sin visitas para el filtro seleccionado', '—', '—', '—', '—']]
+            : rows.map((item) => [
+                item.fecha ? formatFechaDisplay(item.fecha) : '—',
+                item.turno || '—',
+                `${item.espacioNombre || '—'}${item.clase ? ` · ${item.clase}` : ''}`,
+                formatHoraDisplay(item.salida),
+                getAsistenciaEstadoMeta(item.estado).label,
+                item.notas || '—',
+              ]),
+        styles: { fontSize: 8.5, cellPadding: 2 },
+        headStyles: { fillColor: [5, 150, 105], textColor: 255 },
+      });
+
+      const safeRut = persona.rut.replace(/[^0-9A-Za-z-]/g, '');
+      doc.save(`ficha-${safeRut || 'persona'}-${hoyChile}.pdf`);
+    } finally {
+      setFichaExporting(null);
+    }
   }
 
   async function handleGuardarFicha(e: FormEvent<HTMLFormElement>) {
@@ -1984,26 +2146,83 @@ export default function MantenedorRegistrosPanel({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setKardexRow(null)}
-                aria-label="Cerrar ficha de persona"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
-              >
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.75}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={fichaExporting !== null}
+                  onClick={() => void handleExportarFichaExcel()}
+                  title="Exportar ficha a Excel (.xls)"
+                  aria-label="Exportar ficha a Excel"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer disabled:opacity-50"
                 >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+                  <svg
+                    className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="8" y1="13" x2="16" y2="13" />
+                    <line x1="8" y1="17" x2="16" y2="17" />
+                  </svg>
+                  <span className="hidden sm:inline">
+                    {fichaExporting === 'xls' ? 'Exportando…' : 'Excel (.xls)'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={fichaExporting !== null}
+                  onClick={() => void handleExportarFichaPdf()}
+                  title="Exportar ficha a PDF (.pdf)"
+                  aria-label="Exportar ficha a PDF"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                >
+                  <svg
+                    className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <path d="M9 15h6" />
+                  </svg>
+                  <span className="hidden sm:inline">
+                    {fichaExporting === 'pdf' ? 'Generando…' : 'PDF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setKardexRow(null)}
+                  aria-label="Cerrar ficha de persona"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             {/* Contenido scrolleable */}
