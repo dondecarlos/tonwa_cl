@@ -69,3 +69,4 @@ log-console/
 playwright-report/
 test-results/
 qa/
+qa/.auth/

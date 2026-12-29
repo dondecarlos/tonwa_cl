@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { validarRut } from '@/lib/rut';
 import { obtenerFechaChileHoy } from '@/lib/chile-time';
+import { accesoBloqueadoPorSemaforo } from '@/lib/semaforo-acceso';
 import { listarEspacios, obtenerEspacioPorId } from '@/lib/espacios';
 import {
   actualizarAsistencia,
@@ -285,6 +286,18 @@ export async function POST(req: NextRequest) {
       }
 
       alumno = await crearAlumno(rutLimpio, nombre.trim(), edadNum, sexoNormalizado);
+    }
+
+    // Semáforo rojo (suspendido): el alumno no puede ingresar mientras la suspensión esté vigente.
+    if (accesoBloqueadoPorSemaforo(alumno, evaluacion.fechaChile)) {
+      return NextResponse.json(
+        {
+          error: `${alumno.nombre} está suspendido y no puede acceder a la sala${
+            alumno.suspendidoHasta ? ` hasta el ${alumno.suspendidoHasta}` : ''
+          }.`,
+        },
+        { status: 403 }
+      );
     }
 
     // Evitar doble presencia simultánea en el mismo turno vigente (sin salida registrada)

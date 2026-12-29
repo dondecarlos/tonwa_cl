@@ -27,6 +27,8 @@ export interface Alumno {
   sexo: SexoAlumno | null;
   estado: string;
   createdAt: string | null;
+  nivelAlerta?: 'verde' | 'amarillo' | 'rojo';
+  suspendidoHasta?: string | null;
 }
 
 export interface Turno {
@@ -281,7 +283,7 @@ function getMemoryStore(): MemoryStore {
 export async function buscarAlumnoPorRut(rut: string): Promise<Alumno | null> {
   const db = await getD1();
   if (db) {
-    await ensureAlumnosSexoColumn(db);
+    await Promise.all([ensureAlumnosSexoColumn(db), ensureAlumnosSemaforoColumns(db)]);
     const rows = await db.select().from(alumnos).where(eq(alumnos.rut, rut)).limit(1);
     const row = rows[0];
     if (!row) return null;
@@ -293,6 +295,8 @@ export async function buscarAlumnoPorRut(rut: string): Promise<Alumno | null> {
       sexo: normalizarSexo(row.sexo),
       estado: row.estado ?? 'activo',
       createdAt: row.createdAt,
+      nivelAlerta: normalizarNivelAlerta(row.nivelAlerta),
+      suspendidoHasta: row.suspendidoHasta,
     };
   }
   const store = getMemoryStore();
