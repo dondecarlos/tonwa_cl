@@ -61,7 +61,7 @@ THREAT-MODEL.md
 *.db-shm
 *.db-wal
 *.md
-!README.md
+!/README.md
 docs/
 Carlos/
 WORK/
