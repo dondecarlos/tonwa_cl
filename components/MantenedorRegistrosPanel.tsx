@@ -402,8 +402,12 @@ function extractUltimoIngreso(raw: Record<string, unknown>): string | null {
         ? raw.ultimoIngresoHora.trim()
         : '';
 
+  if (hora && /^\d{4}-\d{2}-\d{2}[T ]/.test(hora)) {
+    return hora;
+  }
   if (fecha && hora) return `${fecha} ${hora}`;
   if (fecha) return fecha;
+  if (hora) return hora;
   return null;
 }
 
