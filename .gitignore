@@ -45,6 +45,24 @@ next-env.d.ts
 dist-cf/
 
 # agentes de IA (personal)
-.claude/settings.local.json
-.claude/worktrees/
+.claude/
+.agents/
+.codex/
+.mcp.json
+.worktreeinclude
+AGENTS.md
+CLAUDE.md
 CLAUDE.local.md
+PROMPT_MAESTRO_CONTINUIDAD_TONWA_GYM.md
+THREAT-MODEL.md
+
+# datos locales, reportes y carpetas personales
+*.db
+*.db-shm
+*.db-wal
+Carlos/
+WORK/
+log-console/
+playwright-report/
+test-results/
+qa/

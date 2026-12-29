@@ -1,1 +1,0 @@
-../../.agents/rules/paleta-visual-estricta.md
