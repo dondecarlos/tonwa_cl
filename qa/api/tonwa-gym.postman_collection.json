@@ -1,0 +1,3742 @@
+{
+  "info": {
+    "name": "Tonwa Gym API (sin sesión)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Verifica que cada ruta de app/api rechace peticiones sin sesión (401) salvo las públicas, y que ninguna responda 5xx. Generada desde app/api/**/route.ts."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /api/actividad-hoy",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/actividad-hoy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "actividad-hoy"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/alumnos/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/alumnos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "alumnos",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/alumnos/1",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/alumnos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "alumnos",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /api/alumnos/1",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/alumnos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "alumnos",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/alumnos/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/alumnos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "alumnos",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/alumnos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/alumnos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "alumnos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/alumnos/validate-rut",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/alumnos/validate-rut",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "alumnos",
+            "validate-rut"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/asistencia",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/asistencia",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "asistencia"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/asistencia",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/asistencia",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "asistencia"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/asistentes/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/asistentes/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "asistentes",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/asistentes/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/asistentes/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "asistentes",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/asistentes",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/asistentes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "asistentes"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/asistentes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/asistentes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "asistentes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/auditoria",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auditoria",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auditoria"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/auth/login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('ruta pública responde sin 5xx', function () { pm.expect(pm.response.code).to.be.below(500); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/auth/logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "logout"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('ruta pública responde sin 5xx', function () { pm.expect(pm.response.code).to.be.below(500); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/auth/register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('ruta pública responde sin 5xx', function () { pm.expect(pm.response.code).to.be.below(500); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/auth/status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "status"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('ruta pública responde sin 5xx', function () { pm.expect(pm.response.code).to.be.below(500); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/bitacora/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/bitacora/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "bitacora",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/bitacora",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/bitacora",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "bitacora"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/bitacora",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/bitacora",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "bitacora"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/calendario-modular",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario-modular",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario-modular"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/calendario-modular",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario-modular",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario-modular"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/calendario-modular",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario-modular",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario-modular"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/calendario-modular",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario-modular",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario-modular"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/calendario/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/calendario/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/calendario/organizar",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario/organizar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario",
+            "organizar"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/calendario",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/calendario",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/calendario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "calendario"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/correo-estado",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/correo-estado",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "correo-estado"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/correo-estado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/correo-estado",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "correo-estado"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/correo-estado",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/correo-estado",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "correo-estado"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/correos-recibidos",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/correos-recibidos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "correos-recibidos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/correos-recibidos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/correos-recibidos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "correos-recibidos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /api/correos-recibidos",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/correos-recibidos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "correos-recibidos"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/dashboard-stats",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard-stats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dashboard-stats"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/debug/env",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/debug/env",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "debug",
+            "env"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/dias-especiales/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/dias-especiales/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dias-especiales",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/dias-especiales/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/dias-especiales/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dias-especiales",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/dias-especiales",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/dias-especiales",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dias-especiales"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/dias-especiales",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/dias-especiales",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dias-especiales"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/espacios/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/espacios/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/espacios",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/espacios",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/espacios/tipos/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios/tipos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios",
+            "tipos",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /api/espacios/tipos/1",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios/tipos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios",
+            "tipos",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/espacios/tipos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios/tipos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios",
+            "tipos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/espacios/tipos",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/espacios/tipos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "espacios",
+            "tipos"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/ingresos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ingresos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ingresos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/inventario/config",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario/config",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario",
+            "config"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/inventario/config",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario/config",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario",
+            "config"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/inventario/config",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario/config",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario",
+            "config"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/inventario",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/inventario",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/inventario",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/inventario",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/inventario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "inventario"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/mantenimiento",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/mantenimiento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "mantenimiento"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/mantenimiento",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/mantenimiento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "mantenimiento"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/mantenimiento",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/mantenimiento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "mantenimiento"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/mantenimiento",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/mantenimiento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "mantenimiento"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/monitoreo-diario",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/monitoreo-diario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "monitoreo-diario"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/parametros",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/parametros",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "parametros"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/parametros",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/parametros",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "parametros"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/registros/1/historial",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/registros/1/historial",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "registros",
+            "1",
+            "historial"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/registros",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/registros",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "registros"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/reportes",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reportes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reportes"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/reservas-espacios/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas-espacios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas-espacios",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /api/reservas-espacios/1",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas-espacios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas-espacios",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/reservas-espacios/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas-espacios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas-espacios",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/reservas-espacios",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas-espacios",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas-espacios"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/reservas-espacios",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas-espacios",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas-espacios"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/reservas",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/reservas",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservas"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/responsables",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/responsables",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "responsables"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/responsables",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/responsables",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "responsables"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/responsables",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/responsables",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "responsables"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/responsables",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/responsables",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "responsables"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/roles-permisos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/roles-permisos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "roles-permisos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/roles-permisos",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/roles-permisos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "roles-permisos"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /api/tickets/1",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/tickets",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/tickets",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/tipos-uso-reserva",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tipos-uso-reserva",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tipos-uso-reserva"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/tipos-uso-reserva",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tipos-uso-reserva",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tipos-uso-reserva"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/turnos-laborales/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/turnos-laborales/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "turnos-laborales",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /api/turnos-laborales/1",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/turnos-laborales/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "turnos-laborales",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/turnos-laborales/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/turnos-laborales/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "turnos-laborales",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/turnos-laborales",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/turnos-laborales",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "turnos-laborales"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/turnos-laborales",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/turnos-laborales",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "turnos-laborales"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/usuarios/1",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/usuarios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "usuarios",
+            "1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/usuarios/1",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/usuarios/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "usuarios",
+            "1"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/usuarios",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/usuarios",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "usuarios"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /api/usuarios",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/usuarios",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "usuarios"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('sin sesión responde 401', function () { pm.expect(pm.response.code).to.eql(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /api/version",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/version",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "version"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('sin errores de servidor (no 5xx)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+              "pm.test('ruta pública responde sin 5xx', function () { pm.expect(pm.response.code).to.be.below(500); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

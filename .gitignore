@@ -68,5 +68,8 @@ WORK/
 log-console/
 playwright-report/
 test-results/
-qa/
+# Pruebas QA versionadas; solo se ignoran sesiones y entornos generados
 qa/.auth/
+qa/api/environments/*.env.json
+qa/config/test-config.json
+qa/results.json

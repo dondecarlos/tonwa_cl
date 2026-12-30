@@ -519,6 +519,145 @@ export default function MantenedorIngresosPanel({
     }
   }
 
+  type FilaVista = {
+    row: IngresoRow;
+    turnoTexto: string;
+    espacioLabel: string;
+    salidaDisplay: string;
+    countdownActivo: { label: string; mins: number } | null;
+    estadoMeta: { label: string; badgeClass: string; dotClass: string };
+    puedeMarcarSalida: boolean;
+  };
+
+  function calcularFila(row: IngresoRow): FilaVista {
+    const turnoFinalizado = isTurnoFinalizado(row);
+    const salidaHHMM = row.salida ? formatHoraDisplay(row.salida) : '';
+    const salidaYaOcurrio =
+      Boolean(row.salida) &&
+      (row.fecha < hoyChile ||
+        (row.fecha === hoyChile && /^\d{2}:\d{2}$/.test(salidaHHMM) && salidaHHMM <= horaChile));
+    const isPresenteFinalizado =
+      row.estado === 'presente' && (salidaYaOcurrio || turnoFinalizado);
+    const estadoMeta = isPresenteFinalizado
+      ? {
+          label: 'Finalizado',
+          badgeClass:
+            'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
+          dotClass: 'bg-zinc-400 dark:bg-zinc-500',
+        }
+      : row.estado === 'presente'
+      ? {
+          label: 'En curso',
+          badgeClass:
+            'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
+          dotClass: 'bg-emerald-500',
+        }
+      : ESTADO_META[row.estado];
+    return {
+      row,
+      turnoTexto:
+        row.horaInicio && row.horaFin
+          ? `${row.horaInicio}–${row.horaFin}`
+          : row.horaInicio || '—',
+      espacioLabel: getEspacioLabel(row),
+      salidaDisplay: isPresenteFinalizado
+        ? formatHoraDisplay(row.salida || row.horaFin || null)
+        : '—',
+      countdownActivo:
+        row.estado === 'presente' && !isPresenteFinalizado ? getCountdownParaTurno(row) : null,
+      estadoMeta,
+      puedeMarcarSalida: row.estado === 'presente' && !salidaYaOcurrio && !turnoFinalizado,
+    };
+  }
+
+  const filasVista = sortedIngresos.map(calcularFila);
+
+  function renderSalida({ row, countdownActivo, salidaDisplay }: FilaVista) {
+    if (!countdownActivo) return salidaDisplay;
+    return (
+      <span
+        title={`Finaliza automáticamente a las ${row.horaFin}`}
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${
+          countdownActivo.mins < 15
+            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'
+            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+        }`}
+      >
+        <span
+          className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+            countdownActivo.mins < 15 ? 'bg-amber-500' : 'bg-emerald-500'
+          }`}
+        />
+        {countdownActivo.label}
+      </span>
+    );
+  }
+
+  function renderAcciones({ row, puedeMarcarSalida }: FilaVista) {
+    const isExiting = exitingId === row.id;
+    return (
+      <div className="inline-flex items-center justify-end gap-1.5">
+        {puedeMarcarSalida && (
+          <button
+            type="button"
+            disabled={isExiting}
+            onClick={() => void handleMarcarSalida(row)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70 font-medium text-xs transition cursor-pointer disabled:opacity-50"
+            title="Marcar salida ahora"
+            aria-label={`Marcar salida de ${row.nombre}`}
+          >
+            <svg
+              className="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => abrirModalEditar(row)}
+          aria-label={`Editar ingreso de ${row.nombre}`}
+          title="Editar"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
+        >
+          <svg
+            className="w-4 h-4 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
+        </button>
+      </div>
+    );
+  }
+
+  function renderEstado({ estadoMeta }: FilaVista) {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoMeta.badgeClass}`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`} />
+        {estadoMeta.label}
+      </span>
+    );
+  }
+
   const isHoySelected = fechaFiltro === hoyChile;
   const isTodasSelected = fechaFiltro === 'todas' || fechaFiltro === '';
 
@@ -771,7 +910,7 @@ export default function MantenedorIngresosPanel({
 
       {/* Tabla responsiva */}
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full min-w-[820px] text-left border-collapse">
             <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800">
               <tr>
@@ -884,151 +1023,87 @@ export default function MantenedorIngresosPanel({
                   </td>
                 </tr>
               ) : (
-                sortedIngresos.map((row) => {
-                  const turnoFinalizado = isTurnoFinalizado(row);
-                  const salidaHHMM = row.salida ? formatHoraDisplay(row.salida) : '';
-                  const salidaYaOcurrio =
-                    Boolean(row.salida) &&
-                    (row.fecha < hoyChile ||
-                      (row.fecha === hoyChile && /^\d{2}:\d{2}$/.test(salidaHHMM) && salidaHHMM <= horaChile));
-                  const isPresenteFinalizado =
-                    row.estado === 'presente' && (salidaYaOcurrio || turnoFinalizado);
-                  const estadoMeta = isPresenteFinalizado
-                    ? {
-                        label: 'Finalizado',
-                        badgeClass:
-                          'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700',
-                        dotClass: 'bg-zinc-400 dark:bg-zinc-500',
-                      }
-                    : row.estado === 'presente'
-                    ? {
-                        label: 'En curso',
-                        badgeClass:
-                          'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60',
-                        dotClass: 'bg-emerald-500',
-                      }
-                    : ESTADO_META[row.estado];
-                  const salidaDisplay = isPresenteFinalizado
-                    ? formatHoraDisplay(row.salida || row.horaFin || null)
-                    : '—';
-                  const countdownActivo =
-                    row.estado === 'presente' && !isPresenteFinalizado
-                      ? getCountdownParaTurno(row)
-                      : null;
-                  const puedeMarcarSalida =
-                    row.estado === 'presente' && !salidaYaOcurrio && !turnoFinalizado;
-                  const isExiting = exitingId === row.id;
-                  const turnoTexto =
-                    row.horaInicio && row.horaFin
-                      ? `${row.horaInicio}–${row.horaFin}`
-                      : row.horaInicio || '—';
-
-                  return (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-                    >
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="text-xs font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                          {turnoTexto}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 whitespace-nowrap">
-                        {getEspacioLabel(row)}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {row.rut}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
-                        {row.nombre}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                        {countdownActivo ? (
-                          <span
-                            title={`Finaliza automáticamente a las ${row.horaFin}`}
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums border ${
-                              countdownActivo.mins < 15
-                                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'
-                                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full animate-pulse ${
-                                countdownActivo.mins < 15 ? 'bg-amber-500' : 'bg-emerald-500'
-                              }`}
-                            />
-                            {countdownActivo.label}
-                          </span>
-                        ) : (
-                          salidaDisplay
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase tracking-wider border ${estadoMeta.badgeClass}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${estadoMeta.dotClass}`} />
-                          {estadoMeta.label}
-                        </span>
-                      </td>
-                      {canEdit && (
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {puedeMarcarSalida && (
-                              <button
-                                type="button"
-                                disabled={isExiting}
-                                onClick={() => void handleMarcarSalida(row)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70 font-medium text-xs transition cursor-pointer disabled:opacity-50"
-                                title="Marcar salida ahora"
-                                aria-label={`Marcar salida de ${row.nombre}`}
-                              >
-                                <svg
-                                  className="w-4 h-4 shrink-0"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth={1.75}
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                                  <polyline points="16 17 21 12 16 7" />
-                                  <line x1="21" y1="12" x2="9" y2="12" />
-                                </svg>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => abrirModalEditar(row)}
-                              aria-label={`Editar ingreso de ${row.nombre}`}
-                              title="Editar"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-medium text-xs transition cursor-pointer"
-                            >
-                              <svg
-                                className="w-4 h-4 shrink-0"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth={1.75}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
-                              >
-                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                              </svg>
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
+                filasVista.map((fila) => (
+                  <tr
+                    key={fila.row.id}
+                    className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+                  >
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="text-xs font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        {fila.turnoTexto}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 whitespace-nowrap">
+                      {fila.espacioLabel}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                      {fila.row.rut}
+                    </td>
+                    <td className="px-4 py-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                      {fila.row.nombre}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs sm:text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                      {renderSalida(fila)}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">{renderEstado(fila)}</td>
+                    {canEdit && (
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">{renderAcciones(fila)}</td>
+                    )}
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Vista de tarjetas (móvil y tablet): sin desplazamiento horizontal */}
+        <div className="lg:hidden">
+          {loading ? (
+            <p className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              Cargando ingresos...
+            </p>
+          ) : sortedIngresos.length === 0 ? (
+            <p className="px-5 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              No se encontraron ingresos para los filtros seleccionados.
+            </p>
+          ) : (
+            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+              {filasVista.map((fila) => (
+                <li key={fila.row.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 break-words">
+                        {fila.row.nombre}
+                      </p>
+                      <p className="text-xs font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                        {fila.row.rut}
+                      </p>
+                    </div>
+                    {renderEstado(fila)}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                    <div>
+                      <dt className="text-zinc-500 dark:text-zinc-400">Turno</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        {fila.turnoTexto}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-500 dark:text-zinc-400">Espacio</dt>
+                      <dd className="text-zinc-800 dark:text-zinc-200 break-words">{fila.espacioLabel}</dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="text-zinc-500 dark:text-zinc-400">Salida</dt>
+                      <dd className="mt-0.5 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
+                        {renderSalida(fila)}
+                      </dd>
+                    </div>
+                  </dl>
+                  {canEdit && <div className="flex justify-end">{renderAcciones(fila)}</div>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

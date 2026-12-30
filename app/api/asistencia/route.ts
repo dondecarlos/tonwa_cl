@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withApi, requireSession, ValidationError } from '@/lib/api-errors';
 import { registrarEntrada, registrarSalida, listarAsistencia, obtenerStats } from '@/lib/asistencia';
+import { buscarAlumnoPorRut } from '@/lib/db-local';
+import { obtenerFechaChileHoy } from '@/lib/chile-time';
+import { accesoBloqueadoPorSemaforo } from '@/lib/semaforo-acceso';
 
 export const GET = withApi(async (req: NextRequest) => {
   await requireSession(req, ['administrador', 'digitador']);
@@ -30,6 +33,13 @@ export const POST = withApi(async (req: NextRequest) => {
   if (accion === 'entrada') {
     if (!espacio_id || !persona_nombre || !rut) {
       throw new ValidationError('Faltan campos: espacio_id, persona_nombre, rut');
+    }
+    const alumno = await buscarAlumnoPorRut(rut);
+    if (alumno && accesoBloqueadoPorSemaforo(alumno, obtenerFechaChileHoy())) {
+      return NextResponse.json(
+        { error: `${alumno.nombre} está suspendido y no puede acceder a la sala.` },
+        { status: 403 }
+      );
     }
     const registro = await registrarEntrada({ espacio_id, persona_nombre, rut });
     return NextResponse.json({ success: true, registro }, { status: 201 });
