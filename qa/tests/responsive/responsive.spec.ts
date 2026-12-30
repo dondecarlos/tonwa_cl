@@ -26,11 +26,11 @@ async function abrirMenu(page: Page) {
   if (await abrir.isVisible().catch(() => false)) await abrir.click();
 }
 
-async function irAMantenedor(page: Page, nombre: string) {
+async function irAMantenedor(page: Page, etiqueta: string) {
   await abrirMenu(page);
   const grupo = page.getByRole('button', { name: /^Control de Asistencia\b/ }).first();
   await expect(grupo).toBeVisible({ timeout: 10000 });
-  const item = page.getByRole('button', { name: nombre, exact: true });
+  const item = page.getByRole('button', { name: etiqueta, exact: true });
   // Solo se abre el grupo si está cerrado (aria-expanded); no se alterna a ciegas.
   if ((await grupo.getAttribute('aria-expanded')) !== 'true') await grupo.click();
   await expect(item).toBeVisible({ timeout: 10000 });
@@ -51,15 +51,15 @@ for (const vp of VIEWPORTS) {
 
     test('Mantenedor de Ingresos sin desborde', async ({ page }) => {
       await login(page);
-      await irAMantenedor(page, 'Mantenedor de Ingresos');
-      await expect(page.getByRole('heading', { name: 'Mantenedor de Ingresos' }).first()).toBeVisible({ timeout: 10000 });
+      await irAMantenedor(page, 'Ingresos');
+      await expect(page.getByRole('heading', { name: 'Ingresos', exact: true }).first()).toBeVisible({ timeout: 10000 });
       await sinDesbordeHorizontal(page);
     });
 
     test('Mantenedor de Registros sin desborde', async ({ page }) => {
       await login(page);
-      await irAMantenedor(page, 'Mantenedor de Registros');
-      await expect(page.getByRole('heading', { name: 'Mantenedor de Registros' }).first()).toBeVisible({ timeout: 10000 });
+      await irAMantenedor(page, 'Registros');
+      await expect(page.getByRole('heading', { name: 'Registros', exact: true }).first()).toBeVisible({ timeout: 10000 });
       await sinDesbordeHorizontal(page);
     });
   });
