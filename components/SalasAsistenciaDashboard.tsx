@@ -635,8 +635,21 @@ export function SalasAsistenciaDashboard({
         return cargarDatos();
       }
     });
+    const interval = setInterval(() => {
+      if (!cancelled && !document.hidden) {
+        void cargarDatos();
+      }
+    }, 20000);
+    const onVisibilityChange = () => {
+      if (!cancelled && !document.hidden) {
+        void cargarDatos();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [cargarDatos, refreshKey]);
 

@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(schema.turnos.fecha), desc(schema.asistencias.id));
 
-    const rows = q ? await baseQuery : await baseQuery.limit(MAX_RESULTADOS);
+    const rows = q ? await baseQuery : await baseQuery.limit(MAX_RESULTADOS + 1);
 
     const mapped = rows.map((row) => ({
       id: row.id,
@@ -126,22 +126,28 @@ export async function GET(req: NextRequest) {
       notas: row.notas ?? null,
     }));
 
-    const ingresos = q
-      ? mapped
-          .filter(
-            (item) =>
-              item.rut.toLowerCase().includes(q) ||
-              item.nombre.toLowerCase().includes(q) ||
-              item.espacioNombre.toLowerCase().includes(q)
-          )
-          .slice(0, MAX_RESULTADOS)
+    const qRut = q.replace(/[.\-\s]/g, '');
+    const filtered = q
+      ? mapped.filter((item) => {
+          const itemRutClean = item.rut.toLowerCase().replace(/[.\-\s]/g, '');
+          return (
+            item.rut.toLowerCase().includes(q) ||
+            (qRut.length > 0 && itemRutClean.includes(qRut)) ||
+            item.nombre.toLowerCase().includes(q) ||
+            item.espacioNombre.toLowerCase().includes(q)
+          );
+        })
       : mapped;
+
+    const truncated = filtered.length > MAX_RESULTADOS;
+    const ingresos = truncated ? filtered.slice(0, MAX_RESULTADOS) : filtered;
 
     return NextResponse.json(
       {
         success: true,
         fechaFiltro,
         total: ingresos.length,
+        truncated,
         ingresos,
       },
       { status: 200 }

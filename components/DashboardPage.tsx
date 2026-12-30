@@ -516,16 +516,23 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
     let active = true;
     const syncAsistentes = async () => {
-      if (!active) return;
+      if (!active || document.hidden) return;
       await cargarAsistentes('', selectedEspacioId);
+    };
+    const onVisibilityChange = () => {
+      if (!document.hidden && active) {
+        void syncAsistentes();
+      }
     };
     void syncAsistentes();
     const interval = setInterval(() => {
       void syncAsistentes();
     }, 5000);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       active = false;
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [cargarAsistentes, selectedEspacioId, shouldPollAttendance]);
 

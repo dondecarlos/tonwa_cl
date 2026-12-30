@@ -176,11 +176,20 @@ export default function MantenedorIngresosPanel({
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
   const [exitingId, setExitingId] = useState<number | null>(null);
   const [clockTick, setClockTick] = useState<number>(() => Date.now());
+  const [truncated, setTruncated] = useState<boolean>(false);
+
+  const hasActivePresenteHoy = useMemo(() => {
+    const today = obtenerFechaHoraChile().fecha;
+    return ingresos.some((item) => item.estado === 'presente' && item.fecha === today);
+  }, [ingresos]);
 
   useEffect(() => {
-    const interval = setInterval(() => setClockTick(Date.now()), 1000);
+    if (!hasActivePresenteHoy) return;
+    const interval = setInterval(() => {
+      if (!document.hidden) setClockTick(Date.now());
+    }, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [hasActivePresenteHoy]);
 
   const { fecha: hoyChile, hora: horaChile } = obtenerFechaHoraChile(new Date(clockTick));
 
@@ -284,6 +293,7 @@ export default function MantenedorIngresosPanel({
         });
         const data = (await res.json()) as {
           ingresos?: Array<Record<string, unknown>>;
+          truncated?: boolean;
           error?: string;
         };
         if (!res.ok) {
@@ -314,6 +324,7 @@ export default function MantenedorIngresosPanel({
 
         if (active && !controller.signal.aborted) {
           setIngresos(normalized);
+          setTruncated(Boolean(data?.truncated));
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -809,6 +820,15 @@ export default function MantenedorIngresosPanel({
             </div>
           </div>
         </div>
+
+        {truncated && (
+          <div
+            role="status"
+            className="mt-3 px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-500/40 bg-amber-50/80 dark:bg-zinc-950 text-amber-900 dark:text-amber-300 text-xs"
+          >
+            Mostrando los primeros <strong className="tabular-nums">300</strong> ingresos. Usa los filtros de fecha, espacio o RUT para acotar resultados.
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 text-xs text-zinc-500 dark:text-zinc-400">
           <span className="font-medium tabular-nums">

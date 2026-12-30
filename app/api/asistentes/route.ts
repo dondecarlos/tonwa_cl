@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
       }
       espacioIdNormalizado = parsedEspacioId;
     }
-    const espacioNombreNormalizado =
+    let espacioNombreNormalizado =
       typeof espacio_nombre === 'string' ? espacio_nombre.trim() : '';
 
     const espacioSolicitado = espacioIdNormalizado !== null
@@ -185,6 +185,11 @@ export async function POST(req: NextRequest) {
         },
         { status: 409 }
       );
+    }
+
+    if (espacioSolicitado) {
+      espacioIdNormalizado = espacioSolicitado.id;
+      espacioNombreNormalizado = espacioSolicitado.nombre;
     }
 
     const validacion = validarRut(rut);
