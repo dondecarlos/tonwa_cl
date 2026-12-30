@@ -1278,10 +1278,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 {/* Presentes */}
                 <div className={`rounded-xl px-3.5 py-2.5 border shadow-xs ${
                   lleno || espacioNoOperativo
-                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
+                    ? 'bg-red-50/70 dark:bg-zinc-900 border-red-200 dark:border-red-500/50'
                     : ingresoTurnoCerrado
-                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
-                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                      ? 'bg-amber-50/70 dark:bg-zinc-900 border-amber-200 dark:border-amber-500/50'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700/80'
                 }`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -1316,10 +1316,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 {/* Cupos */}
                 <div className={`rounded-xl px-3.5 py-2.5 border shadow-xs ${
                   lleno || espacioNoOperativo
-                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
+                    ? 'bg-red-50/70 dark:bg-zinc-900 border-red-200 dark:border-red-500/50'
                     : ingresoBloqueado
-                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
-                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                      ? 'bg-amber-50/70 dark:bg-zinc-900 border-amber-200 dark:border-amber-500/50'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700/80'
                 }`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
@@ -1379,10 +1379,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 {/* Turno */}
                 <div className={`rounded-xl px-3.5 py-2.5 border shadow-xs ${
                   espacioNoOperativo
-                    ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
+                    ? 'bg-red-50/70 dark:bg-zinc-900 border-red-200 dark:border-red-500/50'
                     : ingresoTurnoCerrado
-                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
-                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                      ? 'bg-amber-50/70 dark:bg-zinc-900 border-amber-200 dark:border-amber-500/50'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700/80'
                 }`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -1412,8 +1412,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 <div
                   className={`rounded-xl px-3.5 py-2.5 border shadow-xs flex flex-col justify-between ${
                     turno.siguienteTurnoDisponible
-                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60'
-                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                      ? 'bg-emerald-50/70 dark:bg-zinc-900 border-emerald-200 dark:border-emerald-500/50'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700/80'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
