@@ -989,7 +989,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           </div>
         </header>
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
           {diaEspecialHoy && (
             <div
               role="alert"
@@ -1273,38 +1273,35 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 )}
               </div>
 
-              {/* KPIs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              {/* KPIs compactos */}
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
                 {/* Presentes */}
-                <div className={`rounded-xl p-4 border shadow-xs ${
+                <div className={`rounded-xl px-3.5 py-2.5 border shadow-xs ${
                   lleno || espacioNoOperativo
                     ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
                     : ingresoTurnoCerrado
                       ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
                       : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
                 }`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Presentes
-                    </div>
-                    <svg className="w-4 h-4 text-zinc-400 dark:text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
+                    </span>
+                    <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                      {occupancyPct}%
+                    </span>
                   </div>
-                  <div className="flex items-baseline gap-2">
-                    <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
                       {cuposUsados}
-                    </div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                      / {cuposMax} cupos ({occupancyPct}%)
-                    </div>
+                    </span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      / {cuposMax} cupos
+                    </span>
                   </div>
-                  <div className="mt-3 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="mt-2 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1 overflow-hidden">
                     <div
-                      className={`h-1.5 rounded-full transition-all ${
+                      className={`h-1 rounded-full transition-all ${
                         lleno || espacioNoOperativo
                           ? 'bg-red-500'
                           : ingresoTurnoCerrado
@@ -1317,19 +1314,19 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
 
                 {/* Cupos */}
-                <div className={`rounded-xl p-4 border shadow-xs ${
+                <div className={`rounded-xl px-3.5 py-2.5 border shadow-xs ${
                   lleno || espacioNoOperativo
                     ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
                     : ingresoBloqueado
                       ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
                       : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
                 }`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
                       {lleno ? 'Sala completa' : ingresoBloqueado ? 'Cupos restantes' : 'Cupos libres'}
-                    </div>
+                    </span>
                     <span
-                      className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                      className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded border shrink-0 ${
                         lleno || espacioNoOperativo
                           ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60'
                         : ingresoBloqueado
@@ -1355,81 +1352,77 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                             : 'Disponible'}
                     </span>
                   </div>
-                  <div
-                    className={`text-2xl font-semibold tracking-tight tabular-nums ${
-                      lleno || espacioNoOperativo
-                        ? 'text-red-600 dark:text-red-400'
-                        : ingresoBloqueado
-                          ? 'text-amber-800 dark:text-amber-300'
-                          : 'text-zinc-900 dark:text-zinc-50'
-                    }`}
-                  >
-                    {cuposDisponibles}
-                  </div>
-                  <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                    {espacioNoOperativo
-                      ? 'No admite ingresos en esta sala'
-                      : lleno
-                        ? 'Espera a que se liberen cupos'
-                        : ingresoTurnoCerrado
-                          ? `Ingreso cerrado${turno.horaLimiteIngreso ? ` desde las ${turno.horaLimiteIngreso}` : ' por horario'}`
-                          : 'Disponibles en este turno'}
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span
+                      className={`text-lg sm:text-xl font-semibold tracking-tight tabular-nums ${
+                        lleno || espacioNoOperativo
+                          ? 'text-red-600 dark:text-red-400'
+                          : ingresoBloqueado
+                            ? 'text-amber-800 dark:text-amber-300'
+                            : 'text-zinc-900 dark:text-zinc-50'
+                      }`}
+                    >
+                      {cuposDisponibles}
+                    </span>
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      {espacioNoOperativo
+                        ? 'Sala no operativa'
+                        : lleno
+                          ? 'Sin cupos'
+                          : ingresoTurnoCerrado
+                            ? 'Cerrado por horario'
+                            : 'Disponibles'}
+                    </span>
                   </div>
                 </div>
 
                 {/* Turno */}
-                <div className={`rounded-xl p-4 border shadow-xs ${
+                <div className={`rounded-xl px-3.5 py-2.5 border shadow-xs ${
                   espacioNoOperativo
                     ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/60'
                     : ingresoTurnoCerrado
                       ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
                       : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
                 }`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Turno Actual
-                    </div>
-                    <svg className="w-4 h-4 text-zinc-400 dark:text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
+                    </span>
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      {duracionTurnoMin} min
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
-                        {turno.horaInicio}
-                      </div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-                        hasta {turno.horaFin} · {duracionTurnoMin} min
-                      </div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-2 tabular-nums">
-                        {espacioNoOperativo
-                          ? `Sala ${motivoCierreSala.toLowerCase()}: no admite ingresos`
-                          : lleno
-                          ? 'Ingreso cerrado porque se llenaron los cupos'
-                          : turno.ingresoCerrado
-                            ? `Ingreso cerrado desde las ${turno.horaLimiteIngreso}`
-                            : `Ingreso hasta ${turno.horaLimiteIngreso || '15 min después del inicio'} o hasta llenar cupos`}
-                      </div>
-                    </div>
+                  <div className="mt-1 text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                    {turno.horaInicio}–{turno.horaFin}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate tabular-nums">
+                    {espacioNoOperativo
+                      ? `Sala ${motivoCierreSala.toLowerCase()}`
+                      : lleno
+                        ? 'Cupos llenos'
+                        : turno.ingresoCerrado
+                          ? turno.horaLimiteIngreso
+                            ? `Cerrado desde ${turno.horaLimiteIngreso}`
+                            : 'Cerrado por horario'
+                          : `Ingreso hasta ${turno.horaLimiteIngreso || '15 min tras inicio'}`}
                   </div>
                 </div>
 
-                {/* Registro anticipado del siguiente turno */}
+                {/* Próximo turno */}
                 <div
-                  className={`rounded-xl p-4 border shadow-xs ${
+                  className={`rounded-xl px-3.5 py-2.5 border shadow-xs flex flex-col justify-between ${
                     turno.siguienteTurnoDisponible
                       ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60'
                       : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2 gap-2">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Próximo turno
-                    </div>
+                    </span>
                     {turno.siguienteTurno && (
                       <span
-                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
                           turno.siguienteTurnoDisponible && !espacioNoOperativo
                             ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
                             : espacioNoOperativo
@@ -1438,18 +1431,18 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                         }`}
                       >
                         {espacioNoOperativo
-                          ? 'Elige otra sala'
+                          ? 'Otra sala'
                           : turno.siguienteTurnoDisponible
-                            ? 'Disponible ahora'
-                            : `Desde ${turno.siguienteTurno.habilitadoDesde}`}
+                            ? 'Disponible'
+                            : turno.siguienteTurno.habilitadoDesde}
                       </span>
                     )}
                   </div>
                   {turno.siguienteTurno ? (
-                    <>
-                      <div className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums">
                         {turno.siguienteTurno.horaInicio}–{turno.siguienteTurno.horaFin}
-                      </div>
+                      </span>
                       {canManageAttendance && (
                         <button
                           type="button"
@@ -1462,19 +1455,19 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                                 ? `Registrar en el turno ${turno.siguienteTurno.horaInicio}–${turno.siguienteTurno.horaFin}`
                                 : `Se habilita a las ${turno.siguienteTurno.habilitadoDesde} (15 min antes del inicio del turno)`
                           }
-                          className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500 shrink-0 cursor-pointer"
                         >
                           {loadingSiguienteTurno
-                            ? 'Cargando…'
+                            ? '…'
                             : !turno.siguienteTurnoDisponible
                               ? `Abre ${turno.siguienteTurno.habilitadoDesde}`
                               : 'Registrar'}
                         </button>
                       )}
-                    </>
+                    </div>
                   ) : (
-                    <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                      No hay otro turno disponible en el horario de hoy.
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      Sin más turnos hoy.
                     </p>
                   )}
                 </div>
@@ -1522,31 +1515,33 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 </div>
               )}
 
-              {/* Cuenta regresiva hasta el fin real del turno */}
-              <div
-                role="status"
-                className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
-                  shiftCountdown.mins < 10
-                    ? 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200'
-                    : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      shiftCountdown.mins < 10 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
-                    }`}
-                  />
-                  <span className="font-medium">
-                    {shiftCountdown.mins < 10
-                      ? `Aviso: quedan menos de 10 min para el próximo turno (${shiftCountdown.nextShift}).`
-                      : `Turno de ${duracionTurnoMin} min activo · Próximo cambio automático a las ${shiftCountdown.nextShift}.`}
+              {/* Cuenta regresiva hasta el fin real del turno (solo si hay turno activo) */}
+              {!sinTurnosDisponibles && (
+                <div
+                  role="status"
+                  className={`rounded-xl border px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    shiftCountdown.mins < 10
+                      ? 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200'
+                      : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        shiftCountdown.mins < 10 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
+                      }`}
+                    />
+                    <span className="font-medium">
+                      {shiftCountdown.mins < 10
+                        ? `Quedan menos de 10 min para el próximo turno (${shiftCountdown.nextShift}).`
+                        : `Turno de ${duracionTurnoMin} min activo · Próximo cambio a las ${shiftCountdown.nextShift}.`}
+                    </span>
+                  </div>
+                  <span className="font-mono font-semibold tabular-nums">
+                    Restante: {shiftCountdown.label}
                   </span>
                 </div>
-                <span className="font-mono font-semibold tabular-nums">
-                  Restante: {shiftCountdown.label}
-                </span>
-              </div>
+              )}
 
               {/* Tabla de asistencias */}
               <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs">
