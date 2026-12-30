@@ -1167,15 +1167,14 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
               )}
 
               {/* Selector de Espacio & Actividad */}
-              <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-                <div className="flex flex-wrap items-center gap-3 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="selector-espacio-activo"
-                      className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
-                    >
-                      Espacio
-                    </label>
+              <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                    Espacio
+                  </span>
+
+                  {/* Selector compacto en móvil */}
+                  <div className="md:hidden flex-1 min-w-[180px]">
                     <select
                       id="selector-espacio-activo"
                       aria-label="Seleccionar espacio activo"
@@ -1185,7 +1184,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                         const val = Number(e.target.value);
                         setSelectedEspacioId(Number.isNaN(val) ? '' : val);
                       }}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-60"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 cursor-pointer disabled:opacity-60"
                     >
                       {loadingEspacios ? (
                         <option value="">Cargando espacios...</option>
@@ -1207,6 +1206,41 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
                         })
                       )}
                     </select>
+                  </div>
+
+                  {/* Botones rápidos de espacio en tablet/escritorio */}
+                  <div
+                    role="tablist"
+                    aria-label="Seleccionar espacio activo"
+                    className="hidden md:flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5"
+                  >
+                    {loadingEspacios ? (
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Cargando espacios...
+                      </span>
+                    ) : espacios.length === 0 ? (
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">Sin espacios</span>
+                    ) : (
+                      espacios.map((esp) => {
+                        const isActive = String(esp.id) === String(selectedEspacioId);
+                        return (
+                          <button
+                            key={esp.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setSelectedEspacioId(esp.id)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer border ${
+                              isActive
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700/80 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                            }`}
+                          >
+                            {esp.nombre}
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
 
                   {selectedEspacio?.es_multiproposito === 1 && actividadesPermitidas.length > 0 && (
