@@ -298,6 +298,7 @@ export default function QuickEntryModal({
         onClose();
       } else if (e.key === 'F3') {
         e.preventDefault();
+        if (errorMsg) return;
         setSpacePickerOpen(true);
         requestAnimationFrame(() => {
           spaceSearchRef.current?.focus();
@@ -519,7 +520,7 @@ export default function QuickEntryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-entry-title"
@@ -527,10 +528,10 @@ export default function QuickEntryModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg overflow-hidden">
-        <div className={`h-1.5 w-full ${tone.topBar}`} aria-hidden="true" />
+      <div className="bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 w-full max-w-lg sm:max-w-xl max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className={`h-1.5 w-full shrink-0 ${tone.topBar}`} aria-hidden="true" />
         {/* Header */}
-        <div className={`px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-3 ${tone.headerBg}`}>
+        <div className={`px-4 sm:px-5 py-3.5 sm:py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-3 shrink-0 ${tone.headerBg}`}>
           <div className="min-w-0">
             <h2 id="quick-entry-title" className="text-base font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight flex items-center gap-2">
               <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
@@ -585,9 +586,11 @@ export default function QuickEntryModal({
           </div>
         </div>
 
+        {/* Scrollable content (space selector + body) */}
+        <div className="overflow-y-auto min-h-0 flex-1">
         {/* 1-click space selector */}
         {showSpaceSwitcher && (
-          <div className="relative px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
+          <div className="px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Sala seleccionada
@@ -603,18 +606,19 @@ export default function QuickEntryModal({
                   setSpacePickerOpen(opening);
                   if (opening) requestAnimationFrame(() => spaceSearchRef.current?.focus());
                 }}
-                className="inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-9 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
               >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
                 <span>Buscar sala</span>
-                <kbd className="rounded border border-zinc-200 dark:border-zinc-700 px-1 py-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">F3</kbd>
+                <kbd className="hidden sm:inline-block rounded border border-zinc-200 dark:border-zinc-700 px-1 py-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">F3</kbd>
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5">
+            {!spacePickerOpen && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {visibleEspacios.map((esp) => {
                 const espIdStr = String(esp.id);
                 const isSelected = espIdStr === String(selectedEspacioId ?? '');
@@ -632,7 +636,7 @@ export default function QuickEntryModal({
                     }}
                     aria-pressed={isSelected}
                     title={inColacion ? `${esp.nombre} (En colación)` : esp.nombre}
-                    className={`flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+                    className={`w-full min-w-0 flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
                       isSelected
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-800 dark:text-white dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
                         : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
@@ -649,22 +653,24 @@ export default function QuickEntryModal({
                 );
               })}
             </div>
+            )}
 
             {spacePickerOpen && (
               <div
                 id="quick-space-picker"
                 role="region"
                 aria-label="Buscar y seleccionar sala"
-                className="absolute left-5 right-5 top-full z-30 mt-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-3 shadow-lg space-y-2"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-3 shadow-sm space-y-2.5"
               >
                 <div className="relative">
-                  <svg className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
                   <input
                     ref={spaceSearchRef}
-                    type="search"
+                    type="text"
+                    inputMode="search"
                     value={spaceSearch}
                     onChange={(e) => setSpaceSearch(e.target.value)}
                     onKeyDown={(e) => {
@@ -681,7 +687,7 @@ export default function QuickEntryModal({
                     }}
                     placeholder="Buscar sala…"
                     aria-label="Buscar sala"
-                    className="w-full h-10 pl-8 pr-10 rounded-lg text-xs bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500"
+                    className="w-full h-11 sm:h-10 pl-9 pr-10 rounded-lg text-sm sm:text-xs bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 dark:focus:border-emerald-500"
                   />
                   {spaceSearch && (
                     <button
@@ -691,9 +697,9 @@ export default function QuickEntryModal({
                         setSpaceSearch('');
                         spaceSearchRef.current?.focus();
                       }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-8 min-h-8 flex items-center justify-center rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
                     >
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18" />
                         <line x1="6" y1="6" x2="18" y2="18" />
                       </svg>
@@ -701,92 +707,100 @@ export default function QuickEntryModal({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  {niveles.length > 1 && (
-                    <select
-                      aria-label="Filtrar salas por nivel"
-                      value={effectiveNivel}
-                      onChange={(e) => setSelectedNivel(e.target.value)}
-                      className="min-w-0 h-9 px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300"
-                    >
-                      <option value="__all__">Todos los niveles</option>
-                      {niveles.map((nivel) => <option key={nivel} value={nivel}>{nivel}</option>)}
-                    </select>
-                  )}
-                  {hasColacionFilter && (
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={soloDisponiblesAhora}
-                      onClick={() => setSoloDisponiblesAhora((prev) => !prev)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-full text-xs font-medium border cursor-pointer ${
-                        soloDisponiblesAhora
-                          ? 'bg-emerald-50 dark:bg-emerald-800 text-emerald-700 dark:text-emerald-50 border-emerald-200 dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
-                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800'
-                      }`}
-                    >
-                      Solo disponibles
-                    </button>
-                  )}
-                </div>
+                {(niveles.length > 1 || hasColacionFilter) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {niveles.length > 1 && (
+                      <select
+                        aria-label="Filtrar salas por nivel"
+                        value={effectiveNivel}
+                        onChange={(e) => setSelectedNivel(e.target.value)}
+                        className="flex-1 min-w-[140px] h-10 sm:h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300"
+                      >
+                        <option value="__all__">Todos los niveles</option>
+                        {niveles.map((nivel) => <option key={nivel} value={nivel}>{nivel}</option>)}
+                      </select>
+                    )}
+                    {hasColacionFilter && (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={soloDisponiblesAhora}
+                        onClick={() => setSoloDisponiblesAhora((prev) => !prev)}
+                        className={`shrink-0 inline-flex items-center gap-1.5 min-h-10 sm:min-h-9 px-3 rounded-full text-xs font-medium border cursor-pointer ${
+                          soloDisponiblesAhora
+                            ? 'bg-emerald-50 dark:bg-emerald-800 text-emerald-700 dark:text-emerald-50 border-emerald-200 dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
+                            : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800'
+                        }`}
+                      >
+                        Solo disponibles
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {filteredEspacios.length === 0 ? (
                   <p role="status" className="py-2 text-xs text-zinc-500 dark:text-zinc-400">
                     {spaceSearch.trim() ? `Sin salas que coincidan con “${spaceSearch.trim()}”.` : 'No hay salas disponibles.'}
                   </p>
                 ) : (
-                  <div className="max-h-40 overflow-y-auto overscroll-contain touch-pan-y space-y-1">
-                    {filteredEspacios.map((esp) => {
-                  const espIdStr = String(esp.id);
-                  const isSelected = espIdStr === String(selectedEspacioId ?? '');
-                  const espTone = getSpaceTone(esp.nombre, esp.tipo);
-                  const inColacion = isInColacionWindow(esp, currentHHMM);
-                  return (
-                    <button
-                      key={esp.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectEspacio?.(espIdStr);
-                        setSpaceSearch('');
-                        setSpacePickerOpen(false);
-                        rutInputRef.current?.focus();
-                      }}
-                      aria-pressed={isSelected}
-                      title={
-                        inColacion
-                          ? `${esp.nombre} (En colación ${normalizeHHMM(esp.colacion_inicio) ?? '13:00'}–${normalizeHHMM(esp.colacion_fin) ?? '14:00'})`
-                          : esp.nombre
-                      }
-                        className={`w-full flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left truncate border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
-                        isSelected
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-800 dark:text-white dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
-                          : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-                      }`}
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${espTone.topBar}`}
-                      />
-                      <span className="truncate flex-1">{esp.nombre}</span>
-                      {inColacion && (
-                        <span
-                          className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded ${
-                            isSelected
-                              ? 'bg-white/20 text-current'
-                              : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
-                          }`}
-                        >
-                          Colación
-                        </span>
-                      )}
-                      {isSelected && (
-                        <svg className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      )}
-                    </button>
-                  );
-                    })}
-              </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      <span>{filteredEspacios.length} {filteredEspacios.length === 1 ? 'sala' : 'salas'}</span>
+                      <span>Desliza para ver todas</span>
+                    </div>
+                    <div className="max-h-[42dvh] sm:max-h-64 md:max-h-72 overflow-y-auto overscroll-contain touch-pan-y pr-0.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {filteredEspacios.map((esp) => {
+                        const espIdStr = String(esp.id);
+                        const isSelected = espIdStr === String(selectedEspacioId ?? '');
+                        const espTone = getSpaceTone(esp.nombre, esp.tipo);
+                        const inColacion = isInColacionWindow(esp, currentHHMM);
+                        return (
+                          <button
+                            key={esp.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectEspacio?.(espIdStr);
+                              setSpaceSearch('');
+                              setSpacePickerOpen(false);
+                              rutInputRef.current?.focus();
+                            }}
+                            aria-pressed={isSelected}
+                            title={
+                              inColacion
+                                ? `${esp.nombre} (En colación ${normalizeHHMM(esp.colacion_inicio) ?? '13:00'}–${normalizeHHMM(esp.colacion_fin) ?? '14:00'})`
+                                : esp.nombre
+                            }
+                            className={`w-full min-w-0 flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-xs font-medium text-left border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+                              isSelected
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-500 dark:bg-emerald-800 dark:text-white dark:border-emerald-300 dark:ring-1 dark:ring-emerald-300/80'
+                                : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${espTone.topBar}`}
+                            />
+                            <span className="truncate flex-1">{esp.nombre}</span>
+                            {inColacion && (
+                              <span
+                                className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded ${
+                                  isSelected
+                                    ? 'bg-white/20 text-current'
+                                    : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
+                                }`}
+                              >
+                                Colación
+                              </span>
+                            )}
+                            {isSelected && (
+                              <svg className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -794,7 +808,7 @@ export default function QuickEntryModal({
         )}
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4">
           {/* Brief green confirmation banner */}
           {successBanner && (
             <div
@@ -1117,6 +1131,7 @@ export default function QuickEntryModal({
               </button>
             </div>
           </form>
+        </div>
         </div>
       </div>
     </div>
