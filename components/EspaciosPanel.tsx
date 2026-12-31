@@ -744,6 +744,7 @@ export default function EspaciosPanel({
   // Form state (create / edit)
   const [editingId, setEditingId] = useState<number | null>(null);
   const [nombre, setNombre] = useState('');
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [tipo, setTipo] = useState<TipoEspacio>('sala_maquinas');
   const [tipoPersonalizadoId, setTipoPersonalizadoId] = useState<number | null>(null);
   const [tiposPersonalizados, setTiposPersonalizados] = useState<TipoPersonalizado[]>([]);
@@ -855,6 +856,7 @@ export default function EspaciosPanel({
     setMostrarFeriadosChile(false);
     setProgramacionActividades([createEmptyActividad('Atención general')]);
     setClasesFijas([]);
+    setWizardStep(1);
   }, []);
 
   useEffect(() => {
@@ -1807,6 +1809,80 @@ export default function EspaciosPanel({
   }, [espacios, filtroEstado]);
 
   const isEditing = mode === 'list' && editingId !== null;
+  const isWizard = !isEditing;
+
+  const validateWizardStep1 = (): boolean => {
+    const cleanNombre = nombre.trim();
+    if (!cleanNombre || cleanNombre.length > 120) {
+      setFeedback({
+        type: 'error',
+        message: 'Ingresa un nombre de espacio válido (1 a 120 caracteres) para continuar.',
+      });
+      return false;
+    }
+    const cap = Number(capacidadDefault);
+    if (!Number.isInteger(cap) || cap < 1 || cap > 500) {
+      setFeedback({
+        type: 'error',
+        message: 'La capacidad máxima debe ser un número entero entre 1 y 500 personas.',
+      });
+      return false;
+    }
+    setFeedback(null);
+    return true;
+  };
+
+  const validateWizardStep2 = (): boolean => {
+    if (aplicaColacion && colacionInicio >= colacionFin) {
+      setFeedback({
+        type: 'error',
+        message: 'El horario de inicio de colación debe ser anterior al de fin.',
+      });
+      return false;
+    }
+    if (feriadoModo === 'medio_dia' && feriadoInicio >= feriadoFin) {
+      setFeedback({
+        type: 'error',
+        message: 'El horario de inicio de feriado (medio día) debe ser anterior al de fin.',
+      });
+      return false;
+    }
+    for (const [fecha, exc] of Object.entries(feriadoExcepciones)) {
+      if (exc.modo === 'medio_dia') {
+        const ini = exc.inicio ?? feriadoInicio;
+        const fin = exc.fin ?? feriadoFin;
+        if (ini >= fin) {
+          setFeedback({
+            type: 'error',
+            message: `En la excepción de feriado ${fecha}, la hora de inicio debe ser anterior a la de fin.`,
+          });
+          return false;
+        }
+      }
+    }
+    setFeedback(null);
+    return true;
+  };
+
+  const goToWizardStep = (targetStep: 1 | 2 | 3) => {
+    if (targetStep > 1 && !validateWizardStep1()) return;
+    if (targetStep > 2 && !validateWizardStep2()) return;
+    setFeedback(null);
+    setWizardStep(targetStep);
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    if (isWizard && wizardStep < 3) {
+      e.preventDefault();
+      if (wizardStep === 1) {
+        goToWizardStep(2);
+      } else {
+        goToWizardStep(3);
+      }
+      return;
+    }
+    void handleSubmit(e);
+  };
   const showForm = canEdit && (mode === 'create' || isEditing);
 
   return (
@@ -1975,8 +2051,74 @@ export default function EspaciosPanel({
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {isWizard && (
+            <nav aria-label="Pasos para crear espacio" className="mb-5">
+              <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    { step: 1 as const, title: 'Datos básicos', desc: 'Nombre, tipo y capacidad' },
+                    { step: 2 as const, title: 'Operación', desc: 'Uso, colación y horarios' },
+                    { step: 3 as const, title: 'Programación', desc: 'Actividades y clases fijas' },
+                  ]
+                ).map((item) => {
+                  const isCurrent = wizardStep === item.step;
+                  const isDone = wizardStep > item.step;
+                  return (
+                    <li key={item.step}>
+                      <button
+                        type="button"
+                        onClick={() => goToWizardStep(item.step)}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        className={`w-full min-h-11 px-3 py-2.5 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                          isCurrent
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 dark:border-emerald-700'
+                            : isDone
+                            ? 'bg-white dark:bg-zinc-900 border-emerald-200 dark:border-emerald-900/70 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
+                            : 'bg-zinc-50/70 dark:bg-zinc-950/50 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50'
+                        }`}
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-xs font-semibold tabular-nums ${
+                            isCurrent
+                              ? 'bg-emerald-600 text-white'
+                              : isDone
+                              ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                          }`}
+                        >
+                          {isDone ? (
+                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          ) : (
+                            item.step
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block text-xs font-semibold truncate ${
+                              isCurrent
+                                ? 'text-emerald-800 dark:text-emerald-300'
+                                : 'text-zinc-800 dark:text-zinc-200'
+                            }`}
+                          >
+                            {item.title}
+                          </span>
+                          <span className="block text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                            {item.desc}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
+
+          <form onSubmit={handleFormSubmit} noValidate={isWizard} className="space-y-5">
             {/* Sección 1 — Datos básicos del espacio */}
+            {(!isWizard || wizardStep === 1) && (
             <div className="space-y-3">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 1. Datos básicos del espacio
@@ -2134,9 +2276,11 @@ export default function EspaciosPanel({
                 )}
               </div>
             </div>
+            )}
 
             {/* Sección 2 — Configuración operativa */}
-            <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4 space-y-3">
+            {(!isWizard || wizardStep === 2) && (
+            <div className={`${isWizard ? '' : 'border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4 '}space-y-3`}>
               <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 2. Configuración operativa
               </div>
@@ -2488,9 +2632,12 @@ export default function EspaciosPanel({
                 </div>
               </div>
             </div>
+            )}
 
             {/* Sección 3 — Horarios de actividades de este espacio */}
-            <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4 space-y-3.5">
+            {(!isWizard || wizardStep === 3) && (
+            <>
+            <div className={`${isWizard ? '' : 'border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4 '}space-y-3.5`}>
               <div>
                 <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   3. Horarios de actividades de este espacio
@@ -2807,42 +2954,82 @@ export default function EspaciosPanel({
               }}
               onChange={setClasesFijas}
             />
+            </>
+            )}
 
             <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={activo}
-                  onChange={(e) => setActivo(e.target.checked)}
-                  className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
-                />
-                <span>Espacio activo y habilitado para reservas</span>
-              </label>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
-              >
-                <svg
-                  className="w-4 h-4 shrink-0"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.75}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>
-                  {submitting
-                    ? 'Guardando...'
-                    : isEditing
-                    ? 'Guardar Cambios'
-                    : 'Agregar Espacio'}
+              {(!isWizard || wizardStep === 3) ? (
+                <label className="inline-flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={activo}
+                    onChange={(e) => setActivo(e.target.checked)}
+                    className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 accent-emerald-600 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+                  />
+                  <span>Espacio activo y habilitado para reservas</span>
+                </label>
+              ) : (
+                <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  Paso {wizardStep} de 3
                 </span>
-              </button>
+              )}
+
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
+                {isWizard && wizardStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => goToWizardStep((wizardStep - 1) as 1 | 2)}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-9 px-4 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-sm font-medium transition cursor-pointer"
+                  >
+                    Volver
+                  </button>
+                )}
+
+                {isWizard && wizardStep < 3 ? (
+                  <button
+                    key="wizard-next"
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      goToWizardStep((wizardStep + 1) as 2 | 3);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-9 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition cursor-pointer"
+                  >
+                    <span>
+                      {wizardStep === 1 ? 'Siguiente: Operación' : 'Siguiente: Programación'}
+                    </span>
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button
+                    key="wizard-submit"
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-9 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
+                  >
+                    <svg
+                      className="w-4 h-4 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span>
+                      {submitting
+                        ? 'Guardando...'
+                        : isEditing
+                        ? 'Guardar Cambios'
+                        : 'Agregar Espacio'}
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
           </form>
         </div>
